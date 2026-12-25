@@ -7,7 +7,8 @@ A first-person browser game: inherit a ranch, grow and sell crops, open a stand,
 - `src/story.js` has grandpa's letters, the words in the sky and the first goals
 - `src/tuning.js` has the numbers behind the feel; press T in the game to change them live
 - `src/look.js` has the colours, `src/place.js` says where everything stands
-- `src/produce.js` builds the crops, `src/ranch.js` the buildings, people and balloon, `src/models.js` the trees and house
+- `art/*.py` model the crops, Mr. Pinch and his desk in Blender and save them to `src/art/*.bin`; run them with Python 3.13 and `pip install bpy scikit-image`, for example `python art/crops.py src/art -- tomato` or `python art/pinch.py src/art`
+- `src/produce.js` puts the crops together, `src/ranch.js` builds the buildings, neighbors and balloon, `src/models.js` the trees, the house and `skinMaterial` (gloss, pores and sun through leaves)
 - `src/people.js` moves the neighbors and the crew, `src/garden.js` grows the fields
 - `src/taxman.js` has the tax man, what he says, his collections and tags; `NOTES` in `src/economy.js` is grandpa's debt
 - `src/valley.js` has the five neighboring farms that come back as the debt is paid

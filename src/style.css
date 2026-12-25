@@ -5,7 +5,7 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #f1dcb8; color: var(--ink);
+html, body { margin: 0; height: 100%; overflow: hidden; background: #d3e6ef; color: var(--ink);
   font: 700 16px/1.35 'Nunito Variable', system-ui, sans-serif; touch-action: none; user-select: none; -webkit-user-select: none; }
 button { font: inherit; color: inherit; }
 h1, b { font-family: var(--display); font-variation-settings: 'SOFT' 100, 'WONK' 1; }
@@ -122,6 +122,8 @@ input[type=range] { width: 52%; accent-color: var(--red); touch-action: none; }
 #touch button.corner { width: 78px; height: 44px; border-radius: 22px; right: auto; left: calc(16px + env(safe-area-inset-left)); bottom: auto; top: 150px; }
 #touch button.corner.shop { left: calc(102px + env(safe-area-inset-left)); background: var(--gold); }
 #touch button.down { transform: translateY(3px); box-shadow: 0 1px 0 #3d273455; }
+/* The Shop button already says it. */
+#hud:has(~ #touch:not([hidden])) #can { display: none; }
 #stick { position: absolute; width: 120px; height: 120px; margin: -60px; border-radius: 50%; background: #fff6e244; border: 3px solid #fff6e288; display: none; }
 #stick i { position: absolute; left: 32px; top: 32px; width: 50px; height: 50px; border-radius: 50%; background: #fff6e2dd; }
 
@@ -140,7 +142,6 @@ input[type=range] { width: 52%; accent-color: var(--red); touch-action: none; }
 @media (max-width: 560px) {
   #touch:not([hidden]) button.corner { top: 244px; }
   #known { display: none; }
-  #hud:has(~ #touch:not([hidden])) #can { display: none; }
   #goal { left: auto; right: 10px; transform: none; max-width: 56vw; } #toasts { top: 84px; } #known, #can { max-width: 40vw; border-radius: 14px; } #seeds { left: 10px; transform: none; max-width: 62vw; flex-wrap: wrap-reverse; } #prompt { bottom: 158px; }
 }
 

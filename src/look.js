@@ -1,30 +1,30 @@
-// The whole look in one place: a storybook ranch in golden light.
+// The whole look in one place: a bright blue summer day with clean, warm sun.
 // Change the colours here to restyle the world. The menus' colours are at the
 // top of style.css.
 import * as THREE from 'three';
 
 export const LOOK = {
-  skyHigh: '#4f93b8',
-  skyMid: '#a9cfcb',
-  haze: '#f1dcb8', // horizon and distance
-  hazeSun: '#ffc987', // the same, looking towards the sun
-  ridges: ['#c9c9bd', '#a3b4b4', '#7f9ba3'], // far to near
-  cloud: ['#f6d3bb', '#fffaf0'],
-  fillSky: '#c3c0ee',
-  fillGround: '#8f8060',
+  skyHigh: '#1f74dc',
+  skyMid: '#6db8f5',
+  haze: '#d3e6ef', // horizon and distance
+  hazeSun: '#fff0cf', // the same, looking towards the sun
+  ridges: ['#a9c6de', '#7fa9c4', '#5b8f96'], // far to near
+  cloud: ['#cfdff0', '#ffffff'],
+  fillSky: '#b4cdf5',
+  fillGround: '#8a8a5c',
 
-  meadow: ['#8c9c3e', '#c0b354'],
-  weeds: ['#6f7d3a', '#8f8d44'],
-  path: ['#c99a62', '#e0b981'],
+  meadow: ['#4b8534', '#88ac44'],
+  weeds: ['#5c7f34', '#8b9a44'],
+  path: ['#c39a68', '#e3c08c'],
   flowers: ['#fff3d9', '#f2a65e', '#e77f7a', '#c9a4dc'],
 
   bark: ['#6f5747', '#a58c70'],
   birch: ['#b9a08f', '#f5e8d3'],
   cut: '#f6d49b',
   rock: ['#7d7482', '#b9ada6'],
-  soil: ['#5e3c33', '#83553f'],
-  sprout: ['#5f7c36', '#9cb24a'],
-  leaf: ['#55753a', '#93b354'],
+  soil: ['#4f3426', '#7d553b'],
+  sprout: ['#558a31', '#9cc44d'],
+  leaf: ['#3f7f2a', '#86bf45'],
   carrot: ['#d8641f', '#f5963c'],
   berry: ['#b3202c', '#ea4a45'],
   corn: ['#e0a52c', '#ffe07a'],

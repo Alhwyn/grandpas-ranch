@@ -14,13 +14,13 @@ export const tune = {
   runSpeed: 8.5,
   view: 68, // degrees
   // Light
-  sunColor: '#ffdcaa',
-  sunPower: 3.5,
-  sunHeight: 36, // degrees above the horizon
-  shade: 3, // light in the shadows
-  hazeColor: '#f1dcb8',
-  hazeStart: 0.12, // share of the view distance where haze begins
-  exposure: 1.1,
+  sunColor: '#fff0d2',
+  sunPower: 4.3,
+  sunHeight: 47, // degrees above the horizon
+  shade: 1.75, // light in the shadows
+  hazeColor: '#d3e6ef',
+  hazeStart: 0.2, // share of the view distance where haze begins
+  exposure: 1.05,
   // World
   grass: 1,
   wind: 1,
@@ -34,7 +34,7 @@ const GROUPS = {
   Light: [['sunColor', 'Sun color'], ['sunPower', 'Sun strength', 0, 8], ['sunHeight', 'Sun height', 8, 80], ['shade', 'Light in shadows', 0.3, 5], ['hazeColor', 'Haze color'], ['hazeStart', 'Haze distance', 0, 0.8], ['exposure', 'Brightness', 0.4, 2]],
   World: [['grass', 'Grass height', 0, 3], ['wind', 'Wind', 0, 4]],
 };
-const KEY = 'ranch-tuning';
+const KEY = 'ranch-tuning-2';
 
 export class TuningPanel {
   constructor(root, onChange) {

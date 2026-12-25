@@ -8,11 +8,11 @@ export const CROPS = [
   { id: 'carrot', name: 'Carrot', many: 'carrots', packet: 0, seed: 0, pays: 5, time: 11 },
   { id: 'strawberry', name: 'Strawberry', many: 'strawberries', packet: 80, seed: 12, pays: 11, time: 18, again: 9 },
   { id: 'corn', name: 'Corn', many: 'corn', packet: 600, seed: 14, pays: 42, time: 22 },
-  { id: 'tomato', name: 'Tomato', many: 'tomatoes', packet: 4000, seed: 70, pays: 55, time: 26, again: 12 },
-  { id: 'pumpkin', name: 'Pumpkin', many: 'pumpkins', packet: 26000, seed: 90, pays: 220, time: 32 },
-  { id: 'sunflower', name: 'Sunflower', many: 'sunflowers', packet: 120000, seed: 220, pays: 480, time: 38 },
-  { id: 'watermelon', name: 'Watermelon', many: 'watermelons', packet: 500000, seed: 480, pays: 1050, time: 45 },
-  { id: 'cloudberry', name: 'Cloudberry', many: 'cloudberries', packet: 1800000, seed: 1500, pays: 1000, time: 54, again: 15 },
+  { id: 'tomato', name: 'Tomato', many: 'tomatoes', packet: 7500, seed: 130, pays: 105, time: 26, again: 12 },
+  { id: 'pumpkin', name: 'Pumpkin', many: 'pumpkins', packet: 110000, seed: 400, pays: 1150, time: 32 },
+  { id: 'sunflower', name: 'Sunflower', many: 'sunflowers', packet: 1000000, seed: 2500, pays: 6500, time: 38 },
+  { id: 'watermelon', name: 'Watermelon', many: 'watermelons', packet: 13000000, seed: 22000, pays: 62000, time: 45 },
+  { id: 'cloudberry', name: 'Cloudberry', many: 'cloudberries', packet: 180000000, seed: 400000, pays: 330000, time: 54, again: 15 },
 ];
 export const TIMES = 5;
 export const STAND = 2;
@@ -27,31 +27,31 @@ export const GIANT = 2.2; // times one golden one
 export const FOND = 1.5; // times the price, for a favourite
 export const RUN = { each: 0.02, most: 0.5, time: 1.5 }; // more for every pick in a row
 
-export const FIELD_PRICES = [0, 300, 6000, 50000, 260000, 1000000];
+export const FIELD_PRICES = [0, 300, 13000, 270000, 4000000, 52000000];
 export const STAND_PRICE = 150;
 
 export const JOBS = [
-  { id: 'keeper', name: 'Shopkeeper', about: 'Serves people at the stand.', price: 1000, more: 12, most: 2, who: ['Marge', 'Otis'] },
-  { id: 'waterer', name: 'Waterer', about: 'Waters everything that is growing.', price: 2000, more: 11, most: 3, who: ['Benny', 'Lou', 'Fern'] },
-  { id: 'picker', name: 'Picker', about: 'Picks what is full grown. Leaves the special ones for you.', price: 7000, more: 10, most: 3, who: ['Rosa', 'Hank', 'Junie'] },
-  { id: 'planter', name: 'Planter', about: 'Plants whichever seed you have chosen.', price: 12000, more: 9, most: 3, who: ['Walt', 'Ida', 'Percy'] },
+  { id: 'keeper', name: 'Shopkeeper', about: 'Serves people at the stand.', price: 1000, more: 20, most: 2, who: ['Marge', 'Otis'] },
+  { id: 'waterer', name: 'Waterer', about: 'Waters everything that is growing.', price: 2500, more: 38, most: 3, who: ['Benny', 'Lou', 'Fern'] },
+  { id: 'picker', name: 'Picker', about: 'Picks what is full grown. Leaves the special ones for you.', price: 15000, more: 40, most: 3, who: ['Rosa', 'Hank', 'Junie'] },
+  { id: 'planter', name: 'Planter', about: 'Plants whichever seed you have chosen.', price: 30000, more: 40, most: 3, who: ['Walt', 'Ida', 'Percy'] },
 ];
 
 export const SUPPLIES = [
-  { id: 'boots', name: 'Quick boots', about: 'Walk and run faster.', prices: [150, 8000], values: [1, 1.2, 1.4] },
-  { id: 'reach', name: 'Wide tools', about: 'Plant, water and pick the plants around it too.', prices: [1800, 80000], values: [0, 1.8, 2.5] },
-  { id: 'soil', name: 'Rich soil', about: 'More golden and rainbow crops.', prices: [2500, 60000, 500000], values: [1, 1.5, 2, 2.5] },
+  { id: 'boots', name: 'Quick boots', about: 'Walk and run faster.', prices: [150, 20000], values: [1, 1.2, 1.4] },
+  { id: 'reach', name: 'Wide tools', about: 'Plant, water and pick the plants around it too.', prices: [2400, 480000], values: [0, 1.8, 2.5] },
+  { id: 'soil', name: 'Rich soil', about: 'More golden and rainbow crops.', prices: [3800, 320000, 13000000], values: [1, 1.5, 2, 2.5] },
 ];
 
 export const PARTS = [
-  { id: 'basket', name: 'The basket', about: 'Willow, big enough for one more.', price: 80000 },
-  { id: 'ropes', name: 'The ropes', about: 'Forty of them. Grandpa had tied three.', price: 450000 },
-  { id: 'burner', name: 'The burner', about: 'Polished brass. It roars.', price: 1200000 },
-  { id: 'cloth', name: 'The cloth', about: 'Sewn by half the valley.', price: 3500000 },
+  { id: 'basket', name: 'The basket', about: 'Willow, big enough for one more.', price: 480000 },
+  { id: 'ropes', name: 'The ropes', about: 'Forty of them. Grandpa had tied three.', price: 11000000 },
+  { id: 'burner', name: 'The burner', about: 'Polished brass. It roars.', price: 60000000 },
+  { id: 'cloth', name: 'The cloth', about: 'Sewn by half the valley.', price: 700000000 },
 ];
 
-// Grandpa's debt, one part for each neighbor he signed for.
-export const NOTES = [400, 8000, 90000, 700000, 4000000];
+// Grandpa's debt, one part for each neighbor he signed for. A billion dollars in all, interest included.
+export const NOTES = [400, 20000, 600000, 25000000, 974379600];
 export const VALLEY = 100; // people to get to know
 
 export const newGame = () => ({

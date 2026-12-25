@@ -1,9 +1,8 @@
-// Reads the models made in Blender for A Million Trees.
+// Reads the models made in Blender: the hands from A Million Trees, and the ones from art/*.py.
 import * as THREE from 'three';
-import left from './art/left.bin?url';
-import right from './art/right.bin?url';
 
-const SCALE = 1.3 / 32767; // as written by the script
+const files = import.meta.glob('./art/*.bin', { query: '?url', import: 'default', eager: true });
+const HANDS = 1.3; // metres that the older files cover each way; newer ones carry their own
 
 async function bytes(url) {
   // The one-file build carries its files as data addresses, which some hosts will not fetch.
@@ -13,10 +12,11 @@ async function bytes(url) {
   return answer.arrayBuffer();
 }
 
-async function read(url) {
+async function read(url, plain) {
   const data = await bytes(url);
   const [count, corners] = new Uint32Array(data, 0, 2);
-  let at = 8;
+  let at = plain ? 8 : 12;
+  const scale = (plain ? HANDS : new Float32Array(data, 8, 1)[0]) / 32767;
   const packed = new Int16Array(data, at, count * 3);
   at += count * 6;
   const index = new Uint16Array(data, at, corners);
@@ -26,11 +26,16 @@ async function read(url) {
   const srgb = new Uint8Array(data, at, count * 3);
   const geometry = new THREE.BufferGeometry();
   geometry.setIndex(new THREE.BufferAttribute(index, 1));
-  geometry.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(packed, (v) => v * SCALE), 3));
+  geometry.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(packed, (v) => v * scale), 3));
   geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3, true));
   geometry.setAttribute('color', new THREE.BufferAttribute(Float32Array.from(srgb, (v) => (v / 255) ** 2.2), 3));
+  // How it takes light: gloss, grain and how much sun comes through.
+  if (!plain) geometry.setAttribute('skin', new THREE.BufferAttribute(new Uint8Array(data, at + count * 3, count * 3), 3, true));
   return geometry;
 }
 
-const names = Object.entries({ left, right });
-export const art = Object.fromEntries(await Promise.all(names.map(async ([name, url]) => [name, await read(url)])));
+// Everything in the folder, by file name.
+export const art = Object.fromEntries(await Promise.all(Object.entries(files).map(async ([path, url]) => {
+  const name = path.match(/([^/]+)\.bin$/)[1];
+  return [name, await read(url, name === 'left' || name === 'right')];
+})));

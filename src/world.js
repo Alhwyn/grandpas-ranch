@@ -1,6 +1,6 @@
 // The sky, the weather, the ground, the grass and everything that stands around the ranch.
 import * as THREE from 'three';
-import { FIELDS, FIELD, HOUSE, BARN, MILL, STAND, TRUCK, MAILBOX, HILL, ROAD, FARMS, FARM, height, heightGLSL, pathGLSL, wild, random } from './place.js';
+import { FIELDS, FIELD, HOUSE, BARN, MILL, STAND, TRUCK, MAILBOX, HILL, ROAD, FARMS, FARM, height, heightGLSL, pathGLSL, wild, random, GATE } from './place.js';
 import { LOOK, glsl, hazeGLSL, noiseGLSL } from './look.js';
 import { tune } from './tuning.js';
 import { cabin, sign, cloud, reflect, mesh, trees, props, leafMaterial, wind } from './models.js';
@@ -126,8 +126,9 @@ export class World {
     generator.dispose();
     scene.add(this.sky);
 
-    Object.assign(this.sun.shadow.camera, { left: -46, right: 46, top: 46, bottom: -46, near: 1, far: 260 });
-    this.sun.shadow.normalBias = 0.07;
+    Object.assign(this.sun.shadow.camera, { left: -38, right: 38, top: 38, bottom: -38, near: 1, far: 260 });
+    this.sun.shadow.normalBias = 0.1;
+    this.sun.shadow.bias = -0.0015;
     this.sun.shadow.radius = 3;
     scene.add(this.fill, this.sun, this.sun.target);
 
@@ -184,7 +185,10 @@ export class World {
           float close = 1.0 - smoothstep(15.0, 80.0, length(vViewPosition));
           float dug = fieldAt(vLand).x;
           float furrow = 0.5 + 0.5 * sin(vLand.y * 3.6960 + 0.9);
-          diffuseColor.rgb = landColor(vLand) * (1.0 + (noise2(vLand * 3.1) * 0.6 + noise2(vLand * 9.0) * 0.4 - 0.5) * 0.3 * close) * mix(1.0, 0.8 + furrow * 0.3, dug);`);
+          diffuseColor.rgb = landColor(vLand) * (1.0 + (noise2(vLand * 3.1) * 0.6 + noise2(vLand * 9.0) * 0.4 - 0.5) * 0.3 * close) * mix(1.0, 0.8 + furrow * 0.3, dug);
+          // Crumbs of soil close up.
+          float crumbs = noise2(vLand * 13.0) * 0.45 + noise2(mat2(0.8, 0.6, -0.6, 0.8) * vLand * 31.0) * 0.35 + noise2(mat2(0.6, 0.8, -0.8, 0.6) * vLand * 70.0) * 0.2;
+          diffuseColor.rgb *= 1.0 + (smoothstep(0.25, 0.75, crumbs) - 0.55) * 0.75 * max(dug, pathAt(vLand) * 0.35) * (1.0 - smoothstep(3.0, 18.0, length(vViewPosition)));`);
     };
     const ground = new THREE.Mesh(geometry, material);
     ground.receiveShadow = true;
@@ -278,7 +282,7 @@ export class World {
       add(x, z, i, 1.15);
     }
     this.obstacles.push(...near.map((t) => ({ x: t.x, z: t.z, r: 0.75 * t.size })));
-    const tints = ['#a6c354', '#84b060', '#cbcb5e', '#e0a94c', '#d98a4a'].map((c) => new THREE.Color(c));
+    const tints = ['#8fce3f', '#6fb546', '#a9d64a', '#c2d94e', '#f0b04a'].map((c) => new THREE.Color(c));
     const material = leafMaterial();
     const still = leafMaterial(false);
     const plant = (list, geometry, mat, shadow) => {
@@ -374,6 +378,8 @@ export class World {
           vec2 field = fieldAt(at);
           float size = uHeight * (0.75 + spot.z * 0.9) * (1.0 - smoothstep(${(LAWN * 0.3).toFixed(1)}, ${(LAWN * 0.49).toFixed(1)}, distance(at, uCentre)));
           size *= (0.55 + noise2(at * 0.35) * 0.8) * (1.0 - pathAt(at)) * (1.0 - field.x) * (1.0 + field.y * 0.9) * (1.0 - farmAt(at).x * 0.8);
+          // Trodden down where the desk stands.
+          size *= mix(0.25, 1.0, smoothstep(0.7, 1.5, length((at - vec2(${GATE.x.toFixed(1)}, ${GATE.z.toFixed(1)})) * vec2(0.8, 1.0))));
           float turn = spot.w * 6.28;
           vec2 blade = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * position.xz * size;
           float gust = sin(uTime * 1.6 + at.x * 0.35 + at.y * 0.2) * 0.5 + sin(uTime * 3.1 + at.x * 1.1) * 0.2;

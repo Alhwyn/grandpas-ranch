@@ -36,7 +36,7 @@ await Promise.all(['700', '900'].map((w) => document.fonts.load(`${w} 40px "Frau
 const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: quality() !== 'low', powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.NeutralToneMapping;
 const pictures = takePictures(renderer);
-renderer.setClearColor('#f1dcb8', 1);
+renderer.setClearColor('#d3e6ef', 1);
 const pictureURL = Object.fromEntries(Object.entries(pictures).map(([id, c]) => [id, c.toDataURL('image/webp', 0.92)]));
 const scene = new THREE.Scene();
 const world = new World(scene, renderer, quality());

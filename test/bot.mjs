@@ -1,7 +1,8 @@
 // Plays the real game with synthetic key presses, from the first seed to the ending.
 import { open, shot } from './lib.mjs';
 const { b, p } = await open(640, 360);
-await p.evaluate((policy) => {
+await p.evaluate(async (policy) => {
+  const { CROPS, NOTES } = await import('/src/economy.js');
   const g = __game;
   const key = (t, c) => dispatchEvent(new KeyboardEvent(t, { code: c, bubbles: true }));
   const down = {};
@@ -36,7 +37,7 @@ await p.evaluate((policy) => {
       const P = g.player.position;
       if (g.flight) { set('KeyW', false); set('KeyE', false); g.tick(0.066); continue; }
       if (k % 15 === 0) {
-        g.choose(G.money < [0,12,14,70,90,220,480,1500][G.seeds - 1] * 4 ? 0 : G.seeds - 1);
+        g.choose(G.money < CROPS[G.seeds - 1].seed * 4 ? 0 : G.seeds - 1);
         const all = g.offers(G).filter((o) => o.price !== null && !o.locked);
         const o = all.filter((v) => v.page !== 'balloon').sort((x, y) => x.price - y.price);
         const part = all.find((v) => v.page === 'balloon');
@@ -51,7 +52,7 @@ await p.evaluate((policy) => {
       if (g.shot) { set('KeyE', false); g.tick(0.066); continue; }
       if (G.debt.won !== window.won) { window.won = G.debt.won; log.push(`${T()} *** farms ${G.debt.won} picked ${G.picked}`); }
       if (G.debt.tags !== window.tags) { window.tags = G.debt.tags; log.push(`${T()} tags ${G.debt.tags} fees ${G.debt.fees}`); }
-      const NOTE = [400, 8000, 90000, 700000, 4000000][G.debt.won];
+      const NOTE = NOTES[G.debt.won];
       // Pays a whole part once it is affordable; a dutiful player also pays each collection.
       const pays = g.taxman.collecting && (G.money >= NOTE + G.debt.fees - G.debt.paid + 60 || (policy === 'patient' && G.debt.due < 25 && G.debt.recent < NOTE * 0.1 && G.money > NOTE * 0.12));
       if (g.taxman.waiting || pays) { g.player.pitch = 0; if (go(10, 9.8, 2.6)) set('KeyE', pays || k % 6 < 3); else set('KeyE', false); g.tick(0.066); continue; }
@@ -89,7 +90,7 @@ await p.evaluate((policy) => {
 }, process.argv[2] ?? 'patient');
 const start = Date.now();
 let r = 'more';
-for (let i = 0; r === 'more' && Date.now() - start < 100000 && i < 90; i++) r = await p.evaluate(() => step(1000));
+for (let i = 0; r === 'more' && Date.now() - start < 420000 && i < 90; i++) r = await p.evaluate(() => step(1000));
 console.log(await p.evaluate(() => log.join('\n')), '\n', r, await p.evaluate(() => JSON.stringify({ ...__game.game, stock: __game.stock.map((s) => s.length), basket: __game.basket.length, pos: __game.player.position })), (Date.now() - start) / 1000);
 if (r === 'end') await shot(p, 'end');
 await b.close();

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { PLOTS, FIELDS, FIELD, ROWS, plotX, plotZ, plotField, random } from './place.js';
 import { CROPS, TIMES, roll, rollSize, swellTime, touch } from './economy.js';
 import { items, plants, soil, weed, cropMesh, cropMaterial } from './produce.js';
+import { skinMaterial } from './models.js';
 import { tune } from './tuning.js';
 
 export const EMPTY = 'empty';
@@ -35,7 +36,7 @@ export class Garden {
       scene.add(kind.plant, kind.fruit, kind.giant);
       return kind;
     });
-    this.soil = new THREE.InstancedMesh(soil, new THREE.MeshLambertMaterial({ vertexColors: true }), PLOTS);
+    this.soil = new THREE.InstancedMesh(soil, skinMaterial(), PLOTS);
     this.soil.receiveShadow = true;
     this.weeds = cropMesh(weed, WEEDS * FIELDS.length, leafy);
     this.soil.frustumCulled = false;

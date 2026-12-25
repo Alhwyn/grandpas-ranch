@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { FARMS, GATE, ROAD, TRUCK, MAILBOX, MILL, BARN, height } from './place.js';
 import { VALLEY, NOTES, owed, short } from './economy.js';
 import { Person } from './ranch.js';
-import { LOOK } from './look.js';
-import { part, join, box, cylinder, mesh, each } from './models.js';
+import { sculpture } from './models.js';
+import { art } from './art.js';
 import { walk } from './people.js';
 
 export const DAY = 180; // seconds between collections
@@ -15,7 +15,7 @@ const money = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
 
 // What he says: once as he arrives and once after each part is paid. `answer` is yours.
 export const VISITS = [
-  { title: 'Mr. Pinch, Tax Department', text: (have) => `My condolences. Also, your grandfather owed ${money(NOTES.reduce((a, b) => a + b))}.
+  { title: 'Mr. Pinch, Tax Department', text: (have) => `My condolences. Also, your grandfather owed ${money(NOTES.reduce((a, b) => a + b))}. That is with interest.
 
 In the dry year he signed for five of his neighbors, so they could keep their farms. He never paid it back, so we took the farms. Nora's, Kofi's, Edith's, Omar's and Pearl's. The ranch is next.
 
@@ -39,7 +39,7 @@ Omar's farm: ${money(NOTES[3])}.`, answer: 'What did you bet?' },
 
 Thirty-one years I have sat at this desk, on one lawn after another. Nobody ever paid for somebody else before. Your grandfather did. And now you.
 
-Pearl's farm is the last: ${money(NOTES[4])}.`, answer: 'Nearly there' },
+Pearl's farm is the last: ${money(NOTES[4])}. It has a very nice view.`, answer: 'Nearly there' },
   { title: 'Paid in full', text: () => `That is it. Zero. I have checked it four times, because I did not have anything else to do.
 
 The ranch is yours. Really yours. Nobody can send a man with a desk ever again.
@@ -87,18 +87,6 @@ function tag({ lines, at, turn, size }) {
   return m;
 }
 
-// A folding desk with a lamp, a stamp and far too much paper.
-const desk = () => join(
-  part(box(1.7, 0.07, 0.8, 0.03), ['#5a4a44', '#8a7266'], { at: [0, 0.82, 0] }),
-  ...[-0.75, 0.75].flatMap((x) => [-0.32, 0.32].map((z) => part(box(0.06, 0.82, 0.06, 0.02), LOOK.dark, { at: [x, 0.41, z] }))),
-  part(box(1.55, 0.42, 0.04, 0.02), ['#5a4a44', '#7a655a'], { at: [0, 0.6, -0.36] }),
-  ...each(14, (i) => part(box(0.32, 0.03, 0.42, 0.005), i % 3 ? LOOK.cream : ['#d8b9b0', '#f1d9cf'], { at: [-0.55 + (i % 2) * 0.03, 0.87 + i * 0.032, 0.02], turn: [0, Math.sin(i * 3) * 0.16, 0] })),
-  ...each(6, (i) => part(box(0.32, 0.03, 0.42, 0.005), LOOK.cream, { at: [0.12, 0.87 + i * 0.032, 0.06], turn: [0, Math.sin(i * 2 + 1) * 0.2, 0] })),
-  part(cylinder(0.11, 0.13, 0.04), LOOK.gold, { at: [0.62, 0.87, 0.12] }), part(cylinder(0.018, 0.018, 0.4, 8), LOOK.gold, { at: [0.62, 1.07, 0.12] }),
-  part(cylinder(0.05, 0.15, 0.15, 18), ['#3f6b4f', '#6d9a72'], { at: [0.62, 1.3, 0.08] }),
-  part(cylinder(0.06, 0.07, 0.05), LOOK.dark, { at: [0.36, 0.88, -0.18] }), part(cylinder(0.022, 0.035, 0.12, 10), LOOK.red, { at: [0.36, 0.96, -0.18] }),
-);
-
 export const started = (game) => game.debt.heard > 0;
 
 export class TaxMan {
@@ -106,7 +94,7 @@ export class TaxMan {
   constructor(scene, game, on) {
     Object.assign(this, { game, on });
     this.person = new Person(1, 'taxman');
-    this.desk = mesh(desk());
+    this.desk = sculpture(art.desk);
     this.desk.position.set(GATE.x, height(GATE.x, GATE.z), GATE.z);
     this.tags = TAGS.map(tag);
     this.block = { x: GATE.x, z: GATE.z, r: 0 }; // stands in the way only while he is here

@@ -1,7 +1,8 @@
 // The buildings, the truck, the balloon and the people, built from the same soft shapes.
 import * as THREE from 'three';
 import { LOOK } from './look.js';
-import { part, sculpt, join, cylinder, ball, box, pill, ring, each, puff, mesh, foliage } from './models.js';
+import { part, sculpt, join, cylinder, ball, box, pill, ring, each, puff, mesh, foliage, sculpture } from './models.js';
+import { art } from './art.js';
 
 const { PI, sin, cos } = Math;
 const BLUE = ['#3f7a86', '#7fb9b8'];
@@ -82,6 +83,14 @@ export const mailbox = () => mesh(join(
 
 // The roadside stand. People come to its front, +z, and whoever serves stands behind it.
 export const CRATES = Array.from({ length: 8 }, (_, i) => [-1.96 + i * 0.56, 1.05, 0.62]);
+// Loose leaves come out pale, to be tinted by the trees. Here they get their green directly.
+function green(leaves) {
+  const tint = new THREE.Color(LOOK.leaf[1]);
+  const { color } = leaves.attributes;
+  for (let i = 0; i < color.count; i++) color.setXYZ(i, color.getX(i) * tint.r, color.getY(i) * tint.g, color.getZ(i) * tint.b);
+  return leaves;
+}
+
 export function stand() {
   const fixed = new THREE.Group();
   const stripes = each(11, (i) => part(sculpt(new THREE.BoxGeometry(0.505, 0.06, 2.7, 1, 1, 8), (p) => { p.y -= (p.z / 1.35) ** 2 * 0.16; }), i % 2 ? WHITE : LOOK.red, { at: [-2.5 + i * 0.5, 2.72, 0.15], turn: [0.16, 0, 0] }));
@@ -102,7 +111,7 @@ export function stand() {
     part(box(3.2, 0.12, 0.95, 0.05), ['#6f5747', '#a58c70'], { at: [-0.9, 0.8, 0.62], turn: [0, 0, 0.13] }),
     ...each(8, (i) => part(box(0.3, 0.06, 1.9 + (i % 3) * 0.4, 0.02), ['#6f5747', '#a58c70'], { at: [-1.8 + i * 0.52, 0.08 + (i % 3) * 0.05, 0.1 + (i % 2) * 0.5], turn: [0, i * 0.7, 0.04] })),
     ...each(5, (i) => part(box(0.47, 0.7 - (i % 2) * 0.2, 0.07, 0.02), BLUE, { at: [-2.2 + i * 0.6, 0.3, 1.02], turn: [0, 0, (i % 3 - 1) * 0.12] })),
-    ...[-1.6, 0.5, 1.9].flatMap((x, i) => [part(puff(0.32, 1, i), LOOK.weeds, { at: [x, 0.2, 1.4] }), foliage(0.32, 60, [x, 0.2, 1.4], [1, 1, 1], 0.2)]).flat().map((g) => { g.deleteAttribute('leaf'); g.setAttribute('leaf', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1)); return g; }),
+    ...[-1.6, 0.5, 1.9].flatMap((x, i) => [part(puff(0.32, 1, i), LOOK.weeds, { at: [x, 0.2, 1.4] }), green(foliage(0.32, 60, [x, 0.2, 1.4], [1, 1, 1], 0.2))]).flat().map((g) => { g.deleteAttribute('leaf'); g.setAttribute('leaf', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1)); return g; }),
   ));
   const group = new THREE.Group();
   group.add(fixed, broken);
@@ -221,13 +230,18 @@ function parts(n, job) {
   const taxed = job === 'taxman' || job === 'guest'; // a guest has taken his hat off
   const key = `${n % 40}-${job ?? ''}`;
   if (made.has(key)) return made.get(key);
+  if (taxed) { // Mr. Pinch is sculpted, see art/pinch.py
+    const set = { body: job === 'guest' ? art['pinch-body'] : join(art['pinch-body'], art['pinch-hat']), leg: art['pinch-leg'], arm: art['pinch-arm'], sculpted: true };
+    made.set(key, set);
+    return set;
+  }
   const k = n % 40;
   const skin = at(SKINS, k * 3 + k / 7);
-  const hair = tone(taxed ? '#d8d2cc' : at(HAIRS, k * 5 + k / 3), 0.7);
-  const top = tone(job ? { keeper: '#e8d3a8', waterer: '#5d8a93', picker: '#c4553f', planter: '#d99a35', taxman: '#5b5a55', guest: '#5b5a55' }[job] : at(TOPS, k * 7 + 2), 0.72);
-  const trousers = tone(taxed ? '#45443f' : job ? '#4f6d8f' : at(LEGS, k * 3 + 1), 0.72);
+  const hair = tone(at(HAIRS, k * 5 + k / 3), 0.7);
+  const top = tone(job ? { keeper: '#e8d3a8', waterer: '#5d8a93', picker: '#c4553f', planter: '#d99a35' }[job] : at(TOPS, k * 7 + 2), 0.72);
+  const trousers = tone(job ? '#4f6d8f' : at(LEGS, k * 3 + 1), 0.72);
   const dress = !job && k % 3 === 1;
-  const style = taxed ? 2 : k % 5;
+  const style = k % 5;
   const head = [
     part(sculpt(ball(0.27, 4), (p) => { p.y *= 1.04; p.x *= 0.98; if (p.y < 0) { p.x *= 1 + p.y * 0.25; p.z *= 1 + p.y * 0.2; } }), skin, { at: [0, 1.42, 0] }),
     part(ball(0.045, 1), skin, { at: [0, 1.39, 0.275] }),
@@ -246,24 +260,19 @@ function parts(n, job) {
     [part(puff(0.33, 3, 2), hair, { at: [0, 1.56, -0.06], scale: [1, 0.85, 0.95] })],
     [cap, ...[-1, 1].map((s) => part(ball(0.11, 2), hair, { at: [s * 0.29, 1.36, -0.08], scale: [0.8, 1.5, 0.8] }))],
   ][style];
-  const straw = job ? job !== 'keeper' && !taxed : k % 4 === 2;
+  const straw = job ? job !== 'keeper' : k % 4 === 2;
   const hat = straw ? [
     part(sculpt(cylinder(0.5, 0.5, 0.03, 36), (p) => { p.y += 0.05 * cos(Math.atan2(p.z, p.x) * 2) * (Math.hypot(p.x, p.z) / 0.5); }), ['#c99a48', '#f2d68e'], { at: [0, 1.6, -0.01] }),
     part(sculpt(new THREE.SphereGeometry(0.27, 24, 10, 0, PI * 2, 0, PI / 2), (p) => { p.y *= 0.95; }), ['#c99a48', '#f2d68e'], { at: [0, 1.6, -0.01] }),
     part(cylinder(0.275, 0.28, 0.07, 24), top, { at: [0, 1.645, -0.01] }),
-  ] : job === 'taxman' ? [
-    part(cylinder(0.42, 0.42, 0.035, 32), LOOK.dark, { at: [0, 1.62, -0.02] }), part(cylinder(0.27, 0.25, 0.42, 28), LOOK.dark, { at: [0, 1.83, -0.02] }),
-    part(cylinder(0.262, 0.26, 0.09, 28), '#3f6b4f', { at: [0, 1.69, -0.02] }),
   ] : [];
-  if (taxed) head.push(...[-1, 1].map((s) => part(pill(0.032, 0.08), hair, { at: [s * 0.055, 1.372, 0.262], turn: [0, 0, s * 1.25] }))); // moustache
   const torso = [
     part(sculpt(new THREE.CapsuleGeometry(0.225, 0.34, 6, 22), (p) => { p.z *= 0.86; if (p.y < -0.1) p.y = -0.1 + (p.y + 0.1) * 0.7; }), top, { at: [0, 0.94, 0] }),
     part(cylinder(0.09, 0.1, 0.12, 12), skin, { at: [0, 1.2, 0] }),
     dress ? part(sculpt(cylinder(0.23, 0.38, 0.42, 26), (p) => { const a = Math.atan2(p.z, p.x); const r = 1 + 0.05 * cos(a * 8) * (0.21 - p.y); p.x *= r; p.z *= r; }), top, { at: [0, 0.6, 0] })
       : part(sculpt(new THREE.CapsuleGeometry(0.236, 0.1, 6, 22), (p) => { p.z *= 0.9; if (p.y > 0.1) p.y = 0.1; }), trousers, { at: [0, 0.72, 0] }),
   ];
-  if (taxed) torso.push(part(box(0.15, 0.3, 0.05, 0.02), LOOK.cream, { at: [0, 1.0, 0.185] }), part(box(0.055, 0.24, 0.04, 0.015), '#3f6b4f', { at: [0, 1.0, 0.212] }), part(sculpt(cylinder(0.235, 0.29, 0.26, 24), (p) => { p.z *= 0.92; }), top, { at: [0, 0.68, 0] }));
-  else if (job) torso.push(part(box(0.3, job === 'keeper' ? 0.52 : 0.3, 0.05, 0.02), job === 'keeper' ? LOOK.red : trousers, { at: [0, job === 'keeper' ? 0.84 : 1.0, 0.195] }), ...[-1, 1].map((s) => part(box(0.05, 0.34, 0.45, 0.02), job === 'keeper' ? LOOK.red : trousers, { at: [s * 0.12, 1.1, 0.0], turn: [0, 0, s * 0.05] })));
+  if (job) torso.push(part(box(0.3, job === 'keeper' ? 0.52 : 0.3, 0.05, 0.02), job === 'keeper' ? LOOK.red : trousers, { at: [0, job === 'keeper' ? 0.84 : 1.0, 0.195] }), ...[-1, 1].map((s) => part(box(0.05, 0.34, 0.45, 0.02), job === 'keeper' ? LOOK.red : trousers, { at: [s * 0.12, 1.1, 0.0], turn: [0, 0, s * 0.05] })));
   const leg = join(part(pill(0.085, 0.36), dress ? skin : trousers, { at: [0, -0.26, 0] }), part(sculpt(ball(0.115, 2), (p) => { p.z *= 1.45; if (p.y < -0.05) p.y = -0.05; }), LOOK.dark, { at: [0, -0.53, 0.04] }));
   const arm = join(part(pill(0.068, 0.3), top, { at: [0, -0.18, 0] }), part(ball(0.082, 2), skin, { at: [0, -0.41, 0] }));
   const set = { body: join(torso, head, hairs, hat), leg, arm };
@@ -286,10 +295,12 @@ export class Person extends THREE.Group {
 
   constructor(n, job) {
     super();
-    const { body, leg, arm } = parts(n, job);
-    this.body = thing(body);
-    this.legs = [-1, 1].map((s) => { const m = thing(leg); m.position.set(s * 0.115, 0.62, 0); return m; });
-    this.arms = [-1, 1].map((s) => { const m = thing(arm); m.position.set(s * 0.27, 1.12, 0); return m; });
+    const { body, leg, arm, sculpted } = parts(n, job);
+    const make = sculpted ? sculpture : thing;
+    this.body = make(body);
+    this.legs = [-1, 1].map((s) => { const m = make(leg); m.position.set(s * 0.115, 0.62, 0); return m; });
+    this.arms = [-1, 1].map((s) => { const m = make(arm); m.position.set(s * (sculpted ? 0.235 : 0.27), 1.12, 0); return m; });
+    if (sculpted) for (const m of [this.arms[0], this.legs[0]]) m.scale.x = -1; // the left is the right, mirrored
     this.top = new THREE.Group();
     this.top.add(this.body, ...this.arms);
     this.add(this.top, ...this.legs);

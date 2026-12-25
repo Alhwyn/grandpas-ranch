@@ -312,9 +312,77 @@ export const props = {
 
 export const solid = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.08, envMapIntensity: 0.7 });
 const cloth = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
-export const reflect = (map) => { solid.envMap = map; };
+const shiny = new Set([solid]);
+let surroundings = null;
+export const reflect = (map) => { surroundings = map; for (const m of shiny) m.envMap = map; };
+
+// The material for sculpted things. Its `skin` attribute says, point by point, how
+// glossy it is, how strong its grain is (pores, streaks) and how much sun comes through.
+// `patch` lets a kind of thing add its own lines to the shader.
+export function skinMaterial({ patch, key = 'skin', ...settings } = {}) {
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, envMap: surroundings, envMapIntensity: 0.4, ...settings });
+  shiny.add(material);
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 skin;\nvarying vec3 vSkin;\nvarying vec3 vOwn;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkin = skin;\nvOwn = position;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+varying vec3 vSkin;
+varying vec3 vOwn;
+float hash31(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+float noise3(vec3 p) {
+  vec3 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash31(i), hash31(i + vec3(1, 0, 0)), f.x), mix(hash31(i + vec3(0, 1, 0)), hash31(i + vec3(1, 1, 0)), f.x), f.y),
+    mix(mix(hash31(i + vec3(0, 0, 1)), hash31(i + vec3(1, 0, 1)), f.x), mix(hash31(i + vec3(0, 1, 1)), hash31(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+float skinClose; // 1 close up, 0 where the grain would only shimmer
+float skinHeight;
+float grainAt(vec3 p) {
+  float pores = smoothstep(0.62, 0.86, noise3(p * 210.0));
+  return noise3(p * vec3(95.0, 34.0, 95.0)) * 0.55 + noise3(p * 40.0) * 0.6 - pores * 0.5;
+}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        skinClose = 1.0 - smoothstep(1.5, 7.0, length(vViewPosition));
+        skinHeight = skinClose > 0.0 && vSkin.y > 0.0 ? grainAt(vOwn) : 0.5;
+        diffuseColor.rgb *= 1.0 + (skinHeight - 0.5) * 0.26 * vSkin.y * skinClose;`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = clamp(mix(0.95, 0.22, vSkin.x) + (0.5 - skinHeight) * 0.22 * vSkin.y * skinClose, 0.12, 1.0);`)
+      .replace('#include <normal_fragment_maps>', `
+        if (skinClose > 0.0 && vSkin.y > 0.0) {
+          // The surface tilts with the grain, as measured across the screen.
+          vec3 across = dFdx(-vViewPosition), up = dFdy(-vViewPosition);
+          vec2 slope = vec2(dFdx(skinHeight), dFdy(skinHeight)) * 0.0011 * vSkin.y * skinClose;
+          vec3 r1 = cross(up, normal), r2 = cross(normal, across);
+          float area = dot(across, r1);
+          normal = normalize(abs(area) * normal - sign(area) * (slope.x * r1 + slope.y * r2));
+        }`)
+      .replace('#include <opaque_fragment>', `
+        {
+          vec3 toEye = normalize(vViewPosition);
+          vec3 toSun = directionalLights[0].direction;
+          // Sun through a leaf, and the soft glow just past the edge of the light.
+          float behind = max(dot(-normalize(normal), toSun), 0.0);
+          outgoingLight += diffuseColor.rgb * directionalLights[0].color * vSkin.z * (behind * 0.16 + pow(max(dot(-toEye, toSun), 0.0), 3.0) * 0.12);
+          float rim = pow(1.0 - clamp(dot(normalize(normal), toEye), 0.0, 1.0), 3.0);
+          outgoingLight += (diffuseColor.rgb + 0.12 * vSkin.x) * rim * 0.45 * vSkin.x;
+        }
+        #include <opaque_fragment>`);
+    patch?.(shader);
+  };
+  material.customProgramCacheKey = () => key;
+  return material;
+}
 export const mesh = (geometry) => {
   const m = new THREE.Mesh(geometry, solid);
+  m.castShadow = m.receiveShadow = true;
+  return m;
+};
+
+// The same for a model from Blender.
+let sculpted = null;
+export const sculpture = (geometry) => {
+  const m = new THREE.Mesh(geometry, sculpted ??= skinMaterial());
   m.castShadow = m.receiveShadow = true;
   return m;
 };
