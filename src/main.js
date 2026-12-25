@@ -2,8 +2,8 @@ import '@fontsource-variable/fraunces/full.css';
 import '@fontsource-variable/nunito';
 import './style.css';
 import * as THREE from 'three';
-import { STAND, TRUCK, MAILBOX, HILL, CART, FIELDS, FARMS, GATE, plotX, plotZ, height } from './place.js';
-import { CROPS, BASIC, RARITY, isFruit, bears, choices, JOBS, PARTS, ROBOTS, FOLK, SHOPS, DISHES, TODAY, STAND as MARKUP, fill, brew, nextToday, note, count, stamps, has, VALLEY, LUCK, RUN, newGame, supply, crew as hasCrew, ready, pace, freed, owed, owedInAll, NOTES, offers, buy, worth, short, times, special, look as looks, MARKS, RARE_MARKS } from './economy.js';
+import { STAND, TRUCK, MAILBOX, HILL, NEST, CART, FIELDS, FARMS, GATE, plotX, plotZ, height } from './place.js';
+import { CROPS, BASIC, RARITY, isFruit, bears, choices, JOBS, PARTS, ROBOTS, FOLK, SHOPS, DISHES, TODAY, STAND as MARKUP, fill, brew, nextToday, ANIMALS, EGGS, note, count, stamps, has, VALLEY, LUCK, RUN, newGame, supply, crew as hasCrew, ready, pace, freed, owed, owedInAll, NOTES, offers, buy, worth, short, times, special, look as looks, MARKS, RARE_MARKS } from './economy.js';
 import { TaxMan, HOME, started as called } from './taxman.js';
 import { LETTERS, SKY, SKY_BOTH, mail, goal } from './story.js';
 import { Garden, EMPTY, GROWING, RIPE } from './garden.js';
@@ -14,6 +14,7 @@ import { Sprinklers, Tractor } from './machines.js';
 import { Weather } from './weather.js';
 import { Robot, Robots } from './robot.js';
 import { fromBarn, KETTLE } from './barn.js';
+import { Pets, petName } from './pets.js';
 import { Book } from './book.js';
 import { Kitchen } from './kitchen.js';
 import { newWish, fits, wishText, wishStory } from './wishes.js';
@@ -70,7 +71,7 @@ const pickups = new Pickups(scene, [...CROPS.map(({ id }) => light[id][0]), coin
 const garden = new Garden(scene, game);
 
 const number = (n) => Math.floor(n).toLocaleString('en-US');
-const colors = Object.fromEntries(Object.entries({ soil: LOOK.soil[1], water: '#bfe6f0', leaf: LOOK.leaf[1], gold: '#ffd76a', dust: '#e6c999', smoke: '#f3e6da', bow: '#f7a8d0', spark: '#fff2a0', star: '#d59bff' }).map(([k, c]) => [k, new THREE.Color(c)]));
+const colors = Object.fromEntries(Object.entries({ soil: LOOK.soil[1], water: '#bfe6f0', leaf: LOOK.leaf[1], gold: '#ffd76a', dust: '#e6c999', smoke: '#f3e6da', bow: '#f7a8d0', spark: '#fff2a0', star: '#d59bff', heart: '#ff6f7d' }).map(([k, c]) => [k, new THREE.Color(c)]));
 const spot = new THREE.Vector3();
 const eye = new THREE.Vector3(); // where picked things fly to
 const direction = new THREE.Vector3();
@@ -389,6 +390,44 @@ function cooking(dt) {
   const best = kitchen.best(stock);
   if (best) cook(best.id, best.items);
 }
+const pets = new Pets(scene, game, garden, {
+  hatched(id, egg) {
+    const { name, kind, about } = ANIMALS.find((one) => one.id === id);
+    const tint = colors[{ 'egg-golden': 'gold', 'egg-striped': 'water', 'egg-speckled': 'dust' }[egg]];
+    bits.burst(NEST.x, 0.8, NEST.z, 30, { color: tint, size: 0.09, speed: 4.5, lift: 1.6, float: 0.5, span: 1.2 });
+    puffs.burst(NEST.x, 0.6, NEST.z, 8, { color: colors.dust, size: 0.4, speed: 2.5, lift: 0.8, float: 0.93, span: 0.9 });
+    count(game);
+    sound.home();
+    sound.call(id);
+    toast(`It is a ${kind}! This is ${name}. ${about}`, 'gold', 10);
+  },
+  water: (i) => team.on.water(i),
+  grow(pet, i) { bits.burst(plotX(i), 0.7, plotZ(i), 8, { color: colors.leaf, size: 0.045, speed: 2.6, lift: 1.5, float: 0.4 }); },
+  gold(pet, i) {
+    for (let k = 0; k < 3; k++) puffs.burst(plotX(i), 0.6 + k * 0.2, plotZ(i), 2, { color: colors.gold, size: 0.28, speed: 1.4, lift: 1.6, float: 0.97, span: 0.8 });
+    bits.burst(plotX(i), 1, plotZ(i), 16, { color: colors.gold, size: 0.05, speed: 3.4, lift: 1.5, float: 0.55, span: 1.1 });
+    if (near(pet.position, 20)) sound.call('dragon');
+  },
+  coins(pet) {
+    const found = Math.round(CROPS[game.seeds - 1].pays * (6 + Math.random() * 6));
+    earn(found);
+    const from = pet.position.clone().setY(0.3);
+    for (let k = 0; k < 5; k++) pickups.add(COIN, from, eye, { delay: k * 0.06, arrive: near(pet.position, 14) && !k ? () => sound.coin() : undefined });
+    float(`+$${short(found)}`, from.setY(1.2), 'gold');
+    bits.burst(pet.position.x, 0.2, pet.position.z, 9, { color: colors.soil, size: 0.05, speed: 3, lift: 1.2 });
+  },
+  seed(pet, crop) {
+    const { id, name } = CROPS[crop];
+    game.bag[id] = (game.bag[id] ?? 0) + 1;
+    bits.burst(pet.position.x, 0.2, pet.position.z, 9, { color: colors.soil, size: 0.05, speed: 3, lift: 1.2 });
+    toast(`${petName(pet.who)} scratched up a ${name.toLowerCase()} seed`, 'friend');
+  },
+  petted(pet) {
+    sound.call(pet.who);
+    const top = pet.position.y + 0.6 * pet.build.size;
+    bits.burst(pet.position.x, top, pet.position.z, 9, { color: colors.heart, size: 0.055, speed: 1.6, lift: 1.7, float: 0.75, span: 1.1 });
+  },
+});
 const crowd = new Crowd(scene);
 const cart = new SeedCart(scene, game, firm, {
   fresh(kinds) {
@@ -497,6 +536,9 @@ function look() {
     const short_ = name.split(',')[0];
     return folk.hired(friend) ? { kind: 'chat', index: friend, text: `${KEY()}: talk to ${short_}` } : { kind: 'chat', index: friend, text: game.money >= price ? `${KEY()}: hire ${short_} for $${number(price)}` : `${short_} will work for you for $${number(price)}` };
   }
+  const pet = pets.near(player.position);
+  if (pet && pet.cheer <= 0) return { kind: 'pat', index: pet, text: `${KEY()}: pat ${petName(pet.who)}` };
+  if (game.stand && Math.hypot(x - NEST.x, z - NEST.z) < 2.6) return game.nest ? { kind: 'none', text: 'Something is moving in there' } : game.animals.length < ANIMALS.length ? { kind: 'nest', text: `${KEY()}: find an egg for the nest` } : null;
   if (kitchen.open && Math.hypot(x - POT.x, z - POT.z) < 3.3) return { kind: 'kitchen', text: `${KEY()}: cook something` };
   if (Math.hypot(x - DOOR.x, z - DOOR.z) < 4.2) {
     if (game.barn) return { kind: 'workshop', text: `${KEY()}: look around the ${game.barn > 1 ? 'factory' : 'workshop'}` };
@@ -552,7 +594,7 @@ function use(dt) {
     else if (!sweeps(aimed.index)) return;
   } else if (input.pressed('use')) sweepAll = false;
   if (aimed.kind !== 'none') wait = tending ? tune.repeat : 0.35;
-  const act = { plant: plantAt, water: waterAt, pick: pickAt, fix: () => shopFor('stand'), serve, sell, mail: readMail, talk, pay, fly: board, balloon: () => openShop('balloon'), burner, cart: () => openShop('cart'), workshop: () => openShop('machines'), kitchen: () => openShop('kitchen'), chat, climb, hop }[aimed.kind];
+  const act = { plant: plantAt, water: waterAt, pick: pickAt, fix: () => shopFor('stand'), serve, sell, mail: readMail, talk, pay, fly: board, balloon: () => openShop('balloon'), burner, cart: () => openShop('cart'), workshop: () => openShop('machines'), kitchen: () => openShop('kitchen'), nest: () => openShop('animals'), pat: (pet) => { pets.pat(pet); wait = 0.4; }, chat, climb, hop }[aimed.kind];
   act?.(aimed.index);
 }
 
@@ -809,6 +851,7 @@ function shopFor(id) {
     toast(`${SHOPS[game.shop - 1].name}: ${['two', 'three', 'four'][game.shop - 1]} people at once now`, 'gold', 6);
   }
   if (FOLK.some((one) => one.id === id)) { folk.sync(true); const one = folk.all.find((p) => p.who === id); one.cheer = 2; folk.talk(one); toast(`${FOLK.find((f) => f.id === id).name.split(',')[0]} works for you now`, 'gold', 6); }
+  if (EGGS.some((egg) => egg.id === id)) toast('The egg is in the nest by the barn. It is already moving', 'gold', 7);
   if (id === 'barn') { shot = { time: 0, barn: game.barn }; if (!playing) play(); }
   if (id === 'robot') { robots.sync(); toast(`${ROBOTS.who[game.robots - 1]} is rolling out of the ${game.barn > 1 ? 'factory' : 'workshop'}`, 'gold', 6); }
   if (id === 'sprinkler') toast(`A sprinkler looks after field ${game.machines.sprinkler} now`, 'friend');
@@ -1148,10 +1191,10 @@ function openShop(to = page) {
   sound.page();
   fillShop();
   shop.show();
-  shop.focus(pages().indexOf(page));
+  shop.focus(pages().indexOf(page) + 1);
 }
 
-const PAGES = { seeds: ['Seeds', 'New things to grow. You keep each kind for good.'], cart: ['Seed cart', ''], machines: ['Barn', 'Machines and robots, for when your hands are full.'], help: ['Help', 'People who would love to work here. They stay for good.'], ranch: ['Ranch', 'More room and better tools.'], kitchen: ['Kitchen', ''], balloon: ['Balloon', 'What grandpa started. Finish it, hire one person for every job, and go.'] };
+const PAGES = { seeds: ['Seeds', 'New things to grow. You keep each kind for good.'], cart: ['Seed cart', ''], machines: ['Barn', 'Machines and robots, for when your hands are full.'], help: ['Help', 'People who would love to work here. They stay for good.'], animals: ['Animals', 'Eggs for the nest by the barn. Every one hatches into someone new.'], ranch: ['Ranch', 'More room and better tools.'], kitchen: ['Kitchen', ''], balloon: ['Balloon', 'What grandpa started. Finish it, hire one person for every job, and go.'] };
 const pages = () => Object.keys(PAGES).filter((id) => id !== 'kitchen' || kitchen.open);
 function kitchenText() {
   const queue = game.pot.length - kitchen.moving.length;
@@ -1191,7 +1234,7 @@ function fillShop() {
     tab.className = `item ${id === page ? 'now' : ''}`;
     tab.textContent = name;
     if (offers(game).some((o) => o.page === id && o.price !== null && !o.locked && o.price <= game.money)) tab.classList.add('can');
-    tab.addEventListener('click', () => { page = id; sound.page(); fillShop(); shop.focus(pages().indexOf(id)); });
+    tab.addEventListener('click', () => { page = id; sound.page(); fillShop(); shop.focus(pages().indexOf(id) + 1); });
     return tab;
   }));
   $('#about').textContent = page === 'cart' ? cartText() : page === 'kitchen' ? kitchenText() : PAGES[page][1];
@@ -1225,7 +1268,7 @@ function fillShop() {
       words.append(dots);
     }
     const price = document.createElement('em');
-    price.textContent = have ? 'Yours' : offer.locked && offer.why && ['help', 'machines', 'cart'].includes(offer.page) ? (offer.hidden ? 'Later' : offer.why) : `$${number(offer.price)}`;
+    price.textContent = have ? 'Yours' : offer.locked && offer.why && ['help', 'machines', 'cart', 'animals'].includes(offer.page) ? (offer.hidden ? 'Later' : offer.why) : `$${number(offer.price)}`;
     button.append(image, words, price);
     button.addEventListener('click', () => {
       if (have) return;
@@ -1270,6 +1313,7 @@ function restart() {
   team.clear();
   robots.clear();
   folk.clear();
+  pets.clear();
   kitchen.clear();
   count(game);
   world.barn.show(0);
@@ -1492,6 +1536,7 @@ function simulate(dt) {
   team.update(dt);
   robots.update(dt, player.position);
   cooking(dt);
+  pets.update(dt, player.position);
   folk.sync();
   folk.update(dt, player.position);
   chatter(dt);
@@ -1660,6 +1705,7 @@ team.sync();
 world.barn.show(game.barn);
 robots.sync(true);
 folk.sync(true);
+pets.sync();
 kitchen.draw();
 showStand();
 drawLoad();
@@ -1687,7 +1733,7 @@ renderer.setAnimationLoop((now) => {
 // Lets a test script advance the game without waiting for real time.
 if (import.meta.env.DEV) {
   window.__game = {
-    game, seen, player, garden, input, renderer, camera, world, visitors, team, crowd, folk, speak, kitchen, cook, basket, stock, tick, play, letter, takeOff, land, offers, pictures, scene, THREE,
+    game, seen, player, garden, input, renderer, camera, world, visitors, team, crowd, folk, pets, speak, kitchen, cook, basket, stock, tick, play, letter, takeOff, land, offers, pictures, scene, THREE,
     openBook, buy: shopFor, openShop, look, choose, drawStock, hasCrew, ready,
     get playing() { return playing; },
     get flight() { return flight; },

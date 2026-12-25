@@ -1,6 +1,6 @@
 // The collection book: every crop in every special version, and every dish. Each stamp makes all you sell worth a little more.
 import * as THREE from 'three';
-import { CROPS, DISHES, STAMPS, look, stamps, count, fame, isFruit, short } from './economy.js';
+import { ANIMALS, CROPS, DISHES, STAMPS, look, stamps, count, fame, isFruit, short } from './economy.js';
 import { shoot } from './pictures.js';
 import { cropMesh, cropMaterial, items } from './produce.js';
 
@@ -42,7 +42,7 @@ export class Book {
     count(this.game);
     this.turned = turned;
     const { game, root } = this;
-    const total = CROPS.length * STAMPS.length + DISHES.length;
+    const total = CROPS.length * STAMPS.length + DISHES.length + ANIMALS.length;
     root.querySelector('#stamps').textContent = `${stamps(game)} of ${total}`;
     root.querySelector('#worth-more').textContent = `Everything you sell is worth ${Math.round((fame.more - 1) * 100)}% more. Every new stamp adds 1%.`;
     const tile = (page, picture, got, of) => {
@@ -53,8 +53,9 @@ export class Book {
     const order = CROPS.map((_, i) => i).sort((a, b) => Number(isFruit(a)) - Number(isFruit(b)) || CROPS[a].pays - CROPS[b].pays);
     root.querySelector('#leaves').replaceChildren(
       ...order.map((i) => tile(i, this.pictureURL[CROPS[i].id], STAMPS.filter(({ bit }) => game.book[CROPS[i].id] & bit).length, STAMPS.length)),
-      ...DISHES.map(({ id }, i) => tile(CROPS.length + i, this.pictureURL[`dish-${id}`], game.cooked[id] ? 1 : 0, 1)));
-    root.querySelector('#page').replaceChildren(...(this.open < CROPS.length ? this.#crop(this.open) : this.#dish(DISHES[this.open - CROPS.length])));
+      ...DISHES.map(({ id }, i) => tile(CROPS.length + i, this.pictureURL[`dish-${id}`], game.cooked[id] ? 1 : 0, 1)),
+      ...ANIMALS.map(({ id }, i) => tile(CROPS.length + DISHES.length + i, this.pictureURL[id], game.animals.includes(id) ? 1 : 0, 1)));
+    root.querySelector('#page').replaceChildren(...(this.open < CROPS.length ? this.#crop(this.open) : this.open < CROPS.length + DISHES.length ? this.#dish(DISHES[this.open - CROPS.length]) : this.#animal(ANIMALS[this.open - CROPS.length - DISHES.length])));
   }
 
   #crop(i) {
@@ -63,6 +64,11 @@ export class Book {
     const pictures = this.#versions(i);
     return [el('h2', { textContent: have ? name : 'Not grown yet' }), el('p', { textContent: have ? `Sells for $${short(pays)}. Grows in ${time} seconds.` : isFruit(i) ? 'Its seed comes with the seed cart.' : 'Its seed is in the catalogue.' }),
       el('div', { className: 'versions' }, ...STAMPS.map((stamp) => el('div', { className: have & stamp.bit ? 'got' : 'secret' }, el('img', { src: pictures[stamp.id], alt: '' }), el('strong', { textContent: stamp.name }), el('small', { textContent: stamp.how }))))];
+  }
+
+  #animal({ id, name, kind, about }) {
+    const have = this.game.animals.includes(id);
+    return [el('h2', { textContent: have ? `${name} the ${kind}` : 'Not hatched yet' }), el('p', { textContent: have ? about : 'Still in an egg somewhere.' }), el('div', { className: 'versions one' }, el('div', { className: have ? 'got' : 'secret' }, el('img', { src: this.pictureURL[id], alt: '' })))];
   }
 
   #dish({ id, name, from, times }) {

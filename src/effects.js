@@ -177,6 +177,11 @@ export class Sound {
   ice() { [0, 5, 9].forEach((n, i) => this.#tone(1900 * 2 ** (n / 12), 1900 * 2 ** (n / 12), 0.22, 0.05, 'sine', i * 0.04)); }
   stamp() { this.#tone(110, 55, 0.12, 0.5, 'triangle'); this.#hiss(0.06, 0.3, 700, 'lowpass'); }
   plop() { this.#tone(240, 520, 0.10, 0.3, 'sine'); this.#hiss(0.12, 0.10, 900, 'lowpass', 0.05); }
+  // What an animal says.
+  call(kind) {
+    const say = { hen: () => [0, 0.13, 0.26].forEach((d, i) => this.#tone(i === 2 ? 620 : 470, i === 2 ? 880 : 420, i === 2 ? 0.22 : 0.08, 0.16, 'triangle', d)), duck: () => [0, 0.17].forEach((d) => this.#tone(330, 210, 0.13, 0.16, 'sawtooth', d)), rabbit: () => [0, 0.09].forEach((d) => this.#tone(1100, 1500, 0.06, 0.09, 'sine', d)), pig: () => [0, 0.14, 0.26].forEach((d) => this.#tone(150, 105, 0.10, 0.22, 'sawtooth', d)), sheep: () => [0, 0.07, 0.14, 0.21, 0.28, 0.35].forEach((d, i) => this.#tone(i % 2 ? 430 : 390, i % 2 ? 400 : 420, 0.08, 0.13, 'sawtooth', d)), cow: () => this.#tone(175, 118, 0.85, 0.22, 'sawtooth'), dragon: () => { this.#hiss(0.5, 0.2, 700, 'lowpass'); this.#tone(300, 620, 0.35, 0.10, 'triangle'); } };
+    say[kind]?.();
+  }
   bell() { for (const d of [0, 0.16, 0.32, 0.5]) { this.#tone(1480, 1470, 0.45, 0.07, 'sine', d); this.#tone(2960, 2940, 0.2, 0.03, 'sine', d); } }
   home() { [0, 7, 12, 16, 19, 24, 28].forEach((n, i) => this.#tone(262 * 2 ** (n / 12), 262 * 2 ** (n / 12), 1.6, 0.12, 'triangle', i * 0.16)); }
   till() {

@@ -1,7 +1,7 @@
 // Everyone on the ranch: neighbours who come to buy, and the people you hire.
 import * as THREE from 'three';
 import { STAND, ROAD, HILL, plotX, plotZ, height, random } from './place.js';
-import { JOBS, known, VALLEY, FOND, worth, arrivalGap, orderSize, tills, bustle, STAND as MARKUP } from './economy.js';
+import { JOBS, known, VALLEY, FOND, worth, arrivalGap, orderSize, tills, bustle, charm, STAND as MARKUP } from './economy.js';
 import { Person } from './ranch.js';
 import { EMPTY, GROWING } from './garden.js';
 
@@ -148,7 +148,7 @@ export class Visitors {
       const { dish } = person;
       this.game.dishes.splice(this.game.dishes.indexOf(dish), 1);
       person.dish = null;
-      this.on.served({ person, items: [dish], price: dish.pays * MARKUP, lucky: true, dish });
+      this.on.served({ person, items: [dish], price: Math.round(dish.pays * MARKUP * charm(this.game)), lucky: true, dish });
       this.#leave(person, true, true);
       return true;
     }
@@ -158,7 +158,7 @@ export class Visitors {
     const items = list.splice(0, person.many);
     const lucky = items.some((item) => item.luck);
     const { fond } = person;
-    const price = Math.round(items.reduce((sum, item) => sum + worth(item) * MARKUP, 0) * (fond ? FOND : 1));
+    const price = Math.round(items.reduce((sum, item) => sum + worth(item) * MARKUP, 0) * (fond ? FOND : 1) * charm(this.game));
     this.on.served({ person, items, price, lucky, fond });
     this.#leave(person, true, lucky || fond);
     if (this.game.known < VALLEY && Math.random() < (lucky ? 1 : fond ? 0.4 : 0.25)) {

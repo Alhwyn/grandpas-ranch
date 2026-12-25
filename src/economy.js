@@ -10,9 +10,9 @@ export const CROPS = [
   { id: 'corn', name: 'Corn', many: 'corn', packet: 600, seed: 14, pays: 42, time: 22 },
   { id: 'tomato', name: 'Tomato', many: 'tomatoes', packet: 7500, seed: 130, pays: 105, time: 26, again: 12 },
   { id: 'pumpkin', name: 'Pumpkin', many: 'pumpkins', packet: 110000, seed: 400, pays: 1150, time: 32 },
-  { id: 'sunflower', name: 'Sunflower', many: 'sunflowers', packet: 1000000, seed: 2500, pays: 6500, time: 38 },
-  { id: 'watermelon', name: 'Watermelon', many: 'watermelons', packet: 13000000, seed: 22000, pays: 48000, time: 45 },
-  { id: 'cloudberry', name: 'Cloudberry', many: 'cloudberries', packet: 180000000, seed: 400000, pays: 210000, time: 54, again: 15 },
+  { id: 'sunflower', name: 'Sunflower', many: 'sunflowers', packet: 1000000, seed: 1500, pays: 3600, time: 38 },
+  { id: 'watermelon', name: 'Watermelon', many: 'watermelons', packet: 13000000, seed: 3500, pays: 9000, time: 45 },
+  { id: 'cloudberry', name: 'Cloudberry', many: 'cloudberries', packet: 60000000, seed: 24000, pays: 15000, time: 54, again: 15 },
   // Fruit, sold by the seed at the seed cart, a few at a time. They cost nothing more to plant and bear `times` times.
   // from: how many kinds of seed you need before the cart brings it. rare: 0 to 4, see RARITY. price: of one seed. lots: least and most it brings.
   { id: 'blueberry', name: 'Blueberry', many: 'blueberries', rare: 0, from: 2, price: 60, lots: [4, 8], pays: 26, time: 24, again: 10, times: 8 },
@@ -21,18 +21,18 @@ export const CROPS = [
   { id: 'banana', name: 'Bananas', many: 'bananas', rare: 1, from: 4, price: 2200, lots: [2, 5], pays: 460, time: 38, again: 15, times: 10 },
   { id: 'pineapple', name: 'Pineapple', many: 'pineapples', rare: 1, from: 5, price: 9000, lots: [3, 6], pays: 2600, time: 40, again: 20, times: 6 },
   { id: 'grapes', name: 'Grapes', many: 'grapes', rare: 2, from: 5, price: 16000, lots: [2, 4], pays: 2700, time: 42, again: 13, times: 10 },
-  { id: 'mango', name: 'Mango', many: 'mangoes', rare: 2, from: 6, price: 70000, lots: [3, 5], pays: 15000, time: 46, again: 14, times: 10 },
-  { id: 'dragonfruit', name: 'Dragon fruit', many: 'dragon fruit', rare: 3, from: 7, price: 700000, lots: [2, 4], pays: 95000, time: 50, again: 16, times: 10 },
-  { id: 'starfruit', name: 'Star fruit', many: 'star fruit', rare: 4, from: 8, price: 4000000, lots: [2, 4], pays: 700000, time: 58, again: 18, times: 10 },
+  { id: 'mango', name: 'Mango', many: 'mangoes', rare: 2, from: 6, price: 34000, lots: [3, 5], pays: 6500, time: 46, again: 14, times: 10 },
+  { id: 'dragonfruit', name: 'Dragon fruit', many: 'dragon fruit', rare: 3, from: 7, price: 85000, lots: [2, 4], pays: 11000, time: 50, again: 16, times: 10 },
+  { id: 'starfruit', name: 'Star fruit', many: 'star fruit', rare: 4, from: 8, price: 220000, lots: [2, 4], pays: 24000, time: 58, again: 18, times: 10 },
   { id: 'raspberry', name: 'Raspberry', many: 'raspberries', rare: 1, from: 3, price: 400, lots: [3, 6], pays: 95, time: 26, again: 9, times: 9 },
   { id: 'orange', name: 'Orange', many: 'oranges', rare: 0, from: 3, price: 500, lots: [3, 6], pays: 120, time: 32, again: 13, times: 10 },
   { id: 'pear', name: 'Pear', many: 'pears', rare: 0, from: 4, price: 1600, lots: [3, 6], pays: 330, time: 35, again: 13, times: 10 },
   { id: 'cherry', name: 'Cherries', many: 'cherries', rare: 1, from: 4, price: 2600, lots: [2, 5], pays: 490, time: 36, again: 13, times: 10 },
   { id: 'peach', name: 'Peach', many: 'peaches', rare: 1, from: 5, price: 12000, lots: [3, 5], pays: 2300, time: 40, again: 14, times: 10 },
-  { id: 'kiwi', name: 'Kiwi', many: 'kiwis', rare: 1, from: 6, price: 45000, lots: [3, 5], pays: 9500, time: 42, again: 13, times: 10 },
-  { id: 'coconut', name: 'Coconut', many: 'coconuts', rare: 2, from: 6, price: 95000, lots: [2, 4], pays: 24000, time: 50, again: 18, times: 10 },
-  { id: 'papaya', name: 'Papaya', many: 'papayas', rare: 2, from: 7, price: 450000, lots: [2, 4], pays: 65000, time: 46, again: 15, times: 10 },
-  { id: 'pomegranate', name: 'Pomegranate', many: 'pomegranates', rare: 3, from: 8, price: 2500000, lots: [2, 4], pays: 430000, time: 54, again: 17, times: 10 },
+  { id: 'kiwi', name: 'Kiwi', many: 'kiwis', rare: 1, from: 6, price: 26000, lots: [3, 5], pays: 5000, time: 42, again: 13, times: 10 },
+  { id: 'coconut', name: 'Coconut', many: 'coconuts', rare: 2, from: 6, price: 42000, lots: [2, 4], pays: 7500, time: 50, again: 18, times: 10 },
+  { id: 'papaya', name: 'Papaya', many: 'papayas', rare: 2, from: 7, price: 65000, lots: [2, 4], pays: 9000, time: 46, again: 15, times: 10 },
+  { id: 'pomegranate', name: 'Pomegranate', many: 'pomegranates', rare: 3, from: 8, price: 150000, lots: [2, 4], pays: 17000, time: 54, again: 17, times: 10 },
 ];
 export const BASIC = CROPS.findIndex((crop) => crop.price); // the kinds before this one are in the catalogue for good
 export const isFruit = (crop) => crop >= BASIC;
@@ -44,7 +44,7 @@ export const bears = (crop) => CROPS[crop].times ?? (CROPS[crop].again ? TIMES :
 export const STAND = 2;
 export const LUCK = [{ name: '', worth: 1 }, { name: 'Golden', worth: 6 }, { name: 'Rainbow', worth: 20 }];
 
-// What the weather can leave on a ripe crop. They stack: each adds its worth to the crop's own, and gold or rainbow multiplies the lot.
+// What the weather can leave on a ripe crop. They stack: each adds its worth to the crop's own, just as gold or rainbow does.
 export const MARKS = {
   wet: { bit: 1, name: 'Wet', worth: 1.5 },
   chilled: { bit: 2, name: 'Chilled', worth: 1.5 },
@@ -58,7 +58,7 @@ export const addMark = (marks, bit) => { const all = marks | bit; return (all & 
 export const marksWorth = (marks) => marksOf(marks).reduce((sum, { worth: w }) => sum + w - 1, 1);
 // "Shocked frozen golden", or nothing for a plain one.
 export const special = ({ luck = 0, marks = 0 }) => [...marksOf(marks).reverse().map(({ name }) => name), LUCK[luck].name].filter(Boolean).join(' ').toLowerCase();
-export const times = (item) => LUCK[item.luck].worth * marksWorth(item.marks);
+export const times = (item) => LUCK[item.luck].worth + marksWorth(item.marks) - 1;
 // How it is drawn: one number for the shader in produce.js.
 export const look = ({ luck, marks = 0 }) => luck + marks * 4;
 
@@ -76,7 +76,7 @@ export const STAMPS = [
   { bit: 512, id: 'giant', name: 'Giant', how: 'Four full grown, one golden' },
 ];
 export const fame = { more: 1 }; // times more for everything, thanks to the book
-export const stamps = (game) => Object.values(game.book).reduce((sum, bits) => sum + STAMPS.filter(({ bit }) => bits & bit).length, 0) + Object.keys(game.cooked).length;
+export const stamps = (game) => Object.values(game.book).reduce((sum, bits) => sum + STAMPS.filter(({ bit }) => bits & bit).length, 0) + Object.keys(game.cooked).length + game.animals.length;
 export const count = (game) => { fame.more = 1 + stamps(game) * 0.01; };
 // Puts a picked thing in the book. Returns the stamps that are new.
 export function note(game, item) {
@@ -129,13 +129,13 @@ const SOFT = ['strawberry', 'cloudberry', 'blueberry', 'raspberry', 'grapes', 'c
 const JUICY = ['lemon', 'orange', 'pineapple', 'watermelon', 'mango', 'coconut', 'papaya', 'pomegranate', 'starfruit'];
 const BAKED = ['apple', 'pear', 'peach', 'cherry', 'pumpkin', 'blueberry', 'banana'];
 export const DISHES = [
-  { id: 'popcorn', name: 'Popcorn', from: 'Three corn', times: 2, of: (id) => id === 'corn' },
-  { id: 'stew', name: 'Grandpa\'s stew', from: 'Three vegetables', times: 2, of: (id) => VEG.includes(id) },
-  { id: 'jam', name: 'Jam', from: 'Three berries or soft fruit of one kind', times: 2.2, of: (id) => SOFT.includes(id), same: true },
-  { id: 'juice', name: 'Cold juice', from: 'Three juicy fruit, like lemons or watermelon', times: 2.2, of: (id) => JUICY.includes(id) },
-  { id: 'pie', name: 'Pie', from: 'Three things to bake, like apples or pumpkins', times: 2.4, of: (id) => BAKED.includes(id) },
-  { id: 'salad', name: 'Island fruit salad', from: 'Three different fruits', times: 2.6, of: (id) => !VEG.includes(id), mixed: true },
-  { id: 'cake', name: 'Golden cake', from: 'Any three golden or rainbow crops', times: 3, of: (id, item) => item.luck > 0 },
+  { id: 'popcorn', name: 'Popcorn', from: 'Three corn', times: 1.8, of: (id) => id === 'corn' },
+  { id: 'stew', name: 'Grandpa\'s stew', from: 'Three vegetables', times: 1.8, of: (id) => VEG.includes(id) },
+  { id: 'jam', name: 'Jam', from: 'Three berries or soft fruit of one kind', times: 2, of: (id) => SOFT.includes(id), same: true },
+  { id: 'juice', name: 'Cold juice', from: 'Three juicy fruit, like lemons or watermelon', times: 2, of: (id) => JUICY.includes(id) },
+  { id: 'pie', name: 'Pie', from: 'Three things to bake, like apples or pumpkins', times: 2.1, of: (id) => BAKED.includes(id) },
+  { id: 'salad', name: 'Island fruit salad', from: 'Three different fruits', times: 2.2, of: (id) => !VEG.includes(id), mixed: true },
+  { id: 'cake', name: 'Golden cake', from: 'Any three golden or rainbow crops', times: 2.6, of: (id, item) => item.luck > 0 },
 ];
 export const POT = 4; // dishes that can wait their turn
 export const TODAY = 2; // times more for the dish of the day
@@ -152,7 +152,7 @@ export function fill(id, items) {
 }
 export function brew(game, id, items) {
   const dish = DISHES.find((d) => d.id === id);
-  return { id, tint: TINTS[CROPS[items[0].crop].id] ?? '#e0a030', pays: Math.round(items.reduce((sum, item) => sum + worth(item), 0) * dish.times * (game.today === id ? TODAY : 1)) };
+  return { id, tint: TINTS[CROPS[items[0].crop].id] ?? '#e0a030', pays: Math.round(items.reduce((sum, item) => sum + worth(item), 0) * dish.times * (game.today === id ? TODAY : 1) * (owns(game, 'cow') ? 1.25 : 1)) };
 }
 // Something else is the dish of the day once people have had `TODAY` of it.
 export function nextToday(game) {
@@ -160,6 +160,25 @@ export function nextToday(game) {
   game.today = others[Math.floor(Math.random() * others.length)].id;
   game.fancy = 0;
 }
+
+// Eggs hatch into animals you do not have yet, and each animal helps in a small way of its own.
+export const EGGS = [
+  { id: 'egg-speckled', name: 'Speckled egg', about: 'Small and warm. Something with a beak, or big ears.', prices: [2500, 14000, 60000], holds: ['hen', 'duck', 'rabbit'] },
+  { id: 'egg-striped', name: 'Striped egg', about: 'As big as a pumpkin. Nobody knows how.', prices: [180000, 1200000, 5000000], holds: ['pig', 'sheep', 'cow'] },
+  { id: 'egg-golden', name: 'Golden egg', about: 'It hums. Keep it away from hay.', prices: [18000000], holds: ['dragon'] },
+];
+export const HATCH = 22; // seconds in the nest
+export const ANIMALS = [
+  { id: 'hen', name: 'Clover', kind: 'hen', about: 'Scratches up a fruit seed now and then.' },
+  { id: 'duck', name: 'Puddles', kind: 'duck', about: 'Waters the plants she waddles past.' },
+  { id: 'rabbit', name: 'Biscuit', kind: 'rabbit', about: 'Sniffs a plant, and it grows in a jump.' },
+  { id: 'pig', name: 'Truffle', kind: 'pig', about: 'Digs up buried coins.' },
+  { id: 'sheep', name: 'Cloud', kind: 'sheep', about: 'Everyone loves her. People pay 10% more.' },
+  { id: 'cow', name: 'Buttercup', kind: 'cow', about: 'Her milk makes every dish worth a quarter more.' },
+  { id: 'dragon', name: 'Ember', kind: 'little dragon', about: 'Her warm breath turns a ripe crop golden.' },
+];
+export const owns = (game, id) => game.animals.includes(id);
+export const charm = (game) => (owns(game, 'sheep') ? 1.1 : 1);
 
 export const has = (game, id) => game.folk.includes(id);
 
@@ -209,6 +228,7 @@ export const newGame = () => ({
   supplies: { boots: 0, reach: 0, soil: 0, tune: 0 }, barn: 0, robots: 0, shop: 0, folk: [],
   // Dishes on their way, dishes on the table, how many of each were ever made, and the dish of the day.
   pot: [], dishes: [], cooked: {}, today: 'pie', fancy: 0,
+  animals: [], nest: null, // the egg in it: which, what is inside, and seconds left
   book: {}, // crop: the bits of its STAMPS
   machines: { sprinkler: 0, tractor: 0, harvester: 0 }, tractor: null, parts: 0,
   // Fruit seeds you hold, fruit you have picked before, and what the seed cart has.
@@ -251,6 +271,10 @@ export function offers(game) {
     list.push({ page: 'help', id: job.id, name: n < job.most ? `${job.who[n]}, ${job.name.toLowerCase()}` : job.name, about: job.about, count: n, most: job.most,
       price: n < job.most ? job.price * job.more ** n : null, locked: !game.stand, why: 'Fix the stand first' });
   }
+  for (const egg of EGGS) {
+    const n = egg.holds.filter((id) => owns(game, id) || game.nest?.id === id).length;
+    list.push({ page: 'animals', id: egg.id, name: egg.name, about: egg.about, count: n, most: egg.holds.length, price: egg.prices[n] ?? null, locked: !game.stand || Boolean(game.nest), why: game.nest ? 'The nest is full' : 'Fix the stand first' });
+  }
   for (const one of FOLK) {
     const here = one.met(game);
     list.push({ page: 'help', id: one.id, name: one.name, about: here || game.folk.includes(one.id) ? one.about : one.hint, special: true, hidden: !here && !game.folk.includes(one.id), price: game.folk.includes(one.id) ? null : one.price, locked: !here, why: 'Not yet' });
@@ -289,6 +313,10 @@ export function buy(game, id) {
   else if (id in game.machines) game.machines[id]++;
   else if (offer.special) game.folk.push(id);
   else if (id === 'shop') game.shop++;
+  else if (offer.page === 'animals') {
+    const left = EGGS.find((egg) => egg.id === id).holds.filter((one) => !owns(game, one));
+    game.nest = { egg: id, id: left[Math.floor(Math.random() * left.length)], left: HATCH };
+  }
   else if (offer.page === 'help') game.jobs[id]++;
   else if (offer.page === 'balloon') game.parts++;
   else if (id === 'stand') { game.stand = true; game.known = 3; } else if (id === 'field') game.fields++;

@@ -9,7 +9,7 @@ import { BELT, KETTLE, fromBarn } from './barn.js';
 import { DISHES, POT, brew, fill, has, worth } from './economy.js';
 
 const { PI, sin, cos, min, max, hypot, atan2 } = Math;
-const COOK = 7; // seconds in the pot
+const COOK = 15; // seconds in the pot
 const HOP = 0.8; // seconds from the pot to the belt
 const BELT_SPEED = 0.75;
 const FAST = 11; // metres a second, for the drone
