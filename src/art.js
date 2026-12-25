@@ -16,7 +16,7 @@ async function bytes(url) {
   return answer.arrayBuffer();
 }
 
-async function read(url, plain) {
+async function read(url, plain, beast) {
   const data = await bytes(url);
   const [count, corners] = new Uint32Array(data, 0, 2);
   let at = plain ? 8 : 12;
@@ -35,11 +35,21 @@ async function read(url, plain) {
   geometry.setAttribute('color', new THREE.BufferAttribute(Float32Array.from(srgb, (v) => (v / 255) ** 2.2), 3));
   // How it takes light: gloss, grain and how much sun comes through.
   if (!plain) geometry.setAttribute('skin', new THREE.BufferAttribute(new Uint8Array(data, at + count * 3, count * 3), 3, true));
+  if (beast) {
+    // Animals also have fur (how long, which way it lies), bones and their shares, then a note about all that.
+    at += count * 6;
+    const next = (Kind, each, whole) => { const part = new THREE.BufferAttribute(new Kind(data.slice(at, at + count * each)), each, whole); at += count * each; return part; };
+    geometry.setAttribute('fur', next(Uint8Array, 1, true));
+    geometry.setAttribute('comb', next(Int8Array, 3, true));
+    geometry.setAttribute('skinIndex', next(Uint8Array, 4, false));
+    geometry.setAttribute('skinWeight', next(Uint8Array, 4, true));
+    geometry.userData = JSON.parse(new TextDecoder().decode(new Uint8Array(data, at)));
+  }
   return geometry;
 }
 
 // Everything in the folder, by file name.
 export const art = Object.fromEntries(await Promise.all(Object.entries(files).map(async ([path, url]) => {
   const name = path.match(/([^/]+)\.bin$/)[1];
-  return [name, await read(url, name === 'left' || name === 'right')];
+  return [name, await read(url, name === 'left' || name === 'right', name.startsWith('beast-'))];
 })));

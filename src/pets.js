@@ -4,28 +4,28 @@ import { FIELDS, NEST, plotX, plotZ, height } from './place.js';
 import { ANIMALS, CROPS, HATCH, isFruit } from './economy.js';
 import { art } from './art.js';
 import { sculpture } from './models.js';
-import { figure } from './ranch.js';
+import { Beast } from './beast.js';
 import { walk } from './people.js';
 import { GROWING, RIPE } from './garden.js';
 
 const { PI, sin, cos, abs, min, max, hypot, random } = Math;
 
-// How each is put together: neck, hips [x, y, z], size, pace, and seconds between two good deeds.
+// Size, pace, steps, and seconds between two good deeds.
 const BUILD = {
-  hen: { neck: [0, 0.330, 0.105], hips: [[0.055, 0.13, 0.01]], size: 1.5, pace: 1.3, rest: 80 },
-  duck: { neck: [0, 0.300, 0.110], hips: [[0.05, 0.105, 0]], size: 1.5, pace: 1.25, rest: 3 },
-  rabbit: { neck: [0, 0.265, 0.120], hips: [[0.04, 0.13, 0.12]], size: 1.45, pace: 2.6, rest: 7 },
-  pig: { neck: [0, 0.330, 0.215], hips: [[0.10, 0.17, 0.15], [0.10, 0.17, -0.17]], size: 1.3, pace: 1.2, rest: 55 },
-  sheep: { neck: [0, 0.440, 0.230], hips: [[0.09, 0.24, 0.14], [0.09, 0.24, -0.16]], size: 1.25, pace: 1.0, rest: 1e9 },
-  cow: { neck: [0, 0.640, 0.330], hips: [[0.12, 0.40, 0.22], [0.12, 0.40, -0.29]], size: 1.25, pace: 1.0, rest: 1e9 },
-  dragon: { neck: [0, 0.330, 0.105], hips: [[0.07, 0.115, 0.02]], size: 1.7, pace: 2.4, rest: 45, wings: true },
+  hen: { size: 1.5, pace: 1.3, beat: 11, rest: 80 },
+  duck: { size: 1.5, pace: 1.25, beat: 10, rest: 3 },
+  rabbit: { size: 1.45, pace: 2.6, beat: 10, rest: 7 },
+  pig: { size: 1.3, pace: 1.2, beat: 7.5, rest: 55 },
+  sheep: { size: 1.25, pace: 1.0, beat: 6.5, rest: 1e9 },
+  cow: { size: 1.3, pace: 1.0, beat: 5, rest: 1e9 },
+  dragon: { size: 1.35, pace: 2.4, beat: 7, rest: 45 },
 };
 // Where they like to be when there is nothing to do: mostly on the paths, where the grass does not hide them.
 const SPOTS = [[-3, -8.6], [-9, -8.0], [-13, -7.8], [0.3, -4], [0, 1], [2, 6.6], [6, 6.4], [0, -13], [0.2, -19.5], [6, -8.2], [-11.6, 0.4], [-2, 11], [-3, 14.6], [10.5, -7.6]];
-const plain = (id, piece) => figure([art[`${id}-${piece}`], art[`${id}-${piece}-far`]], 8);
+const SIDES = [['L', 1], ['R', -1]];
 
 export class Animal extends THREE.Group {
-  swing = 0;
+  swing = 0; // 1 at a full walk
   phase = random() * 6;
   time = random() * 9;
   bow = 0; // 1 with its head down
@@ -34,19 +34,11 @@ export class Animal extends THREE.Group {
 
   constructor(id) {
     super();
-    const build = BUILD[id];
-    Object.assign(this, { who: id, build });
+    Object.assign(this, { who: id, build: BUILD[id], beast: new Beast(id) });
     this.whole = new THREE.Group();
-    this.head = new THREE.Group();
-    this.head.position.set(...build.neck);
-    this.head.add(plain(id, 'head'));
-    this.legs = build.hips.flatMap(([x, y, z], i) => [-1, 1].map((s) => { const leg = plain(id, 'leg'); leg.position.set(s * x, y, z); leg.step = (i % 2 ? -1 : 1) * s; return leg; }));
-    this.whole.add(plain(id, 'body'), this.head, ...this.legs);
-    if (build.wings) {
-      this.wings = [-1, 1].map((s) => { const wing = new THREE.Group(); wing.position.set(s * 0.06, 0.32, -0.04); const web = plain(id, 'wing'); web.scale.x = s; wing.add(web); wing.side = s; this.whole.add(wing); return wing; });
-    }
-    this.add(this.whole);
-    this.scale.setScalar(build.size);
+    this.whole.add(this.beast);
+    this.add(this.whole, this.beast.ground); // its shadow stays on the ground when it hops
+    this.scale.setScalar(this.build.size);
   }
 
   face(dx, dz, dt) {
@@ -55,35 +47,100 @@ export class Animal extends THREE.Group {
   }
 
   animate(dt, speed) {
-    const { who: id, build, whole, head } = this;
+    const { who: id, build, whole, beast, bow } = this;
     this.time += dt;
     this.swing += (min(1, speed / build.pace) - this.swing) * min(1, dt * 8);
-    this.phase += dt * (build.hips.length > 1 ? 6.5 : 11) * max(0.2, speed / build.pace);
+    this.phase += dt * build.beat * max(0.2, speed / build.pace);
     this.cheer = max(0, this.cheer - dt);
-    const step = sin(this.phase) * this.swing;
-    const look = sin(this.time * 0.7) * sin(this.time * 0.31) * (1 - this.swing);
-    for (const leg of this.legs) leg.rotation.x = step * leg.step * (build.hips.length > 1 ? 0.5 : 0.75);
-    head.rotation.set(this.bow * (id === 'cow' ? 0.75 : id === 'sheep' ? 0.7 : 0.95) + (this.bow > 0.6 ? sin(this.time * 9) * 0.10 : 0), look * 0.6, look * 0.12);
-    whole.position.y = abs(cos(this.phase)) * 0.012 * this.swing;
+    const { swing, phase, time, cheer } = this;
+    const look = sin(time * 0.7) * sin(time * 0.31) * (1 - swing) * (1 - bow);
+    const breath = sin(time * 2.1);
+    const flick = (at) => max(0, sin(time * 0.83 + at)) ** 40 * sin(time * 30); // an ear, now and then
+    whole.position.y = 0;
     whole.rotation.set(0, 0, 0);
+    // A blink every few seconds, slow when it is being loved.
+    beast.blink(cheer ? 0.55 : max(0, 1 - abs((time % 3.7) - 0.09) / 0.09));
+
     if (id === 'hen' || id === 'duck') {
-      // Waddling, the head staying behind and catching up.
-      whole.rotation.z = step * (id === 'duck' ? 0.15 : 0.08);
-      whole.rotation.x = this.bow * 0.38;
-      head.position.z = build.neck[2] + sin(this.phase * 2) * 0.016 * this.swing;
+      const step = sin(phase) * swing;
+      for (const [k, s] of SIDES) {
+        const lift = max(0, cos(phase) * -s) * swing;
+        beast.turn(`leg${k}`, step * s * 0.55 - lift * 0.35);
+        beast.turn(`foot${k}`, lift * 1.05 - min(0, step * s) * -0.25);
+        // Wings lift a little for balance, and flap for joy.
+        beast.turn(`wing${k}`, 0, 0, s * (0.02 + swing * 0.03 + (cheer ? 0.55 + sin(cheer * 34) * 0.5 : 0)));
+      }
+      whole.rotation.z = step * (id === 'duck' ? 0.13 : 0.06);
+      whole.position.y = abs(cos(phase)) * 0.008 * swing;
+      const peck = bow > 0.6 ? sin(time * 9) * 0.14 : 0;
+      // The head waits, then catches up, as birds' heads do.
+      const bob = sin(phase * 2) * 0.20 * swing;
+      beast.turn('root', bow * 0.42);
+      beast.turn('neck', bow * 1.05 + bob + peck, look * 0.5);
+      beast.turn('head', bow * 0.35 - bob, look * 0.8, look * 0.15 + flick(1) * 0.1);
+      beast.turn('tail', breath * 0.02 - bow * 0.2, id === 'duck' ? flick(3) * 0.25 : 0);
     } else if (id === 'rabbit') {
-      const hop = max(0, sin(this.phase));
-      whole.position.y = hop * 0.16 * this.swing;
-      whole.rotation.x = -cos(this.phase) * 0.22 * this.swing * (hop > 0 ? 1 : 0.2) + this.bow * 0.12;
-      for (const leg of this.legs) leg.rotation.x = -hop * 0.8 * this.swing;
+      const hop = max(0, sin(phase)), fall = cos(phase);
+      whole.position.y = hop * 0.15 * swing;
+      whole.rotation.x = -fall * 0.24 * swing * (hop > 0 ? 1 : 0.3);
+      for (const [k] of SIDES) {
+        beast.turn(`leg${k}`, swing * (hop * 0.9 * fall + hop * 0.35));
+        beast.turn(`foot${k}`, swing * hop * 0.7);
+        beast.turn(`arm${k}`, -swing * hop * (0.55 + 0.5 * fall));
+      }
+      beast.turn('chest', -swing * hop * 0.12 + bow * 0.10);
+      beast.turn('neck', bow * 0.55, look * 0.4);
+      beast.turn('head', bow * 0.45 + (bow > 0.6 ? sin(time * 14) * 0.03 : sin(time * 11) * 0.008), look * 0.6, look * 0.15);
+      beast.turn('earL', -0.55 * swing + flick(0) * 0.25 - bow * 0.15, 0, look * 0.12);
+      beast.turn('earR', -0.55 * swing + flick(2) * 0.25 - bow * 0.15, 0, look * 0.12);
+      beast.turn('tail', flick(4) * 0.4);
     } else if (id === 'dragon') {
-      const air = 0.16 + 0.5 * this.swing;
-      whole.position.y = air * 0.5 + sin(this.time * 3) * 0.03;
-      whole.rotation.x = this.swing * 0.28;
-      for (const leg of this.legs) leg.rotation.x = this.swing * 0.7;
-      for (const wing of this.wings) wing.rotation.set(0, wing.side * 0.35, wing.side * (0.15 + sin(this.time * (9 + 5 * this.swing)) * 0.62));
+      const air = swing;
+      whole.position.y = air * (0.26 + sin(time * 3.2) * 0.03);
+      whole.rotation.x = air * 0.42;
+      for (const [k, s] of SIDES) {
+        const flap = sin(time * 13) * air;
+        beast.turn(`leg${k}`, air * 0.75);
+        beast.turn(`foot${k}`, air * 0.4);
+        beast.turn(`arm${k}`, air * 0.35 + breath * 0.03 - (cheer ? 0.9 + sin(cheer * 18) * 0.3 : 0));
+        // Folded back when it stands, wide open in the air.
+        beast.turn(`wing${k}`, 0, s * (0.55 * (1 - air) - 0.1), s * (flap * 0.75 + air * 0.1 + breath * 0.03 + (cheer ? sin(cheer * 24) * 0.35 : 0)));
+        beast.turn(`web${k}`, 0, s * 0.35 * (1 - air), s * sin(time * 13 - 0.9) * air * 0.45);
+        beast.turn(`ear${k}`, 0, s * (0.15 + flick(s) * 0.2 + air * 0.4));
+      }
+      const wag = sin(time * (1.6 + (cheer ? 7 : 0)));
+      beast.turn('tail', air * 0.55, wag * 0.16);
+      beast.turn('tip', air * 0.2 + 0.05, wag * 0.28);
+      beast.turn('fin', 0.1, wag * 0.3);
+      beast.turn('chest', bow * 0.2 + breath * 0.012);
+      beast.turn('neck', bow * 0.4 - air * 0.2, look * 0.3);
+      beast.turn('head', bow * 0.4 - air * 0.25, look * 0.6, look * 0.14);
+      beast.turn('jaw', bow * 0.3 + (cheer ? 0.22 : 0));
+    } else {
+      // Four legs, one after the other: back left, front left, back right, front right.
+      const reach = id === 'pig' ? 0.42 : 0.36;
+      for (const [k, s] of SIDES) {
+        const back = phase + (s > 0 ? 0 : PI), front = back + PI / 2;
+        const up = max(0, -cos(back)) * swing, high = max(0, -cos(front)) * swing;
+        beast.turn(`leg${k}`, sin(back) * reach * swing - up * 0.22);
+        beast.turn(`shin${k}`, up * 0.55);
+        beast.turn(`foot${k}`, up * 0.35);
+        beast.turn(`arm${k}`, sin(front) * reach * swing - high * 0.25);
+        beast.turn(`fore${k}`, high * 0.95);
+        beast.turn(`hand${k}`, high * 0.45);
+        beast.turn(`ear${k}`, 0, flick(s * 2) * 0.2, s * (flick(s) * 0.35 - bow * 0.15));
+      }
+      whole.position.y = abs(sin(phase)) * 0.010 * swing;
+      whole.rotation.z = sin(phase) * 0.022 * swing;
+      const down = { cow: [1.15, 0.05], sheep: [1.05, 0.15], pig: [0.62, 0.25] }[id];
+      const chew = bow > 0.6 ? sin(time * 5) * 0.05 : 0;
+      beast.turn('chest', breath * 0.006);
+      beast.turn('neck', bow * down[0] + chew + sin(phase * 2) * 0.035 * swing, look * 0.45);
+      beast.turn('head', bow * down[1] - chew * 0.5, look * 0.5, look * 0.12);
+      beast.turn('tail', 0, 0, sin(time * 1.4) * 0.22 + flick(5) * 0.5);
     }
-    if (this.cheer) { whole.position.y += abs(sin(this.cheer * 9)) * 0.10; whole.rotation.y = sin(this.cheer * 9) * 0.25; }
+    if (cheer) { whole.position.y += abs(sin(cheer * 9)) * 0.08; whole.rotation.y = sin(cheer * 9) * 0.22; }
+    beast.ground.material.opacity = 1 / (1 + whole.position.y * 9);
   }
 }
 

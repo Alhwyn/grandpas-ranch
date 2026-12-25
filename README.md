@@ -20,6 +20,7 @@ A first-person browser game: inherit a ranch, grow and sell crops, open a stand,
 - `art/stand.py` models the stand and its three upgrades (`SHOPS` in `src/economy.js`); `src/folk.js` has the special helpers, where they stand and what they say (`FOLK` in `src/economy.js`)
 - `src/kitchen.js` cooks: the pot, the belt, the drone and the table at the stand; recipes are `DISHES` in `src/economy.js`, models `art/dishes.py`
 - `src/book.js` is the collection book; `STAMPS` in `src/economy.js` are its stamps
-- `src/pets.js` has the animals, the nest and what each animal does to help; `EGGS` and `ANIMALS` in `src/economy.js`, models `art/animals.py`
+- `src/pets.js` has the animals, the nest and what each animal does to help; `EGGS` and `ANIMALS` in `src/economy.js`
+- `src/beast.js` draws an animal: one skin over bones, with real fur near by; `art/animals.py` models the seven, `art/beast.py` has the tools for it, `art/nest.py` makes the nest and eggs
 - `src/weather.js` has the wild weather, `MARKS` in `src/economy.js` what it does to prices
 - `src/pace.js` keeps the frame rate up; `art/lighter.py` makes the light versions of finished models, run it again after changing one it lists

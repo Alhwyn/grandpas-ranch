@@ -15,6 +15,7 @@ import { Weather } from './weather.js';
 import { Robot, Robots } from './robot.js';
 import { fromBarn, KETTLE } from './barn.js';
 import { Pets, petName } from './pets.js';
+import { fur } from './beast.js';
 import { Book } from './book.js';
 import { Kitchen } from './kitchen.js';
 import { newWish, fits, wishText, wishStory } from './wishes.js';
@@ -1473,6 +1474,7 @@ const smoothness = new Pace((step) => {
   }
   world.detail(step.grass);
   garden.near = step.near;
+  fur.reach = step.near / 9;
   resize();
 }, { low: 4, medium: 3 }[quality()] ?? 1);
 renderer.shadowMap.enabled = world.sun.castShadow = true;
