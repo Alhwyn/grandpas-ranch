@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<link rel="icon" href="data:,">
+<title>Grandpa's Ranch</title>
+<meta name="claude:search" content="A first-person 3D farming browser game with a story and an ending, like Grow a Garden mixed with a shop game. You inherit your grandpa's overgrown ranch and his debt, with a tax man at a desk on your lawn. You plant, water and pick crops, sell them to neighbors at a roadside stand, hire helpers, and finish his hot-air balloon.">
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="vignette"></div>
+<div id="hud" hidden>
+  <div id="purse">
+    <div id="money" class="pill"><i class="coin"></i><b>$0</b></div>
+    <div id="debt" hidden><span>Grandpa's debt</span><b></b><div><i></i></div><small></small></div>
+    <div id="basket" class="note" hidden></div>
+    <div id="known" class="note" hidden></div>
+    <div id="wish" class="note" hidden><img alt=""><span></span></div>
+    <div id="can" class="note bright" hidden></div>
+  </div>
+  <div id="goal"><span></span><em></em><div><i></i></div></div>
+  <div id="shout"><b></b><span></span></div>
+  <div id="run" hidden><b></b><span></span></div>
+  <div id="sky"></div>
+  <div id="crosshair"></div>
+  <div id="prompt"></div>
+  <div id="seeds"></div>
+</div>
+<div id="toasts"></div>
+<div id="touch" hidden>
+  <div id="stick"><i></i></div>
+  <button data-action="use" class="big">Use</button>
+  <button data-action="shop" class="corner shop">Shop</button>
+  <button data-action="pause" class="corner">Pause</button>
+</div>
+<aside id="tuning" hidden></aside>
+<section id="menu" class="screen title">
+  <div class="card">
+    <h1>Grandpa's Ranch</h1>
+    <p class="text">Raking the paths...</p>
+    <button id="play" class="item primary" hidden></button>
+    <button id="options" class="item" hidden>Settings and controls</button>
+    <label class="item extra">Sound <input id="volume" type="range" min="0" max="1" step="0.05"></label>
+    <label class="item extra">Music <input id="music" type="range" min="0" max="1" step="0.05"></label>
+    <label class="item extra">Look speed <input id="sensitivity" type="range" min="0.2" max="3" step="0.1"></label>
+    <div class="controls extra"></div>
+    <button id="tune" class="item extra">Tune the feel</button>
+    <button id="restart" class="item extra">Start over</button>
+  </div>
+</section>
+<section id="paper" class="screen" hidden>
+  <div class="card">
+    <img id="face" alt="" hidden>
+    <h1></h1>
+    <p class="text"></p>
+    <div class="buttons"></div>
+  </div>
+</section>
+<section id="shop" class="screen" hidden>
+  <div class="book">
+    <header><h1>Catalogue</h1><div class="pill"><i class="coin"></i><b id="shop-money"></b></div></header>
+    <nav id="tabs"></nav>
+    <p id="about"></p>
+    <div id="offers"></div>
+    <button id="close-shop" class="item primary">Back to the ranch</button>
+  </div>
+</section>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

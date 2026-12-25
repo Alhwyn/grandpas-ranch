@@ -1,0 +1,98 @@
+// The whole look in one place: a storybook ranch in golden light.
+// Change the colours here to restyle the world. The menus' colours are at the
+// top of style.css.
+import * as THREE from 'three';
+
+export const LOOK = {
+  skyHigh: '#4f93b8',
+  skyMid: '#a9cfcb',
+  haze: '#f1dcb8', // horizon and distance
+  hazeSun: '#ffc987', // the same, looking towards the sun
+  ridges: ['#c9c9bd', '#a3b4b4', '#7f9ba3'], // far to near
+  cloud: ['#f6d3bb', '#fffaf0'],
+  fillSky: '#c3c0ee',
+  fillGround: '#8f8060',
+
+  meadow: ['#8c9c3e', '#c0b354'],
+  weeds: ['#6f7d3a', '#8f8d44'],
+  path: ['#c99a62', '#e0b981'],
+  flowers: ['#fff3d9', '#f2a65e', '#e77f7a', '#c9a4dc'],
+
+  bark: ['#6f5747', '#a58c70'],
+  birch: ['#b9a08f', '#f5e8d3'],
+  cut: '#f6d49b',
+  rock: ['#7d7482', '#b9ada6'],
+  soil: ['#5e3c33', '#83553f'],
+  sprout: ['#5f7c36', '#9cb24a'],
+  leaf: ['#55753a', '#93b354'],
+  carrot: ['#d8641f', '#f5963c'],
+  berry: ['#b3202c', '#ea4a45'],
+  corn: ['#e0a52c', '#ffe07a'],
+  melon: ['#2f6238', '#5f9a4c'],
+  petal: ['#e99a1f', '#ffd046'],
+  cloudy: ['#ffd9a0', '#fffdf4'],
+  denim: ['#3f5672', '#6f8caa'],
+  skin: ['#c98d68', '#f0c19a'],
+  pumpkin: ['#c4511f', '#f79a3a'],
+
+  red: ['#a83227', '#d9523a'],
+  cream: ['#ecd3a8', '#fff3d9'],
+  gold: ['#d9942f', '#ffd277'],
+  wood: ['#95613a', '#c98e55'],
+  dark: ['#33222f', '#574152'],
+  steel: ['#9fabb5', '#eef3f2'],
+  rust: ['#8b6a5c', '#c0a898'],
+  glove: ['#b97f3e', '#e8b566'],
+  glass: ['#8fc0c6', '#d8efe6'],
+  roof: ['#8f3b34', '#c65a42'],
+  glow: '#ffdf8f',
+};
+
+const c = (hex) => {
+  const { r, g, b } = new THREE.Color(hex);
+  return `vec3(${r.toFixed(4)}, ${g.toFixed(4)}, ${b.toFixed(4)})`;
+};
+export const glsl = c;
+
+// Distance fades to a haze that glows towards the sun, matching the sky.
+const warm = new THREE.Color(LOOK.hazeSun);
+const plain = new THREE.Color(LOOK.haze);
+export const hazeGLSL = `
+vec3 hazeToward(vec3 haze, float sunward) {
+  return mix(haze, haze * vec3(${['r', 'g', 'b'].map((k) => (warm[k] / plain[k]).toFixed(4))}), pow(max(sunward, 0.0), 3.0) * 0.85);
+}`;
+THREE.ShaderChunk.fog_pars_vertex = `
+#ifdef USE_FOG
+  varying vec3 vFogView;
+#endif`;
+THREE.ShaderChunk.fog_vertex = `
+#ifdef USE_FOG
+  vFogView = mvPosition.xyz;
+#endif`;
+THREE.ShaderChunk.fog_pars_fragment = `
+#ifdef USE_FOG
+  varying vec3 vFogView;
+  uniform vec3 fogColor;
+  uniform float fogNear;
+  uniform float fogFar;
+  ${hazeGLSL}
+#endif`;
+THREE.ShaderChunk.fog_fragment = `
+#ifdef USE_FOG
+  float fogDistance = length(vFogView);
+  float fogFactor = smoothstep(fogNear, fogFar, fogDistance);
+  float fogSunward = 0.0;
+  #if NUM_DIR_LIGHTS > 0
+    fogSunward = dot(vFogView / max(fogDistance, 0.001), directionalLights[0].direction);
+  #endif
+  vec3 fogHaze = hazeToward(sRGBTransferEOTF(vec4(fogColor, 1.0)).rgb, fogSunward);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, sRGBTransferOETF(vec4(fogHaze, 1.0)).rgb, fogFactor);
+#endif`;
+
+export const noiseGLSL = `
+float hash21(vec2 p) { p = fract(p * vec2(123.34, 345.45)); p += dot(p, p + 34.345); return fract(p.x * p.y); }
+float noise2(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash21(i), hash21(i + vec2(1, 0)), f.x), mix(hash21(i + vec2(0, 1)), hash21(i + vec2(1, 1)), f.x), f.y);
+}`;

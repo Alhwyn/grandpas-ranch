@@ -1,0 +1,276 @@
+// Everyone on the ranch: neighbours who come to buy, and the people you hire.
+import * as THREE from 'three';
+import { STAND, ROAD, HILL, plotX, plotZ, height, random } from './place.js';
+import { CROPS, JOBS, VALLEY, FOND, worth, arrivalGap, orderSize, STAND as MARKUP } from './economy.js';
+import { Person } from './ranch.js';
+import { EMPTY, GROWING } from './garden.js';
+
+const NAMES = 'Rosie,Theo,Mabel,Gus,Nora,Felix,Dot,Amir,Clara,Hugo,Wren,Silas,Priya,Ned,Opal,Jonah,Tilly,Marco,Edith,Kofi,Hazel,Bo,Lena,Arlo,Mina,Roy,Pearl,Idris,Flora,Dale,Suki,Emmett,Bea,Rafa,Ginny,Omar,Nell,Cyrus,Ada,Linus,Goldie,Tomas,Birdie,Ezra,Lupe,Vern,Inez,Moss,Dora,Kit'.split(',');
+export const nameOf = (n) => NAMES[n % NAMES.length];
+
+// Everyone has one crop they like best, out of those you can grow.
+export const favorite = (game, n) => CROPS.slice(0, game.seeds).reduce((best, _, i) => (random(n, 80 + i) > random(n, 80 + best) ? i : best), 0);
+
+const COUNTER = { x: STAND.x + 2.4, z: STAND.z - 2.1 }; // by the till
+const LINE = 9;
+const lineSpot = (i) => (i < 6 ? { x: COUNTER.x + (i ? 0.35 : 0), z: COUNTER.z + i * 1.05 } : { x: COUNTER.x + 1.7, z: COUNTER.z + (11 - i) * 1.05 });
+const PATIENCE = 30;
+
+export function walk(person, x, z, speed, dt) {
+  const dx = x - person.position.x;
+  const dz = z - person.position.z;
+  const d = Math.hypot(dx, dz);
+  const step = Math.min(d, speed * dt);
+  if (d > 0.02) {
+    person.position.x += dx / d * step;
+    person.position.z += dz / d * step;
+    if (d > 0.1) person.face(dx, dz, dt);
+  }
+  person.position.y = height(person.position.x, person.position.z);
+  person.animate(dt, d > 0.05 ? speed : 0);
+  return d - step < 0.08;
+}
+
+export class Visitors {
+  line = [];
+  #leaving = [];
+  #wait = 1.5;
+  #due = []; // friends on their way
+  #spare = new Map();
+
+  // `on.want(person, text)` draws the bubble; `on.served(sale)` and `on.invited(from, to)` tell the game.
+  constructor(scene, game, stock, on) { Object.assign(this, { scene, game, stock, on }); }
+
+  arrive(n) {
+    const person = this.#spare.get(n) ?? new Person(n);
+    this.#spare.delete(n);
+    person.number = n;
+    const north = Math.random() < 0.5;
+    person.position.set(ROAD + (Math.random() - 0.5) * 2, 0, (north ? -1 : 1) * (42 + Math.random() * 6));
+    person.pace = 2.3 + Math.random() * 0.7;
+    person.waited = 0;
+    person.crop = null;
+    person.wave = 0;
+    person.route = 'road';
+    this.scene.add(person);
+    this.line.push(person);
+  }
+
+  get here() { return new Set([...this.line, ...this.#leaving].map((p) => p.number)); }
+
+  update(dt, open) {
+    if (!open) return;
+    this.#wait -= dt;
+    if (this.#wait <= 0 && this.line.length < LINE) {
+      this.#wait = arrivalGap(this.game) * (0.6 + Math.random() * 0.8);
+      const here = this.here;
+      const friend = this.#due.shift();
+      const n = friend ?? Math.floor(Math.random() * this.game.known);
+      if (!here.has(n)) this.arrive(n);
+    }
+    this.line.forEach((person, i) => {
+      if (person.route === 'road') {
+        const goal = Math.sign(person.position.z - STAND.z) * 3 + STAND.z;
+        if (walk(person, ROAD - 1, goal, person.pace, dt)) person.route = 'line';
+        return;
+      }
+      const spot = lineSpot(i);
+      const there = walk(person, spot.x, spot.z, person.pace, dt);
+      if (there) person.face(-1, i ? -0.4 : 0, dt);
+      person.ready = there && i === 0;
+      if (person.ready && !this.#choose(person)) {
+        person.waited += dt;
+        if (person.waited > PATIENCE) this.#leave(person, false);
+      }
+      this.on.want(person, person.ready ? person.crop : null, person.many, person.fond);
+    });
+    this.#leaving = this.#leaving.filter((person) => {
+      if (person.cheer > 0.4) { person.animate(dt, 0); return true; }
+      const goal = person.away > 0 ? 50 : -50;
+      const x = ROAD + 0.9 * person.away;
+      const onRoad = Math.abs(person.position.x - x) < 0.3;
+      if (!walk(person, x, onRoad ? goal : STAND.z + person.away * 5, person.pace, dt)) return true;
+      if (!onRoad) return true;
+      this.scene.remove(person);
+      this.#spare.set(person.number, person);
+      return false;
+    });
+  }
+
+  // Settles on something there is, or keeps waiting.
+  #choose(person) {
+    if (person.crop !== null && this.stock[person.crop].length) return true;
+    const best = favorite(this.game, person.number);
+    person.fond = this.stock[best].length > 0 && Math.random() < 0.6;
+    if (person.fond) {
+      person.crop = best;
+      person.many = orderSize(this.game);
+      return true;
+    }
+    const have = this.stock.map((list, i) => [i, list.length ? 1 + Math.sqrt(list.length) : 0]);
+    let pick = Math.random() * have.reduce((sum, [, w]) => sum + w, 0);
+    person.crop = null;
+    for (const [i, w] of have) { if (w && (pick -= w) <= 0) { person.crop = i; break; } }
+    person.many = person.crop === null ? 0 : orderSize(this.game);
+    return person.crop !== null;
+  }
+
+  get waiting() { return this.line[0]?.ready && this.line[0].crop !== null ? this.line[0] : null; }
+
+  serve() {
+    const person = this.waiting;
+    if (!person) return false;
+    const list = this.stock[person.crop];
+    // The special ones go first: everyone wants those.
+    list.sort((a, b) => worth(b) - worth(a));
+    const items = list.splice(0, person.many);
+    const lucky = items.some((item) => item.luck);
+    const { fond } = person;
+    const price = Math.round(items.reduce((sum, item) => sum + worth(item) * MARKUP, 0) * (fond ? FOND : 1));
+    this.on.served({ person, items, price, lucky, fond });
+    this.#leave(person, true, lucky || fond);
+    if (this.game.known < VALLEY && Math.random() < (lucky ? 1 : fond ? 0.4 : 0.25)) {
+      const friend = this.game.known++;
+      this.#due.push(friend);
+      this.#wait = Math.min(this.#wait, 0.8);
+      this.on.invited(person.number, friend);
+    }
+    return true;
+  }
+
+  #leave(person, happy, lucky) {
+    this.line.splice(this.line.indexOf(person), 1);
+    person.ready = false;
+    person.away = Math.random() < 0.5 ? 1 : -1;
+    person.cheer = happy ? (lucky ? 1.6 : 0.9) : 0;
+    this.on.want(person, null);
+    this.#leaving.push(person);
+  }
+
+  clear() {
+    for (const person of [...this.line, ...this.#leaving]) { this.on.want(person, null); this.scene.remove(person); }
+    this.line.length = this.#leaving.length = this.#due.length = 0;
+  }
+}
+
+const HOME = { keeper: [STAND.x - 1.1, STAND.z - 1.6], waterer: [2, 3], picker: [12, 2], planter: [-2, 3] };
+
+export class Crew {
+  workers = [];
+
+  // `on` carries out the work: serve, water, pick, plant, unload.
+  constructor(scene, game, garden, on) { Object.assign(this, { scene, game, garden, on }); }
+
+  // Brings in anyone newly hired.
+  sync() {
+    JOBS.forEach(({ id, who }, j) => {
+      while (this.workers.filter((w) => w.job === id).length < this.game.jobs[id]) {
+        const n = this.workers.filter((w) => w.job === id).length;
+        const person = new Person(j * 3 + n * 7 + 1, id);
+        Object.assign(person, { job: id, name: who[n], load: [], target: -1, rest: 0.5 + n * 0.4, n });
+        const [x, z] = HOME[id];
+        person.position.set(x + n * 0.9, height(x, z), z + n * 1.4);
+        this.scene.add(person);
+        this.workers.push(person);
+      }
+    });
+  }
+
+  clear() {
+    for (const w of this.workers) this.scene.remove(w);
+    this.workers.length = 0;
+  }
+
+  update(dt) {
+    for (const w of this.workers) {
+      w.rest -= dt;
+      if (w.job === 'keeper') this.#keep(w, dt);
+      else this.#tend(w, dt);
+    }
+  }
+
+  #keep(w, dt) {
+    const there = walk(w, HOME.keeper[0], HOME.keeper[1] + w.n * 2.2, 2.6, dt);
+    if (!there) return;
+    w.face(1, 0, dt);
+    if (w.rest <= 0 && this.on.serve()) { w.rest = 1.5; w.reach = 1; }
+  }
+
+  #tend(w, dt) {
+    const { garden } = this;
+    const wants = {
+      waterer: (i, plot) => !plot.wet && garden.state(i) === GROWING,
+      picker: (i) => garden.spare(i),
+      planter: (i) => garden.state(i) === EMPTY && this.on.canPlant(),
+    }[w.job];
+    const full = w.load.length >= 14;
+    if (w.target >= 0 && !wants(w.target, garden.plots[w.target])) this.#drop(w);
+    if (w.target < 0 && !full) {
+      w.target = garden.find(w.position.x, w.position.z, wants);
+      if (w.target >= 0) garden.plots[w.target].busy = w;
+    }
+    if (w.target < 0) {
+      if (w.load.length) {
+        if (walk(w, STAND.x - 1.6, STAND.z + 1.2 + w.n * 0.8, 3.4, dt)) { this.on.unload(w); w.load = []; w.reach = 1; w.rest = 0.4; }
+      } else if (walk(w, HOME[w.job][0] + w.n * 1.1, HOME[w.job][1] + w.n * 0.5, 2, dt)) w.face(Math.sin(w.n + 0.5), 1, dt);
+      return;
+    }
+    const x = plotX(w.target);
+    const z = plotZ(w.target);
+    const dx = w.position.x - x || 0.01;
+    const dz = w.position.z - z;
+    const d = Math.hypot(dx, dz) || 1;
+    if (d > 0.85) { walk(w, x + dx / d * 0.75, z + dz / d * 0.75, 3.2, dt); return; }
+    w.face(-dx, -dz, dt);
+    w.position.y = height(w.position.x, w.position.z);
+    w.animate(dt, 0);
+    if (w.rest > 0) return;
+    w.reach = 1;
+    w.rest = 0.45;
+    const i = w.target;
+    this.#drop(w);
+    this.on[{ waterer: 'water', picker: 'pick', planter: 'plant' }[w.job]](i, w);
+  }
+
+  #drop(w) {
+    if (this.garden.plots[w.target]?.busy === w) this.garden.plots[w.target].busy = null;
+    w.target = -1;
+  }
+}
+
+// Everyone gathers on the hill to wave goodbye.
+export class Crowd {
+  people = [];
+
+  constructor(scene) { this.scene = scene; }
+
+  gather(known, crew) {
+    this.clear();
+    const count = Math.min(46, Math.max(8, known));
+    for (let i = 0; i < count + crew.length; i++) {
+      const w = i < crew.length ? crew[i] : null;
+      const person = w ? new Person(JOBS.findIndex((j) => j.id === w.job) * 3 + w.n * 7 + 1, w.job) : new Person(i - crew.length);
+      const a = Math.PI / 2 + (random(i, 61) - 0.5) * 4.6;
+      const r = (w ? 4.4 : 5.6) + random(i, 62) * (w ? 1 : 6);
+      person.place = { x: HILL.x + Math.cos(a) * r, z: HILL.z + Math.sin(a) * r };
+      person.position.set(person.place.x * 1.4, 0, person.place.z + 12);
+      person.wave = 0;
+      this.scene.add(person);
+      this.people.push(person);
+    }
+  }
+
+  update(dt, balloon, waving) {
+    this.people.forEach((person, i) => {
+      const there = walk(person, person.place.x, person.place.z, 3, dt);
+      if (there) person.face(balloon.x - person.position.x, balloon.z - person.position.z, dt);
+      person.wave = waving && there ? 1 : 0;
+      if (waving && Math.random() < dt * 0.12) person.cheer = 1 + random(i, 9);
+    });
+  }
+
+  clear() {
+    for (const person of this.people) this.scene.remove(person);
+    this.people.length = 0;
+  }
+}

@@ -1,0 +1,285 @@
+// The fields: what is planted where, how far along it is, and drawing it all.
+import * as THREE from 'three';
+import { PLOTS, FIELDS, FIELD, ROWS, plotX, plotZ, plotField, random } from './place.js';
+import { CROPS, TIMES, roll, rollSize, swellTime, touch } from './economy.js';
+import { items, plants, soil, weed, cropMesh, cropMaterial } from './produce.js';
+import { tune } from './tuning.js';
+
+export const EMPTY = 'empty';
+export const GROWING = 'growing';
+export const RIPE = 'ripe';
+const WEEDS = 26; // to a wild field
+const SPECIAL_WAIT = 75; // seconds a picker leaves a special one for you
+const TUGS = 3; // to pull up a giant
+// How a giant stands: its size and how deep it sits.
+const GIANTS = { carrot: [4.6, -0.75], strawberry: [7.5, -0.15], corn: [4, -0.1], tomato: [7, -0.12], pumpkin: [3.1, -0.05], sunflower: [3.6, 0.25], watermelon: [3.2, -0.05], cloudberry: [7.5, -0.2] };
+const DRY = new THREE.Color('#ffffff');
+const WET = new THREE.Color('#8d7468');
+const ease = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+export class Garden {
+  // Each plot: crop (-1 for none), age from 0 to 1, water, luck, size, times left to pick.
+  // Once ripe, `over` runs from 0 to 1 as it grows on to full size, and `wait` counts the seconds after that.
+  // `part` is the first plot of the giant it has joined, or -1.
+  plots = Array.from({ length: PLOTS }, () => ({ crop: -1, age: 0, wet: false, luck: 0, size: 1, left: 1, over: 0, wait: 0, part: -1, tug: 0, pop: 0, busy: null }));
+  shown = 1; // fields cleared, sliding up to the real number as weeds go
+  #dummy = new THREE.Object3D();
+  #time = 0;
+
+  constructor(scene, game) {
+    this.game = game;
+    const leafy = cropMaterial(true);
+    const firm = cropMaterial(false);
+    this.kinds = CROPS.map(({ id }) => {
+      const kind = { plant: cropMesh(plants[id].plant, PLOTS, leafy), giant: cropMesh(items[id], PLOTS / 4, firm), fruit: cropMesh(plants[id].fruit, PLOTS, id === 'pumpkin' || id === 'watermelon' ? firm : leafy) };
+      scene.add(kind.plant, kind.fruit, kind.giant);
+      return kind;
+    });
+    this.soil = new THREE.InstancedMesh(soil, new THREE.MeshLambertMaterial({ vertexColors: true }), PLOTS);
+    this.soil.receiveShadow = true;
+    this.weeds = cropMesh(weed, WEEDS * FIELDS.length, leafy);
+    this.soil.frustumCulled = false;
+    scene.add(this.soil, this.weeds);
+  }
+
+  get count() { return this.game.fields * ROWS * ROWS; }
+
+  state(i) {
+    const plot = this.plots[i];
+    return plot.crop < 0 ? EMPTY : plot.age >= 1 ? RIPE : GROWING;
+  }
+
+  // The cleared plot closest to a point, or -1.
+  at(x, z, reach) {
+    let best = -1;
+    let near = reach;
+    for (let i = 0; i < this.count; i++) {
+      const d = Math.hypot(plotX(i) - x, plotZ(i) - z);
+      if (d < near) { near = d; best = i; }
+    }
+    return best;
+  }
+
+  around(index, reach) {
+    if (!reach) return [index];
+    const list = [];
+    for (let i = 0; i < this.count; i++) if (Math.hypot(plotX(i) - plotX(index), plotZ(i) - plotZ(index)) <= reach) list.push(i);
+    return list;
+  }
+
+  // The closest plot a worker could deal with, that nobody else is heading for.
+  find(x, z, wanted) {
+    let best = -1;
+    let near = Infinity;
+    for (let i = 0; i < this.count; i++) {
+      if (this.plots[i].busy || !wanted(i, this.plots[i])) continue;
+      const d = Math.hypot(plotX(i) - x, plotZ(i) - z);
+      if (d < near) { near = d; best = i; }
+    }
+    return best;
+  }
+
+  // The other corners of every square of four that holds this plot, inside its own field.
+  #squares(i) {
+    const column = i % ROWS;
+    const row = Math.floor(i / ROWS) % ROWS;
+    const list = [];
+    for (const dx of [-1, 0]) for (const dz of [-1, 0]) {
+      if (column + dx < 0 || column + dx > ROWS - 2 || row + dz < 0 || row + dz > ROWS - 2) continue;
+      const first = i + dx + dz * ROWS;
+      list.push([first, first + 1, first + ROWS, first + ROWS + 1]);
+    }
+    return list;
+  }
+
+  // The four plots that could still become a giant with this one, or null.
+  hope(i) {
+    const { crop } = this.plots[i];
+    if (crop < 0 || this.plots[i].part >= 0) return null;
+    return this.#squares(i).find((four) => four.every((k) => this.plots[k].crop === crop && this.plots[k].part < 0) && four.some((k) => this.plots[k].luck)) ?? null;
+  }
+
+  isGiant(i) { return this.plots[i].part >= 0; }
+  center(i) {
+    const { part } = this.plots[i];
+    return part < 0 ? [plotX(i), plotZ(i)] : [(plotX(part) + plotX(part + 1)) / 2, (plotZ(part) + plotZ(part + ROWS)) / 2];
+  }
+
+  #join(i) {
+    const { crop } = this.plots[i];
+    const four = this.#squares(i).find((list) => list.every((k) => { const p = this.plots[k]; return p.crop === crop && p.part < 0 && p.over >= 1; }));
+    if (!four) return false;
+    const luck = Math.max(...four.map((k) => this.plots[k].luck));
+    for (const k of four) Object.assign(this.plots[k], { part: four[0], luck, wait: 0, pop: 1, tug: 0 });
+    return true;
+  }
+
+  // What a picker may take: plain ones once full grown, special ones only after you had your chance.
+  spare(i) {
+    const plot = this.plots[i];
+    if (plot.crop < 0 || plot.over < 1) return false;
+    return plot.wait > (plot.luck || plot.part >= 0 || this.hope(i) ? SPECIAL_WAIT : 3);
+  }
+
+  // One pull at a giant. True once it lets go.
+  tug(i) {
+    const plot = this.plots[this.plots[i].part];
+    plot.pop = 1;
+    return ++plot.tug >= TUGS;
+  }
+
+  plant(i, crop) {
+    Object.assign(this.plots[i], { crop, age: 0, wet: this.raining, luck: 0, size: rollSize(), left: CROPS[crop].again ? TIMES : 1, over: 0, wait: 0, part: -1, tug: 0, pop: 0.6 });
+  }
+
+  water(i) { this.plots[i].wet = true; this.plots[i].pop = Math.max(this.plots[i].pop, 0.25); }
+
+  // What picking it now would give.
+  item(i) {
+    const { crop, luck, size, over, part } = this.plots[i];
+    return part < 0 ? { crop, luck, size, grown: over } : { crop, luck, size: 1.1, grown: 1, giant: true };
+  }
+
+  // Takes what is ripe and returns it. A giant leaves all four of its plots.
+  pick(i) {
+    const item = this.item(i);
+    const { part } = this.plots[i];
+    for (const k of part < 0 ? [i] : [part, part + 1, part + ROWS, part + ROWS + 1]) {
+      const plot = this.plots[k];
+      Object.assign(plot, { left: plot.left - 1, luck: 0, wet: this.raining, pop: 1, over: 0, wait: 0, part: -1, tug: 0 });
+      if (plot.left > 0) {
+        plot.age = 1 - CROPS[plot.crop].again / CROPS[plot.crop].time;
+        plot.size = rollSize();
+      } else plot.crop = -1;
+    }
+    return item;
+  }
+
+  // Lets time pass while nobody is looking. Returns how many ripened.
+  skip(seconds) {
+    let ripened = 0;
+    for (const plot of this.plots) {
+      if (plot.crop < 0) continue;
+      let left = seconds;
+      if (plot.age < 1) {
+        const need = (1 - plot.age) * CROPS[plot.crop].time;
+        plot.age = Math.min(1, plot.age + seconds / CROPS[plot.crop].time);
+        if (plot.age < 1) continue;
+        left -= need;
+        ripened++;
+        plot.luck = roll(this.game, false);
+      }
+      plot.over = Math.min(1, plot.over + left / swellTime(plot.crop));
+    }
+    return ripened;
+  }
+
+  // `on` hears of what happens: lucky(i, plot), full(i), giant(i, plot).
+  grow(dt, on) {
+    for (let i = 0; i < this.count; i++) {
+      const plot = this.plots[i];
+      if (plot.crop < 0) continue;
+      if (plot.age < 1) {
+        if (this.raining) plot.wet = true;
+        plot.age = Math.min(1, plot.age + dt * tune.grow * (plot.wet ? 2 : 1) / CROPS[plot.crop].time);
+        if (plot.age < 1) continue;
+        plot.luck = roll(this.game, this.rainbow);
+        plot.pop = 1;
+        if (plot.luck) on.lucky(i, plot);
+        continue;
+      }
+      if (plot.part < 0 && Math.random() < dt * touch(this.game, plot.luck, this.raining, this.rainbow)) {
+        plot.luck++;
+        plot.pop = 1;
+        on.lucky(i, plot);
+      }
+      if (plot.over < 1) {
+        plot.over = Math.min(1, plot.over + dt * tune.grow / swellTime(plot.crop));
+        if (plot.over >= 1) { plot.pop = 0.7; on.full(i); }
+      } else plot.wait += dt;
+      if (plot.over >= 1 && plot.luck && plot.part < 0 && this.#join(i)) on.giant(i, plot);
+    }
+  }
+
+  draw(dt) {
+    this.#time += dt;
+    this.shown += Math.max(-0.5, Math.min(dt * 0.7, this.game.fields - this.shown));
+    const d = this.#dummy;
+    const used = this.kinds.map(() => [0, 0, 0]);
+    let beds = 0;
+    for (let i = 0; i < this.count; i++) {
+      const plot = this.plots[i];
+      const x = plotX(i);
+      const z = plotZ(i);
+      const turn = random(i, 3) * 6.28;
+      const fresh = plotField(i) < Math.floor(this.shown + 0.001) ? 1 : ease(0.5, 1, this.shown % 1);
+      d.position.set(x, 0, z);
+      d.rotation.set(0, turn, 0);
+      d.scale.setScalar(Math.max(0.001, fresh * (plot.crop < 0 ? 0.92 : 1)));
+      d.updateMatrix();
+      this.soil.setMatrixAt(beds, d.matrix);
+      this.soil.setColorAt(beds++, plot.wet && plot.crop >= 0 ? WET : DRY);
+      plot.pop = Math.max(0, plot.pop - dt * 2.4);
+      if (plot.crop < 0) continue;
+      const kind = this.kinds[plot.crop];
+      const n = used[plot.crop];
+      const spring = 1 + Math.sin(plot.pop * 11) * plot.pop * 0.28 * tune.bounce;
+      if (plot.part >= 0) {
+        if (plot.part !== i) continue;
+        const { id } = CROPS[plot.crop];
+        const [size, deep] = GIANTS[id];
+        const [gx, gz] = this.center(i);
+        const shake = Math.sin(plot.pop * 40) * plot.pop * 0.07 * tune.bounce;
+        d.position.set(gx, deep + plot.tug * 0.16, gz);
+        d.rotation.set(id === 'sunflower' ? 0.9 : shake, id === 'sunflower' ? 0 : turn, id === 'carrot' ? 0.16 + shake : shake);
+        d.scale.set(size / Math.sqrt(spring), size * spring, size / Math.sqrt(spring)).multiplyScalar(1 + Math.sin(this.#time * 2 + i) * 0.012);
+        d.updateMatrix();
+        kind.giant.setLuck(n[2], plot.luck);
+        kind.giant.setMatrixAt(n[2]++, d.matrix);
+        continue;
+      }
+      const big = (1 + (plot.size - 1) * 0.55) * (1 + 0.62 * plot.over);
+      const body = (0.13 + 0.87 * ease(0, 0.72, plot.age)) * (0.92 + random(i, 5) * 0.16) * (1 + 0.16 * plot.over);
+      const facing = CROPS[plot.crop].id === 'sunflower' ? (random(i, 3) - 0.5) * 0.7 : turn;
+      d.position.set(x, 0.09, z);
+      d.rotation.set(0, facing, 0);
+      d.scale.set(body / Math.sqrt(spring), body * spring, body / Math.sqrt(spring));
+      d.updateMatrix();
+      kind.plant.setLuck(n[0], 0);
+      kind.plant.setMatrixAt(n[0]++, d.matrix);
+      const fruit = ease(0.5, 1, plot.age);
+      if (fruit < 0.02) continue;
+      const ripe = plot.age >= 1;
+      const breathe = ripe ? 1 + Math.sin(this.#time * 3.2 + i) * 0.025 : 1;
+      const tall = plants[CROPS[plot.crop].id].tall > 0.6;
+      const s = (tall ? body : 1) * fruit * breathe * (tall ? 1 + (big - 1) * 0.5 : big);
+      d.scale.set(s, s * spring, s);
+      if (!tall) d.position.y = 0.09 + (ripe && plot.luck ? Math.abs(Math.sin(this.#time * 2 + i)) * 0.05 : 0);
+      d.updateMatrix();
+      kind.fruit.setLuck(n[1], ripe ? plot.luck : 0);
+      kind.fruit.setMatrixAt(n[1]++, d.matrix);
+    }
+    this.soil.count = beds;
+    this.soil.instanceMatrix.needsUpdate = true;
+    if (this.soil.instanceColor) this.soil.instanceColor.needsUpdate = true;
+    this.kinds.forEach((kind, k) => { kind.plant.done(used[k][0]); kind.fruit.done(used[k][1]); kind.giant.done(used[k][2]); });
+
+    let wild = 0;
+    FIELDS.forEach(([fx, fz], f) => {
+      const left = 1 - ease(0, 0.75, this.shown - f);
+      if (left <= 0) return;
+      for (let i = 0; i < WEEDS; i++) {
+        const n = f * 100 + i;
+        d.position.set(fx + (random(n, 21) - 0.5) * FIELD * 1.9, -0.02, fz + (random(n, 22) - 0.5) * FIELD * 1.9);
+        d.rotation.set(0, random(n, 23) * 6, 0);
+        d.scale.setScalar(left * (0.75 + random(n, 24) * 0.6));
+        d.updateMatrix();
+        this.weeds.setMatrixAt(wild++, d.matrix);
+      }
+    });
+    this.weeds.done(wild);
+  }
+
+  save() { return this.plots.map(({ crop, age, wet, luck, size, left, over, part }) => [crop, Math.round(age * 1000) / 1000, Number(wet), luck, Math.round(size * 100) / 100, left, Math.round(over * 100) / 100, part]); }
+  load(list) { list.forEach(([crop, age, wet, luck, size, left, over = 0, part = -1], i) => { if (this.plots[i]) Object.assign(this.plots[i], { crop, age, wet: Boolean(wet), luck, size, left, over, part }); }); }
+}
