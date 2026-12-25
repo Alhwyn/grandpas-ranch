@@ -3,12 +3,12 @@ import * as THREE from 'three';
 import { FIELDS, FIELD, HOUSE, BARN, MILL, STAND, TRUCK, MAILBOX, HILL, ROAD, FARMS, FARM, height, heightGLSL, pathGLSL, wild, random, GATE, CART } from './place.js';
 import { LOOK, glsl, hazeGLSL, noiseGLSL } from './look.js';
 import { tune } from './tuning.js';
-import { cabin, sign, cloud, reflect, mesh, trees, props, leafMaterial, wind } from './models.js';
+import { cabin, sign, cloud, reflect, mesh, trees, props, leafMaterial, wind, Scatter } from './models.js';
 import { Valley, farmGLSL } from './valley.js';
 import { barn, windmill, truck, mailbox, stand, fence, cottage, balloon } from './ranch.js';
 
 const skyShader = {
-  uniforms: { uSun: { value: new THREE.Vector3() }, uHaze: { value: new THREE.Color() }, uGrey: { value: 0 }, uBow: { value: 0 } },
+  uniforms: { uSun: { value: new THREE.Vector3() }, uHaze: { value: new THREE.Color() }, uGrey: { value: 0 }, uBow: { value: 0 }, uDusk: { value: 0 }, uFlash: { value: 0 }, uTime: wind },
   side: THREE.BackSide,
   depthWrite: false,
   vertexShader: 'varying vec3 vDirection; void main() { vDirection = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -18,6 +18,9 @@ const skyShader = {
     uniform vec3 uHaze;
     uniform float uGrey;
     uniform float uBow;
+    uniform float uDusk;
+    uniform float uFlash;
+    uniform float uTime;
     ${hazeGLSL}
     ${noiseGLSL}
     float ridge(float a, float n, float seed) {
@@ -49,6 +52,20 @@ const skyShader = {
       color = mix(color, mix(haze, ${glsl(LOOK.ridges[1])}, smoothstep(-0.02, h2, d.y) * 0.8), smoothstep(h2 + soft, h2 - soft, d.y));
       color = mix(color, mix(haze, ${glsl(LOOK.ridges[2])}, smoothstep(-0.03, h3, d.y) * 0.75), smoothstep(h3 + soft, h3 - soft, d.y));
       color = mix(haze, color, smoothstep(-0.01, 0.035, d.y));
+      if (uDusk > 0.0) { // a violet evening full of stars
+        vec3 night = mix(vec3(0.42, 0.16, 0.42), vec3(0.015, 0.02, 0.10), smoothstep(0.0, 0.55, d.y));
+        float land = smoothstep(max(h1, max(h2, h3)) + soft, max(h1, max(h2, h3)) - soft, d.y);
+        vec3 far = mix(night, vec3(0.10, 0.08, 0.22), land);
+        vec2 grid = vec2(a * 34.0, d.y * 60.0);
+        vec2 cell = floor(grid);
+        float own = hash21(cell);
+        vec2 off = fract(grid) - vec2(0.5) - 0.62 * (vec2(hash21(cell + 3.1), hash21(cell + 9.7)) - 0.5);
+        float star = step(0.84, own) * smoothstep(0.05 + 0.13 * hash21(cell + 5.3), 0.0, length(off * vec2(sqrt(max(0.0, 1.0 - d.y * d.y)), 1.0))) * (0.55 + 0.45 * sin(uTime * 2.0 + own * 90.0));
+        float milky = smoothstep(0.35, 0.0, abs(dot(d, normalize(vec3(0.7, -0.45, 0.35))))) * noise2(d.xz * 7.0 + d.y * 3.0);
+        far += (1.0 - land) * (vec3(1.0, 0.95, 0.85) * star * 1.3 * smoothstep(0.95, 0.7, d.y) + vec3(0.30, 0.16, 0.45) * milky * 0.6);
+        color = mix(color, far, uDusk);
+      }
+      color += vec3(0.55, 0.62, 0.85) * uFlash * (0.4 + 0.6 * d.y);
       gl_FragColor = vec4(color, 1.0);
       #include <colorspace_fragment>
     }`,
@@ -58,6 +75,7 @@ const skyShader = {
 
 const landColorGLSL = `
 uniform float uOpen[${FIELDS.length}];
+uniform float uSnow;
 ${heightGLSL}
 ${pathGLSL}
 ${noiseGLSL}
@@ -94,6 +112,34 @@ vec3 landColor(vec2 p) {
 }`;
 
 const LAWN = 46; // metres on a side; the grass wraps around the player
+const CELLS = 6; // patches along each side, so that those out of sight can be left out
+const CELL = LAWN / CELLS;
+// The land's colours are painted once into a map of this many metres, which the ground and the grass then read.
+const MAP = { x: 0, z: -12, size: 132, pixels: 2048 };
+const landMapGLSL = `
+uniform sampler2D uLand;
+uniform sampler2D uLawn;
+vec2 mapAt(vec2 p) { return (p - vec2(${MAP.x.toFixed(1)}, ${MAP.z.toFixed(1)})) / ${MAP.size.toFixed(1)} + 0.5; }
+bool onMap(vec2 uv) { return uv.x > 0.002 && uv.y > 0.002 && uv.x < 0.998 && uv.y < 0.998; }`;
+const lawnGLSL = `
+// How tall the grass stands, and how trodden the spot is.
+vec2 lawnAt(vec2 at) {
+  vec2 field = fieldAt(at);
+  float path = pathAt(at);
+  float size = (0.55 + noise2(at * 0.35) * 0.8) * (1.0 - path) * (1.0 - field.x) * (1.0 + field.y * 0.9) * (1.0 - farmAt(at).x * 0.8);
+  // Trodden down where the desk and the seed cart stand.
+  size *= mix(0.25, 1.0, smoothstep(0.7, 1.5, length((at - vec2(${GATE.x.toFixed(1)}, ${GATE.z.toFixed(1)})) * vec2(0.8, 1.0))));
+  size *= mix(0.12, 1.0, smoothstep(1.6, 3.0, distance(at, vec2(${CART.x.toFixed(1)}, ${CART.z.toFixed(1)}) + vec2(0.4, 0.7))));
+  return vec2(size, path);
+}
+// Snow settles in drifts, not on the paths or the dug soil.
+vec3 snowOn(vec3 color, vec2 p, float bare) {
+  if (uSnow <= 0.0) return color;
+  float drift = smoothstep(1.0 - uSnow, 1.35 - uSnow, noise2(p * 0.45) * 0.55 + noise2(p * 1.9) * 0.3 + 0.3);
+  return mix(color, vec3(0.80, 0.87, 0.97), drift * 0.85 * (1.0 - bare));
+}`;
+const SPHERE = new THREE.Sphere();
+const VIEW = new THREE.Matrix4();
 const CLOUDS = 13;
 const DROPS = 1400;
 
@@ -102,6 +148,15 @@ export class World {
   free = { value: FARMS.map(() => 0) }; // 1 once a neighboring farm is home
   turning = 1; // the windmill
   grey = 0; // 1 in the rain
+  snow = 0; // 1 while it snows; lies on the ground
+  dusk = 0; // 1 under the falling stars
+  flash = 0; // of lightning
+  white = { value: 0 };
+  land = { value: null };
+  lawn = { value: null };
+  frustum = new THREE.Frustum();
+  scatters = [];
+  #frames = 0;
   bow = 0;
   far = 420; // how far you can see
   #dummy = new THREE.Object3D();
@@ -110,8 +165,9 @@ export class World {
 
   constructor(scene, renderer, level) {
     this.scene = scene;
+    this.renderer = renderer;
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 48, 24), new THREE.ShaderMaterial(skyShader));
-    this.sky.renderOrder = -1;
+    this.sky.renderOrder = 5; // last, so nothing hidden is coloured in
     this.sky.frustumCulled = false;
     this.sunward = this.sky.material.uniforms.uSun.value;
     scene.fog = new THREE.Fog(tune.hazeColor, 60, 400);
@@ -136,31 +192,70 @@ export class World {
     this.clouds.frustumCulled = false;
     scene.add(this.clouds);
 
+    this.#paintLand();
     this.#ground();
     this.#buildings();
     this.#growth(level);
-    this.#grass({ low: 4000, medium: 11000, high: 17000 }[level]);
+    this.#grass(17000);
     this.#rain();
   }
 
   relight() {
     const up = THREE.MathUtils.degToRad(tune.sunHeight);
     this.sunward.set(-0.86 * Math.cos(up), Math.sin(up), 0.51 * Math.cos(up)).normalize();
-    this.#sunColor.set(tune.hazeColor).lerp(new THREE.Color('#aab4b8'), this.grey * 0.8);
+    this.#sunColor.set(tune.hazeColor).lerp(new THREE.Color('#aab4b8'), Math.min(1, this.grey) * 0.8).lerp(new THREE.Color('#4b3a72'), this.dusk);
+    this.white.value = this.snow;
     const { uniforms } = this.sky.material;
     uniforms.uHaze.value.copy(this.#sunColor);
     uniforms.uGrey.value = this.grey;
+    uniforms.uDusk.value = this.dusk;
+    uniforms.uFlash.value = this.flash;
     uniforms.uBow.value = this.bow;
     this.scene.fog.color.copy(this.#sunColor);
     this.scene.fog.near = this.far * tune.hazeStart * (1 - this.grey * 0.6);
     this.scene.fog.far = this.far * (1 - this.grey * 0.45);
-    this.sun.color.set(tune.sunColor);
-    this.sun.intensity = tune.sunPower * (1 - this.grey * 0.75);
-    this.fill.intensity = tune.shade * (1 - this.grey * 0.1);
+    this.sun.color.set(tune.sunColor).lerp(new THREE.Color('#9fb0ff'), this.dusk);
+    this.sun.intensity = tune.sunPower * (1 - Math.min(1, this.grey) * 0.75) * (1 - this.dusk * 0.62) + this.flash * 3.5;
+    this.fill.intensity = tune.shade * (1 - this.grey * 0.12) * (1 - this.dusk * 0.25) + this.flash * 1.2;
+    this.fill.color.set(LOOK.fillSky).lerp(new THREE.Color('#8a7be0'), this.dusk);
+    if (this.clouds) this.clouds.material.emissiveIntensity = 0.55 * (1 - this.dusk * 0.85) * (1 - Math.max(0, this.grey - 0.4) * 0.4);
+  }
+
+  #paintLand() {
+    const paper = () => {
+      const target = new THREE.WebGLRenderTarget(MAP.pixels, MAP.pixels, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
+      target.texture.anisotropy = 4;
+      return target;
+    };
+    const brush = (result) => new THREE.ShaderMaterial({
+      uniforms: { uOpen: this.open, uFree: this.free, uSnow: { value: 0 } }, depthTest: false, depthWrite: false,
+      vertexShader: 'varying vec2 vAt; void main() { vAt = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: `varying vec2 vAt;\n${landColorGLSL}\n${lawnGLSL}\nvoid main() { vec2 p = (vAt - 0.5) * ${MAP.size.toFixed(1)} + vec2(${MAP.x.toFixed(1)}, ${MAP.z.toFixed(1)}); gl_FragColor = ${result}; }`,
+    });
+    this.sheets = [[paper(), brush('vec4(landColor(p), fieldAt(p).x)'), this.land], [paper(), brush('vec4(lawnAt(p), 0.0, 1.0)'), this.lawn]];
+    this.easel = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.sheets[0][1]);
+    this.easel.frustumCulled = false;
+    for (const [target, , uniform] of this.sheets) uniform.value = target.texture;
+    this.painted = '';
+  }
+
+  // Paints the map again once a field is cleared or a farm comes home; every few frames while it is still changing.
+  #repaint() {
+    const now = [...this.open.value, ...this.free.value].map((v) => v.toFixed(2)).join();
+    if (now === this.painted || (this.painted && this.#frames % 5)) return;
+    this.painted = now;
+    const { renderer } = this;
+    const camera = new THREE.Camera();
+    for (const [target, brush] of this.sheets) {
+      this.easel.material = brush;
+      renderer.setRenderTarget(target);
+      renderer.render(this.easel, camera);
+    }
+    renderer.setRenderTarget(null);
   }
 
   #ground() {
-    const geometry = new THREE.PlaneGeometry(1100, 1100, 260, 260).rotateX(-Math.PI / 2);
+    const geometry = new THREE.PlaneGeometry(1100, 1100, 190, 190).rotateX(-Math.PI / 2);
     // Finer in the middle, where the hill and the paths are.
     const { position } = geometry.attributes;
     for (let i = 0; i < position.count; i++) for (const get of ['X', 'Z']) {
@@ -171,6 +266,7 @@ export class World {
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uOpen = this.open;
       shader.uniforms.uFree = this.free;
+      Object.assign(shader.uniforms, { uSnow: this.white, uLand: this.land, uLawn: this.lawn });
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>\nvarying vec2 vLand;\n${heightGLSL}`)
         .replace('#include <beginnormal_vertex>', `
@@ -180,15 +276,25 @@ export class World {
             landHeight(land - vec2(0.0, 1.0)) - landHeight(land + vec2(0.0, 1.0))));`)
         .replace('#include <begin_vertex>', 'vLand = land;\nvec3 transformed = vec3(position.x, landHeight(land), position.z);');
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\nvarying vec2 vLand;\n${landColorGLSL}`)
+        .replace('#include <common>', `#include <common>\nvarying vec2 vLand;\n${landColorGLSL}\n${landMapGLSL}\n${lawnGLSL}`)
         .replace('#include <color_fragment>', `
-          float close = 1.0 - smoothstep(15.0, 80.0, length(vViewPosition));
-          float dug = fieldAt(vLand).x;
+          float off = length(vViewPosition);
+          float close = 1.0 - smoothstep(15.0, 80.0, off);
+          vec2 uv = mapAt(vLand);
+          vec4 land = texture2D(uLand, uv);
+          float path = texture2D(uLawn, uv).g;
+          if (!onMap(uv)) { land = vec4(landColor(vLand), 0.0); path = pathAt(vLand); }
+          float dug = land.a;
           float furrow = 0.5 + 0.5 * sin(vLand.y * 3.6960 + 0.9);
-          diffuseColor.rgb = landColor(vLand) * (1.0 + (noise2(vLand * 3.1) * 0.6 + noise2(vLand * 9.0) * 0.4 - 0.5) * 0.3 * close) * mix(1.0, 0.8 + furrow * 0.3, dug);
+          diffuseColor.rgb = snowOn(land.rgb, vLand, max(path, dug));
+          if (close > 0.0) diffuseColor.rgb *= 1.0 + (noise2(vLand * 3.1) * 0.6 + noise2(vLand * 9.0) * 0.4 - 0.5) * 0.3 * close;
+          diffuseColor.rgb *= mix(1.0, 0.8 + furrow * 0.3, dug);
           // Crumbs of soil close up.
-          float crumbs = noise2(vLand * 13.0) * 0.45 + noise2(mat2(0.8, 0.6, -0.6, 0.8) * vLand * 31.0) * 0.35 + noise2(mat2(0.6, 0.8, -0.8, 0.6) * vLand * 70.0) * 0.2;
-          diffuseColor.rgb *= 1.0 + (smoothstep(0.25, 0.75, crumbs) - 0.55) * 0.75 * max(dug, pathAt(vLand) * 0.35) * (1.0 - smoothstep(3.0, 18.0, length(vViewPosition)));`);
+          float bare = max(dug, path * 0.35);
+          if (off < 18.0 && bare > 0.0) {
+            float crumbs = noise2(vLand * 13.0) * 0.45 + noise2(mat2(0.8, 0.6, -0.6, 0.8) * vLand * 31.0) * 0.35 + noise2(mat2(0.6, 0.8, -0.8, 0.6) * vLand * 70.0) * 0.2;
+            diffuseColor.rgb *= 1.0 + (smoothstep(0.25, 0.75, crumbs) - 0.55) * 0.75 * bare * (1.0 - smoothstep(3.0, 18.0, off));
+          }`);
     };
     const ground = new THREE.Mesh(geometry, material);
     ground.receiveShadow = true;
@@ -235,22 +341,21 @@ export class World {
     run(3, -33, 6, 0);
     run(21, -9, 8, Math.PI / 2); // east, with gaps for the truck and the stand
     run(21, 24, 5, Math.PI / 2);
-    const fences = new THREE.InstancedMesh(fence, new THREE.MeshLambertMaterial({ vertexColors: true }), rails.length);
-    rails.forEach(([x, z, turn], i) => {
-      this.#dummy.position.set(x, height(x, z), z);
-      this.#dummy.rotation.set(0, turn, 0);
-      this.#dummy.scale.setScalar(1);
-      this.#dummy.updateMatrix();
-      fences.setMatrixAt(i, this.#dummy.matrix);
-    });
-    fences.castShadow = fences.receiveShadow = true;
-    this.scene.add(fences);
+    this.scatters.push(new Scatter(this.scene, fence, new THREE.MeshLambertMaterial({ vertexColors: true }), rails.map(([x, z, turn]) => this.#place(x, height(x, z), z, turn, 1)), { shade: fence }));
 
     this.obstacles = [
       { ...HOUSE, r: 4.2 }, { x: BARN.x, z: BARN.z, r: 5 }, { x: BARN.x + 3, z: BARN.z, r: 4 }, { ...MILL, r: 1.6 }, { x: TRUCK.x, z: TRUCK.z + 1.1, r: 1.35 }, { x: TRUCK.x - 0.3, z: TRUCK.z - 1.1, r: 1.35 },
       { ...MAILBOX, r: 0.5 }, ...[-4.4, -3.5, -2, -1, 0, 1, 2, 3.5, 4.4].map((d) => ({ x: STAND.x + 0.65, z: STAND.z + d, r: 0.95 })), { x: HILL.x, z: HILL.z, r: 1.5 },
       ...FARMS.flatMap((f) => [{ x: f.x + 3.5, z: f.z - 9.5, r: 4.2 }, { x: f.x - 8.6, z: f.z - 8.5, r: 3.4 }]),
     ];
+  }
+
+  #place(x, y, z, turn, size, color) {
+    this.#dummy.position.set(x, y, z);
+    this.#dummy.rotation.set(0, turn, 0);
+    this.#dummy.scale.setScalar(size);
+    this.#dummy.updateMatrix();
+    return { matrix: this.#dummy.matrix.clone(), color };
   }
 
   #growth(level) {
@@ -285,26 +390,14 @@ export class World {
     const tints = ['#8fce3f', '#6fb546', '#a9d64a', '#c2d94e', '#f0b04a'].map((c) => new THREE.Color(c));
     const material = leafMaterial();
     const still = leafMaterial(false);
-    const plant = (list, geometry, mat, shadow) => {
+    const plant = (list, geometry, mat, shade) => {
       if (!list.length) return;
-      const m = new THREE.InstancedMesh(geometry, mat, list.length);
-      list.forEach((t, i) => {
-        this.#dummy.position.set(t.x, height(t.x, t.z) - 0.1, t.z);
-        this.#dummy.rotation.set(0, t.turn, 0);
-        this.#dummy.scale.setScalar(t.size);
-        this.#dummy.updateMatrix();
-        m.setMatrixAt(i, this.#dummy.matrix);
-        m.setColorAt(i, tints[Math.floor(t.tint * (t.tint > 0.8 ? 5 : 3.7))]);
-      });
-      m.castShadow = shadow;
-      m.receiveShadow = true;
-      m.frustumCulled = false;
-      this.scene.add(m);
+      this.scatters.push(new Scatter(this.scene, geometry, mat, list.map((t) => this.#place(t.x, height(t.x, t.z) - 0.1, t.z, t.turn, t.size, tints[Math.floor(t.tint * (t.tint > 0.8 ? 5 : 3.7))])), { shade }));
     };
     for (const kind of Object.keys(trees)) {
-      plant(near.filter((t) => t.kind === kind), trees[kind].near, material, true);
-      plant(far.filter((t) => t.kind === kind && !t.far), trees[kind].mid, still, false);
-      plant(far.filter((t) => t.kind === kind && t.far), trees[kind].far, still, false);
+      plant(near.filter((t) => t.kind === kind), trees[kind].near, material, trees[kind].mid);
+      plant(far.filter((t) => t.kind === kind && !t.far), trees[kind].mid, still);
+      plant(far.filter((t) => t.kind === kind && t.far), trees[kind].far, still);
     }
     const small = { bush: 46, flower: 210, rock: 20, mushroom: 22 };
     let salt = 100;
@@ -316,37 +409,17 @@ export class World {
         if (wild(x, z, name === 'bush' ? 0.5 : 0)) list.push({ x, z, turn: i, size: 0.8 + random(i, salt + 2) * 0.7, tint: random(i, salt + 3) });
       }
       salt += 4;
-      const m = new THREE.InstancedMesh(props[name], name === 'flower' ? material : still, count);
       const petals = LOOK.flowers.map((c) => new THREE.Color(c));
-      list.forEach((t, i) => {
-        this.#dummy.position.set(t.x, height(t.x, t.z), t.z);
-        this.#dummy.rotation.set(0, t.turn, 0);
-        this.#dummy.scale.setScalar(t.size * (name === 'flower' ? 1.3 : 1));
-        this.#dummy.updateMatrix();
-        m.setMatrixAt(i, this.#dummy.matrix);
-        m.setColorAt(i, name === 'flower' ? petals[Math.floor(t.tint * petals.length)] : tints[Math.floor(t.tint * 3)]);
-      });
-      m.count = list.length;
-      m.castShadow = name === 'bush' || name === 'rock';
-      m.receiveShadow = true;
-      m.frustumCulled = false;
-      this.scene.add(m);
+      const places = list.map((t) => this.#place(t.x, height(t.x, t.z), t.z, t.turn, t.size * (name === 'flower' ? 1.3 : 1), name === 'flower' ? petals[Math.floor(t.tint * petals.length)] : tints[Math.floor(t.tint * 3)]));
+      this.scatters.push(new Scatter(this.scene, props[name], name === 'flower' ? material : still, places, { shade: ['bush', 'rock'].includes(name) ? props[name] : undefined, reach: { flower: 45, mushroom: 24, rock: 80 }[name] }));
     }
     const homes = [[98, 74], [-95, -30], [-80, 75], [40, -130], [-60, -140], [130, -110], [150, 20], [-160, 40], [20, 140], [-20, -210], [95, 170]];
-    const houses = new THREE.InstancedMesh(cottage, new THREE.MeshLambertMaterial({ vertexColors: true }), homes.length);
-    homes.forEach(([x, z], i) => {
-      this.#dummy.position.set(x, height(x, z) - 0.2, z);
-      this.#dummy.rotation.set(0, i * 1.7, 0);
-      this.#dummy.scale.setScalar(1.1);
-      this.#dummy.updateMatrix();
-      houses.setMatrixAt(i, this.#dummy.matrix);
-    });
-    houses.frustumCulled = false;
-    this.scene.add(houses);
+    this.scatters.push(new Scatter(this.scene, cottage, new THREE.MeshLambertMaterial({ vertexColors: true }), homes.map(([x, z], i) => this.#place(x, height(x, z) - 0.2, z, i * 1.7, 1.1))));
   }
 
   #grass(count) {
     const blades = [];
+    const index = [];
     for (let i = 0; i < 6; i++) {
       const a = i * 2.4;
       const lean = 0.1 + (i % 3) * 0.07;
@@ -358,45 +431,51 @@ export class World {
       const mx = x + Math.cos(a) * lean * 0.35;
       const mz = z + Math.sin(a) * lean * 0.35;
       const at = [[x - sx, 0, z - sz], [x + sx, 0, z + sz], [mx - sx * 0.8, h * 0.6, mz - sz * 0.8], [mx + sx * 0.8, h * 0.6, mz + sz * 0.8], [x + Math.cos(a) * lean, h, z + Math.sin(a) * lean]];
-      for (const k of [0, 1, 2, 2, 1, 3, 2, 3, 4]) blades.push(...at[k]);
+      for (const corner of at) blades.push(...corner);
+      for (const k of [0, 1, 2, 2, 1, 3, 2, 3, 4]) index.push(i * 5 + k);
     }
-    const geometry = new THREE.InstancedBufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(blades, 3));
-    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(blades.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
-    geometry.setAttribute('spot', new THREE.InstancedBufferAttribute(Float32Array.from({ length: count * 4 }, () => Math.random()), 4));
-    geometry.instanceCount = count;
     this.centre = { value: new THREE.Vector2() };
     this.tall = { value: 1 };
     const material = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, { uOpen: this.open, uFree: this.free, uCentre: this.centre, uTime: wind, uHeight: this.tall });
+      Object.assign(shader.uniforms, { uOpen: this.open, uFree: this.free, uSnow: this.white, uLand: this.land, uLawn: this.lawn, uCentre: this.centre, uTime: wind, uHeight: this.tall });
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>\nattribute vec4 spot;\nuniform vec2 uCentre;\nuniform float uHeight;\nuniform float uTime;\nvarying vec3 vGrass;\n${landColorGLSL}`)
+        .replace('#include <common>', `#include <common>\nattribute vec4 spot;\nuniform vec2 uCentre;\nuniform float uHeight;\nuniform float uTime;\nvarying vec3 vGrass;\n${landColorGLSL}\n${landMapGLSL}\n${lawnGLSL}`)
         .replace('#include <begin_vertex>', `
-          vec2 at = spot.xy * ${LAWN.toFixed(1)};
-          at = uCentre + mod(at - uCentre + ${(LAWN / 2).toFixed(1)}, ${LAWN.toFixed(1)}) - ${(LAWN / 2).toFixed(1)};
-          vec2 field = fieldAt(at);
-          float size = uHeight * (0.75 + spot.z * 0.9) * (1.0 - smoothstep(${(LAWN * 0.3).toFixed(1)}, ${(LAWN * 0.49).toFixed(1)}, distance(at, uCentre)));
-          size *= (0.55 + noise2(at * 0.35) * 0.8) * (1.0 - pathAt(at)) * (1.0 - field.x) * (1.0 + field.y * 0.9) * (1.0 - farmAt(at).x * 0.8);
-          // Trodden down where the desk stands.
-          size *= mix(0.25, 1.0, smoothstep(0.7, 1.5, length((at - vec2(${GATE.x.toFixed(1)}, ${GATE.z.toFixed(1)})) * vec2(0.8, 1.0))));
-          size *= mix(0.12, 1.0, smoothstep(1.6, 3.0, distance(at, vec2(${CART.x.toFixed(1)}, ${CART.z.toFixed(1)}) + vec2(0.4, 0.7))));
+          vec2 at = modelMatrix[3].xz + spot.xy * ${CELL.toFixed(4)};
+          vec2 uv = mapAt(at);
+          vec4 land = textureLod(uLand, uv, 0.0);
+          vec2 lawn = textureLod(uLawn, uv, 0.0).xy;
+          if (!onMap(uv)) { land = vec4(landColor(at), 0.0); lawn = lawnAt(at); }
+          float size = uHeight * (0.75 + spot.z * 0.9) * (1.0 - smoothstep(${(LAWN * 0.29).toFixed(1)}, ${(LAWN / 2 - CELL / 2).toFixed(1)}, distance(at, uCentre))) * lawn.x;
           float turn = spot.w * 6.28;
           vec2 blade = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * position.xz * size;
           float gust = sin(uTime * 1.6 + at.x * 0.35 + at.y * 0.2) * 0.5 + sin(uTime * 3.1 + at.x * 1.1) * 0.2;
           blade += vec2(0.9, 0.3) * gust * position.y * position.y * size * 0.9;
-          vec3 transformed = vec3(at.x + blade.x, landHeight(at + blade) + position.y * size - 0.02, at.y + blade.y);
-          vGrass = landColor(at) * mix(0.82, 1.45, position.y * 3.0) + vec3(0.05, 0.035, 0.0) * position.y * 3.0;`);
+          vec3 transformed = vec3(at.x + blade.x, landHeight(at + blade) + position.y * size - 0.02, at.y + blade.y) - modelMatrix[3].xyz;
+          vGrass = snowOn(land.rgb, at, lawn.y) * mix(0.82, 1.45, position.y * 3.0) + vec3(0.05, 0.035, 0.0) * position.y * 3.0;`);
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vGrass;')
         .replace('#include <color_fragment>', 'diffuseColor.rgb = vGrass;')
         // Both sides of a blade take the light of the ground beneath it.
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);');
     };
-    this.grass = new THREE.Mesh(geometry, material);
-    this.grass.frustumCulled = false;
-    this.grass.receiveShadow = true;
-    this.scene.add(this.grass);
+    const position = new THREE.Float32BufferAttribute(blades, 3);
+    const normal = new THREE.Float32BufferAttribute(blades.map((_, i) => Number(i % 3 === 1)), 3);
+    this.each = Math.round(count / CELLS ** 2);
+    this.patches = Array.from({ length: CELLS ** 2 }, () => {
+      const geometry = new THREE.InstancedBufferGeometry();
+      geometry.setIndex(index);
+      geometry.setAttribute('position', position);
+      geometry.setAttribute('normal', normal);
+      geometry.setAttribute('spot', new THREE.InstancedBufferAttribute(Float32Array.from({ length: this.each * 4 }, () => Math.random()), 4));
+      geometry.instanceCount = this.each;
+      const patch = new THREE.Mesh(geometry, material);
+      patch.frustumCulled = false;
+      patch.receiveShadow = true;
+      this.scene.add(patch);
+      return patch;
+    });
   }
 
   #rain() {
@@ -405,35 +484,67 @@ export class World {
     geometry.setAttribute('drop', new THREE.InstancedBufferAttribute(Float32Array.from({ length: DROPS * 3 }, () => Math.random()), 3));
     geometry.instanceCount = DROPS;
     this.drops = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
-      uniforms: { uTime: wind, uEye: { value: new THREE.Vector3() }, uAmount: { value: 0 } },
+      uniforms: { uTime: wind, uEye: { value: new THREE.Vector3() }, uAmount: { value: 0 }, uSnow: { value: 0 } },
       transparent: true, depthWrite: false, side: THREE.DoubleSide,
-      vertexShader: `attribute vec3 drop; uniform float uTime; uniform vec3 uEye; varying float vUp;
+      vertexShader: `attribute vec3 drop; uniform float uTime; uniform vec3 uEye; uniform float uSnow; varying float vUp; varying vec2 vAt;
         void main() {
           vec3 room = vec3(24.0, 13.0, 24.0);
-          vec3 p = drop * room - vec3(0.0, uTime * (15.0 + drop.x * 4.0), 0.0);
+          vec3 p = drop * room - vec3(0.0, uTime * mix(15.0 + drop.x * 4.0, 1.5 + drop.x, uSnow), 0.0);
+          p.xz += uSnow * vec2(sin(uTime * 0.9 + drop.y * 40.0), cos(uTime * 0.7 + drop.x * 40.0)) * 0.6;
           p = uEye + mod(p - uEye, room) - room * vec3(0.5, 0.4, 0.5);
           vec4 view = viewMatrix * vec4(p, 1.0);
           vUp = position.y / 0.55;
-          view.xy += position.xy;
+          vAt = vec2(position.x / 0.007, position.y / 0.275 - 1.0);
+          view.xy += mix(position.xy, vAt * (0.022 + drop.z * 0.022), uSnow);
           gl_Position = projectionMatrix * view;
         }`,
-      fragmentShader: 'uniform float uAmount; varying float vUp; void main() { gl_FragColor = vec4(0.86, 0.92, 0.96, uAmount * 0.42 * (1.0 - vUp * 0.7)); }',
+      fragmentShader: 'uniform float uAmount; uniform float uSnow; varying float vUp; varying vec2 vAt; void main() { gl_FragColor = mix(vec4(0.86, 0.92, 0.96, uAmount * 0.42 * (1.0 - vUp * 0.7)), vec4(1.0, 1.0, 1.0, uAmount * smoothstep(1.0, 0.35, length(vAt))), uSnow); }',
     }));
     this.drops.frustumCulled = false;
     this.drops.visible = false;
     this.scene.add(this.drops);
   }
 
+  // `share` of the grass to draw.
+  detail(share) { for (const { geometry } of this.patches) geometry.instanceCount = Math.round(this.each * share); }
+
+  #mow(focus, eye) {
+    this.patches.forEach((patch, i) => {
+      // Each patch jumps ahead as a whole once it falls behind the player.
+      const wrap = (k, c) => { const at = k * CELL; return at + Math.round((c - CELL / 2 - at) / LAWN) * LAWN; };
+      const { position } = patch;
+      position.set(wrap(i % CELLS, focus.x), 0, wrap(Math.floor(i / CELLS), focus.z));
+      SPHERE.center.set(position.x + CELL / 2, height(position.x + CELL / 2, position.z + CELL / 2), position.z + CELL / 2);
+      SPHERE.radius = CELL * 0.75 + 0.5;
+      patch.visible = eye.y - SPHERE.center.y < 40 && Math.hypot(SPHERE.center.x - focus.x, SPHERE.center.z - focus.z) < LAWN / 2 + 2 && this.frustum.intersectsSphere(SPHERE);
+    });
+  }
+
+  // What the camera can see. Call it once the camera stands where it will be drawn from.
+  look(camera) {
+    camera.updateMatrixWorld();
+    this.frustum.setFromProjectionMatrix(VIEW.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    return this.frustum;
+  }
+
   update(dt, camera, focus) {
     this.#time += dt;
+    this.#frames++;
+    this.#repaint();
+    for (const scatter of this.scatters) scatter.update(this.frustum, camera.position);
+    this.#mow(focus, camera.position);
     wind.value += dt * tune.wind;
     this.sky.position.copy(camera.position);
     this.mill.userData.spin.rotation.z += dt * (0.9 + this.grey * 2.4) * tune.wind * this.turning;
     this.centre.value.set(focus.x, focus.z);
     this.tall.value = tune.grass;
-    this.drops.visible = this.grey > 0.05;
+    // Snow falls softly; rain only starts once the last flakes are gone.
+    const snowing = this.snow > 0.05 && this.snowing;
+    const amount = snowing ? Math.min(1, this.snow * 2) : Math.min(1, this.grey);
+    this.drops.visible = amount > 0.05 && (snowing || this.raining);
+    this.drops.material.uniforms.uSnow.value = Number(snowing);
     this.drops.material.uniforms.uEye.value.copy(camera.position);
-    this.drops.material.uniforms.uAmount.value = this.grey;
+    this.drops.material.uniforms.uAmount.value = amount;
     // Step the shadow with the player in whole metres so its edges stay still.
     this.sun.target.position.set(Math.round(focus.x), 0, Math.round(focus.z));
     this.sun.position.copy(this.sunward).multiplyScalar(140).add(this.sun.target.position);

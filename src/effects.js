@@ -164,6 +164,17 @@ export class Sound {
     this.#hiss(0.4, 0.4, 500, 'lowpass');
     this.lucky(2);
   }
+  // Louder and sooner the closer it hit.
+  thunder(far) {
+    const near = Math.max(0.12, 1 - far / 70);
+    const delay = Math.min(1.4, far / 60);
+    if (far < 22) this.#hiss(0.09, 0.6 * near, 5200, 'highpass', delay);
+    this.#hiss(0.95, 0.75 * near, 260, 'lowpass', delay + 0.03);
+    this.#hiss(0.95, 0.45 * near, 130, 'lowpass', delay + 0.55);
+    this.#tone(70, 32, 0.9, 0.5 * near, 'triangle', delay + 0.03);
+  }
+  star() { this.#tone(1800, 420, 0.35, 0.10, 'sine'); [0, 7, 12, 19].forEach((n, i) => this.#tone(784 * 2 ** (n / 12), 784 * 2 ** (n / 12), 0.8, 0.07, 'sine', 0.08 + i * 0.07)); }
+  ice() { [0, 5, 9].forEach((n, i) => this.#tone(1900 * 2 ** (n / 12), 1900 * 2 ** (n / 12), 0.22, 0.05, 'sine', i * 0.04)); }
   stamp() { this.#tone(110, 55, 0.12, 0.5, 'triangle'); this.#hiss(0.06, 0.3, 700, 'lowpass'); }
   home() { [0, 7, 12, 16, 19, 24, 28].forEach((n, i) => this.#tone(262 * 2 ** (n / 12), 262 * 2 ** (n / 12), 1.6, 0.12, 'triangle', i * 0.16)); }
   till() {

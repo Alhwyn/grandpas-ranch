@@ -44,6 +44,30 @@ export const bears = (crop) => CROPS[crop].times ?? (CROPS[crop].again ? TIMES :
 export const STAND = 2;
 export const LUCK = [{ name: '', worth: 1 }, { name: 'Golden', worth: 6 }, { name: 'Rainbow', worth: 20 }];
 
+// What the weather can leave on a ripe crop. They stack: each adds its worth to the crop's own, and gold or rainbow multiplies the lot.
+export const MARKS = {
+  wet: { bit: 1, name: 'Wet', worth: 1.5 },
+  chilled: { bit: 2, name: 'Chilled', worth: 1.5 },
+  frozen: { bit: 4, name: 'Frozen', worth: 4 }, // wet and chilled together
+  shocked: { bit: 8, name: 'Shocked', worth: 9 },
+  starlit: { bit: 16, name: 'Starlit', worth: 14 },
+};
+export const RARE_MARKS = 4 | 8 | 16;
+const marksOf = (marks = 0) => Object.values(MARKS).filter(({ bit }) => marks & bit);
+export const addMark = (marks, bit) => { const all = marks | bit; return (all & 3) === 3 || (all & 4 && bit < 4) ? (all & ~3) | 4 : all; };
+export const marksWorth = (marks) => marksOf(marks).reduce((sum, { worth: w }) => sum + w - 1, 1);
+// "Shocked frozen golden", or nothing for a plain one.
+export const special = ({ luck = 0, marks = 0 }) => [...marksOf(marks).reverse().map(({ name }) => name), LUCK[luck].name].filter(Boolean).join(' ').toLowerCase();
+export const times = (item) => LUCK[item.luck].worth * marksWorth(item.marks);
+// How it is drawn: one number for the shader in produce.js.
+export const look = ({ luck, marks = 0 }) => luck + marks * 4;
+
+// time: seconds it lasts. often: how likely against the others.
+export const WEATHER = {
+  rain: { time: 26, often: 4 }, bow: { time: 40 }, snow: { time: 32, often: 3 }, storm: { time: 32, often: 3 }, stars: { time: 32, often: 2 },
+};
+const TOUCH = 0.022; // the chance each second that rain or snow leaves its mark
+
 // A ripe crop left standing goes on growing until it is worth FULL times as much.
 export const FULL = 3;
 const SWELL = 1.2; // how long that takes, in times of its growing time
@@ -93,6 +117,7 @@ export const newGame = () => ({
   seeds: 1, seed: 0, fields: 1, stand: false, jobs: { keeper: 0, waterer: 0, picker: 0, planter: 0 },
   supplies: { boots: 0, reach: 0, soil: 0 }, machines: { sprinkler: 0, tractor: 0, harvester: 0 }, tractor: null, parts: 0,
   // Fruit seeds you hold, fruit you have picked before, and what the seed cart has.
+  skies: [], // the kinds of weather that have come, the latest last
   bag: {}, grown: [], fruited: 0, plain: 0, cart: { left: 0, visits: 0, goods: [], missed: {} },
   read: [], flown: false, step: 0,
   ripened: 0, full: 0, giants: 0, bestRun: 0, wishes: 0, wish: null,
@@ -194,7 +219,8 @@ export function roll(game, rainbow) {
 export const rollSize = () => 0.85 + Math.random() * 0.35;
 // Rain can turn a waiting crop golden, and a rainbow can turn a golden one. The chance each second.
 export const touch = (game, luck, raining, rainbow) => tune.luck * Math.sqrt(supply(game, 'soil')) * (luck === 0 && raining ? 0.003 : luck === 1 && rainbow ? 0.007 : 0);
-export const worth = (item) => Math.max(1, Math.round(CROPS[item.crop].pays * item.size * LUCK[item.luck].worth * (1 + (FULL - 1) * (item.grown ?? 0)) * (item.giant ? GIANT : 1) * (item.more ?? 1)));
+export const weathered = () => TOUCH;
+export const worth = (item) => Math.max(1, Math.round(CROPS[item.crop].pays * item.size * times(item) * (1 + (FULL - 1) * (item.grown ?? 0)) * (item.giant ? GIANT : 1) * (item.more ?? 1)));
 
 export const arrivalGap = (game) => Math.max(1.1, 9 / (1 + game.known / 7)) / tune.visitors;
 export const orderSize = (game) => 1 + Math.floor(Math.random() * (2.5 + game.known / 14));

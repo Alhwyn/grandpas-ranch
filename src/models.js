@@ -33,7 +33,8 @@ export function part(geometry, color, { at = [0, 0, 0], turn = [0, 0, 0], scale 
 export const join = (...parts) => mergeGeometries(parts.flat(Infinity));
 export const cylinder = (top, bottom, h, sides = 16) => new THREE.CylinderGeometry(top, bottom, h, sides);
 export const ball = (r, detail = 3) => new THREE.SphereGeometry(r, 6 + detail * 4, 4 + detail * 3);
-export const box = (x, y, z, r = 0.03) => new RoundedBoxGeometry(x, y, z, 3, Math.min(r, x / 2.01, y / 2.01, z / 2.01));
+// Thin pieces get by with a single step round their edges.
+export const box = (x, y, z, r = 0.03) => new RoundedBoxGeometry(x, y, z, Math.min(x, y, z) < 0.4 ? 1 : 2, Math.min(r, x / 2.01, y / 2.01, z / 2.01));
 export const pill = (r, h) => new THREE.CapsuleGeometry(r, h, 4, 12);
 export const ring = (r, tube, arc = PI * 2) => new THREE.TorusGeometry(r, tube, 8, 24, arc);
 export const each = (n, make) => Array.from({ length: n }, (_, i) => make(i, i / n * PI * 2));
@@ -381,7 +382,13 @@ export const mesh = (geometry) => {
 
 // The same for a model from Blender.
 let sculpted = null;
-export const sculpture = (geometry) => {
+// With `far`, a lighter model takes its place beyond that many `metres`.
+export const sculpture = (geometry, far, metres = 12) => {
+  if (far) {
+    const lod = new THREE.LOD();
+    lod.addLevel(sculpture(geometry), 0, 0.1).addLevel(sculpture(far), metres, 0.1);
+    return lod;
+  }
   const m = new THREE.Mesh(geometry, sculpted ??= skinMaterial());
   m.castShadow = m.receiveShadow = true;
   return m;
@@ -449,5 +456,55 @@ export function sign(texture) {
 }
 
 export const cloud = join([[0, 0, 1], [1.1, -0.1, 0.8], [-1.15, -0.12, 0.75], [0.45, 0.45, 0.75], [-0.5, 0.4, 0.65], [2, -0.25, 0.5], [-2, -0.27, 0.45]]
-  .map(([x, y, r], i) => part(sculpt(new THREE.IcosahedronGeometry(r, 4), (p) => { p.multiplyScalar(1 + Math.sin(p.x * 5) * Math.sin(p.y * 5 + 1) * Math.sin(p.z * 5) * 0.12); if (p.y < 0) p.y *= 0.3; }), LOOK.cloud, { at: [x, y * 1.4, (i % 3) * 0.3], scale: [1, 1.25, 1] })));
+  .map(([x, y, r], i) => part(sculpt(new THREE.IcosahedronGeometry(r, 3), (p) => { p.multiplyScalar(1 + Math.sin(p.x * 5) * Math.sin(p.y * 5 + 1) * Math.sin(p.z * 5) * 0.12); if (p.y < 0) p.y *= 0.3; }), LOOK.cloud, { at: [x, y * 1.4, (i % 3) * 0.3], scale: [1, 1.25, 1] })));
 
+
+// Many of one thing, of which only those in sight are drawn. `shade` is a lighter shape that casts everybody's shadow.
+export class Scatter {
+  #shown = '';
+  #sphere = new THREE.Sphere();
+
+  // `places` are { matrix, color }. `reach` is how far off they still show.
+  constructor(scene, geometry, material, places, { shade, reach = Infinity } = {}) {
+    Object.assign(this, { places, reach });
+    geometry.computeBoundingSphere();
+    this.spheres = places.map(({ matrix }) => geometry.boundingSphere.clone().applyMatrix4(matrix));
+    this.mesh = new THREE.InstancedMesh(geometry, material, Math.max(1, places.length));
+    this.mesh.frustumCulled = false;
+    this.mesh.receiveShadow = true;
+    if (places[0]?.color) this.mesh.setColorAt(0, places[0].color);
+    scene.add(this.mesh);
+    if (!shade) return;
+    const cast = shadowOnly(new THREE.InstancedMesh(shade, material, Math.max(1, places.length)));
+    places.forEach(({ matrix }, i) => cast.setMatrixAt(i, matrix));
+    if (this.mesh.instanceColor) places.forEach(({ color }, i) => cast.setColorAt(i, color));
+    cast.frustumCulled = false;
+    scene.add(cast);
+  }
+
+  update(frustum, eye) {
+    const seen = [];
+    for (let i = 0; i < this.places.length; i++) {
+      const s = this.spheres[i];
+      if (s.center.distanceTo(eye) - s.radius < this.reach && frustum.intersectsSphere(s)) seen.push(i);
+    }
+    this.mesh.visible = seen.length > 0;
+    const key = seen.join();
+    if (key === this.#shown) return;
+    this.#shown = key;
+    seen.forEach((i, n) => { this.mesh.setMatrixAt(n, this.places[i].matrix); if (this.places[i].color) this.mesh.setColorAt(n, this.places[i].color); });
+    this.mesh.count = seen.length;
+    this.mesh.instanceMatrix.needsUpdate = true;
+    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+  }
+}
+
+// Instances that are left out of the picture and only darken the ground: the first `shown` are drawn, all of them cast.
+export function shadowOnly(mesh, shown = 0) {
+  mesh.all = mesh.count;
+  mesh.shown = shown;
+  mesh.castShadow = true;
+  mesh.onBeforeRender = () => { mesh.count = mesh.shown; };
+  mesh.onBeforeShadow = () => { mesh.count = mesh.all; };
+  return mesh;
+}

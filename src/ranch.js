@@ -109,7 +109,7 @@ export function stand() {
     part(box(0.42, 0.26, 0.4, 0.05), LOOK.gold, { at: [2.3, 1.2, 0.5] }), part(box(0.34, 0.2, 0.1, 0.03), LOOK.dark, { at: [2.3, 1.42, 0.62], turn: [-0.4, 0, 0] }),
     ...[-2.7, 2.75].map((x, i) => [part(cylinder(0.3, 0.22, 0.42, 16), ['#a3563a', '#d58a5e'], { at: [x, 0.21, 1.5] }), part(puff(0.34, 1, i), LOOK.leaf, { at: [x, 0.6, 1.5] }), ...each(7, (k, a) => part(ball(0.06, 1), k % 2 ? LOOK.berry : LOOK.cream, { at: [x + cos(a) * 0.28, 0.68 + (k % 3) * 0.08, 1.5 + sin(a) * 0.28] }))]),
   )));
-  const tables = TABLES.map((x) => { const table = sculpture(art.table); table.position.set(x, 0, DEEP); return table; });
+  const tables = TABLES.map((x) => { const table = sculpture(art.table, art['table-far']); table.position.set(x, 0, DEEP); return table; });
   fixed.add(...tables);
   const broken = mesh(join(
     ...[-2.5, 2.5].map((x) => part(box(0.16, 2.4, 0.16, 0.04), LOOK.wood, { at: [x, 1.1, 1.1], turn: [0.1, 0, x * 0.06] })),
@@ -244,7 +244,7 @@ function piece(name, hex, end = '') {
 function figure(geometry) {
   if (!Array.isArray(geometry)) return sculpture(geometry);
   const lod = new THREE.LOD();
-  geometry.forEach((g, i) => lod.addLevel(sculpture(g), i * 13, 0.1));
+  geometry.forEach((g, i) => lod.addLevel(sculpture(g), i * 7.5, 0.1));
   return lod;
 }
 
@@ -254,7 +254,8 @@ function parts(n, job) {
   if (made.has(key)) return made.get(key);
   let set;
   if (job === 'taxman' || job === 'guest') { // Mr. Pinch, see art/pinch.py. A guest has taken his hat off.
-    set = { body: job === 'guest' ? art['pinch-body'] : join(art['pinch-body'], art['pinch-hat']), leg: art['pinch-leg'], arm: art['pinch-arm'], wide: 0.235 };
+    const both = (...names) => ['', '-far'].map((end) => join(names.map((name) => art[name + end])));
+    set = { body: job === 'guest' ? both('pinch-body') : both('pinch-body', 'pinch-hat'), leg: both('pinch-leg'), arm: both('pinch-arm'), wide: 0.235 };
   } else {
     const k = n % LOOKS;
     const i = Math.floor(k / 2); // counts within each half of the names

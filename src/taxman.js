@@ -94,7 +94,7 @@ export class TaxMan {
   constructor(scene, game, on) {
     Object.assign(this, { game, on });
     this.person = new Person(1, 'taxman');
-    this.desk = sculpture(art.desk);
+    this.desk = sculpture(art.desk, art['desk-far']);
     this.desk.position.set(GATE.x, height(GATE.x, GATE.z), GATE.z);
     this.tags = TAGS.map(tag);
     this.block = { x: GATE.x, z: GATE.z, r: 0 }; // stands in the way only while he is here

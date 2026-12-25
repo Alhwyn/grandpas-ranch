@@ -60,8 +60,8 @@ export class Tractor {
     Object.assign(this, { game, garden, on });
     this.model = new THREE.Group();
     this.body = new THREE.Group();
-    this.body.add(sculpture(art.tractor));
-    this.reel = sculpture(art.reel);
+    this.body.add(sculpture(art.tractor, art['tractor-far'], 13));
+    this.reel = sculpture(art.reel, art['reel-far'], 13);
     this.reel.position.set(0, 0.52, 2.35);
     this.front = new THREE.Group();
     const header = sculpture(art.header);
@@ -71,7 +71,7 @@ export class Tractor {
     this.model.add(this.body);
     this.wheels = [['wheel-back', 0.76, 0.74, -0.72], ['wheel-front', 0.66, 0.42, 1.15]].flatMap(([name, x, r, z]) => [-1, 1].map((s) => {
       const hub = new THREE.Group();
-      const wheel = sculpture(art[name]);
+      const wheel = sculpture(art[name], art[`${name}-far`], 13);
       if (s < 0) wheel.scale.x = -1;
       hub.position.set(s * x, r, z);
       hub.add(wheel);

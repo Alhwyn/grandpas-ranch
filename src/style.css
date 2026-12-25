@@ -47,6 +47,7 @@ h1, b { font-family: var(--display); font-variation-settings: 'SOFT' 100, 'WONK'
 .float { position: absolute; transform: translate(-50%, -50%); font: 900 26px/1 var(--display); color: #fff6e2; text-shadow: 0 2px 0 #5c3340, 0 2px 12px #3d2734; animation: float 1s ease-out both; }
 .float.gold { color: var(--gold); font-size: 34px; }
 .float.fond { color: #ffb3a1; font-size: 30px; }
+.float.star { color: #e6c2ff; font-size: 30px; } .float.shock { color: #ffe95e; font-size: 30px; } .float.ice { color: #bfe9ff; font-size: 26px; }
 @keyframes float { from { margin-top: 0; opacity: 1; } 60% { opacity: 1; } to { margin-top: -70px; opacity: 0; } }
 #toasts { position: fixed; z-index: 6; pointer-events: none; right: calc(18px + env(safe-area-inset-right)); top: max(16px, env(safe-area-inset-top)); display: grid; gap: 7px; justify-items: end; max-width: min(330px, 60vw); }
 #toasts div { padding: 7px 15px; border-radius: 16px; background: var(--shade); color: var(--paper); font-size: 15px; animation: toast 4.2s both; }
@@ -169,3 +170,4 @@ input[type=range] { width: 52%; accent-color: var(--red); touch-action: none; }
 #seeds.many button { flex: none; touch-action: pan-x; }
 #seeds.many.thumb { max-width: calc(100vw - 270px); }
 @media (max-width: 600px) { #seeds.many, #seeds.many.thumb { max-width: 62vw; } }
+#speed { position: fixed; right: 12px; bottom: 10px; padding: 3px 10px; border-radius: 10px; background: var(--shade); color: var(--paper); font-size: 13px; pointer-events: none; z-index: 3; }

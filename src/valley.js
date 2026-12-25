@@ -10,6 +10,7 @@ const PAINT = ['#f6d7c8', '#ffe9a8', '#cfe3e6', '#e7efc9', '#ecd9f0'];
 const COLUMNS = 7;
 const LINES = 4;
 const dummy = new THREE.Object3D();
+const SPHERE = new THREE.Sphere(new THREE.Vector3(), 24);
 
 function board(...lines) {
   const c = document.createElement('canvas');
@@ -57,7 +58,7 @@ export class Valley {
       ), material);
       building.castShadow = building.receiveShadow = true;
       const count = COLUMNS * LINES;
-      const rows = [plants[farm.crop].plant[1], plants[farm.crop].fruit[1]].map((g) => cropMesh(g, count, firm));
+      const rows = plants[farm.crop].tiny.map((g) => { const m = cropMesh(g, count, firm); m.castShadow = false; return m; });
       group.add(building, ...rows);
       const notice = board(['SEIZED', 190, 200], ['Tax Department', 90, 315]);
       notice.position.set(-1, ground(-1, 13), 12.4);
@@ -75,11 +76,14 @@ export class Valley {
   }
 
   // `won` farms are home. They change over a few seconds.
-  update(dt, won) {
+  update(dt, won, frustum) {
     this.farms.forEach((farm, i) => {
       this.free[i] = i < won ? Math.min(1, this.free[i] + dt / 4) : 0;
       const free = this.free[i];
-      if (free === 1) farm.person.animate(dt, 0);
+      // A farm out of sight is not drawn at all.
+      SPHERE.center.copy(farm.group.position);
+      farm.group.visible = !frustum || frustum.intersectsSphere(SPHERE);
+      if (free === 1 && farm.group.visible) farm.person.animate(dt, 0);
       if (farm.shown === free) return;
       farm.shown = free;
       farm.amount.value = free;

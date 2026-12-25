@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CROPS, restock } from './economy.js';
 import { CART } from './place.js';
-import { items, cropMesh } from './produce.js';
+import { light, cropMesh } from './produce.js';
 import { sculpture } from './models.js';
 import { art } from './art.js';
 import { Person } from './ranch.js';
@@ -21,7 +21,7 @@ export class SeedCart {
   // `on.fresh(kinds)` hears what came in.
   constructor(scene, game, material, on) {
     Object.assign(this, { game, on });
-    this.model = sculpture(art.cart);
+    this.model = sculpture(art.cart, art['cart-far']);
     this.model.position.set(CART.x, 0, CART.z);
     this.model.rotation.y = CART.turn;
     this.model.updateMatrixWorld();
@@ -31,7 +31,8 @@ export class SeedCart {
     scene.add(this.model, this.seller);
     this.fruit = CROPS.map((crop) => {
       if (!crop.price) return null;
-      const mesh = cropMesh(items[crop.id], EACH, material);
+      const mesh = cropMesh(light[crop.id][0], EACH, material);
+      mesh.castShadow = false;
       scene.add(mesh);
       return mesh;
     });

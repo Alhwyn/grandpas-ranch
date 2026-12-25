@@ -2,7 +2,7 @@
 // They are modelled in Blender by art/crops.py and art/fruits.py; only the weeds are built here.
 import * as THREE from 'three';
 import { LOOK } from './look.js';
-import { part, sculpt, join, ball, each, wind, skinMaterial } from './models.js';
+import { part, sculpt, join, ball, each, wind, skinMaterial, shadowOnly } from './models.js';
 import { art } from './art.js';
 import { CROPS } from './economy.js';
 
@@ -47,6 +47,9 @@ const stem = (r, h, color = LOOK.leaf, bend = 0) => part(sculpt(new THREE.Cylind
 // One of each, standing at the origin and about as big as life.
 export const items = Object.fromEntries(CROPS.map(({ id }) => [id, art[id]]));
 
+// Lighter ones, for the crates and for things in the air: [close by, further off].
+export const light = Object.fromEntries(CROPS.map(({ id }) => { const small = art[`${id}-small`] ? `${id}-small` : id; return [id, [art[small === id ? `${id}-far` : small] ?? art[id], art[`${small}-far`]]]; }));
+
 const bear = (item, list) => join(list.map(({ at, turn = [0, 0, 0], s = 1 }) => {
   const g = item.clone();
   g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(...turn)), new THREE.Vector3(s, s, s)));
@@ -66,7 +69,9 @@ const hanging = (n, long, s = 1, high = 1.18, wide = 0.56, deep = 0.5) => Array.
 // `shares` names the crop whose plant it grows on.
 const grown = (id, tall, list, shares = id) => {
   const small = art[`${id}-small`] ? `${id}-small` : id;
-  return { plant: [art[`${shares}-plant`], art[`${shares}-plant-far`]], fruit: [art[small], art[`${small}-far`]].map((g) => bear(g, list)), tall };
+  const tiny = art[`${small}-tiny`];
+  return { plant: [art[`${shares}-plant`], art[`${shares}-plant-far`]], fruit: [art[small], art[`${small}-far`]].map((g) => bear(g, list)), tall,
+    tiny: tiny && [art[`${shares}-plant-tiny`], bear(tiny, list)] }; // for the neighboring farms
 };
 export const plants = {
   carrot: grown('carrot', 0.35, [{ at: [0, -0.23, 0], s: 1.25 }]),
@@ -103,7 +108,8 @@ export const weed = join(
   each(4, (i) => [stem(0.012, 0.8 + i * 0.09, LOOK.weeds, 0.09), part(ball(0.05, 1), i % 2 ? '#e8d9b8' : '#c9a4dc', { at: [sin((0.8 + i * 0.09) * 2.2) * 0.09, 0.82 + i * 0.09, 0], scale: [1, 1.5, 1] })].map((g) => g.rotateY(i * TURN))),
 );
 
-// One material for everything that grows. Each instance carries its luck: 1 is gold, 2 is rainbow.
+// One material for everything that grows. Each instance carries `look` from economy.js: its luck (1 is gold, 2 is
+// rainbow) and four times the marks the weather left on it (1 wet, 2 chilled, 4 frozen, 8 shocked, 16 starlit).
 export function cropMaterial(sway) {
   const patch = (shader) => {
     shader.uniforms.uTime = wind;
@@ -119,13 +125,50 @@ export function cropMaterial(sway) {
         float bright = dot(diffuseColor.rgb, vec3(0.35, 0.5, 0.15));
         vec3 gold = mix(vec3(0.62, 0.24, 0.01), vec3(0.95, 0.5, 0.03), smoothstep(0.02, 0.6, bright));
         vec3 bow = 0.52 + 0.48 * cos(6.283 * (vSpot.y * 1.6 + vSpot.x * 0.9 + uTime * 0.35 + vec3(0.0, 0.33, 0.67)));
-        diffuseColor.rgb = vLuck > 1.5 ? bow * (0.5 + bright) : vLuck > 0.5 ? gold : diffuseColor.rgb;`)
+        float code = floor(vLuck + 0.5);
+        float luckOf = mod(code, 4.0);
+        float marks = floor(code / 4.0);
+        float wetOf = mod(marks, 2.0), chillOf = mod(floor(marks / 2.0), 2.0), iceOf = mod(floor(marks / 4.0), 2.0), shockOf = mod(floor(marks / 8.0), 2.0), starOf = floor(marks / 16.0);
+        diffuseColor.rgb = luckOf > 1.5 ? bow * (0.5 + bright) : luckOf > 0.5 ? gold : diffuseColor.rgb;
+        float frost = 0.0, drops = 0.0;
+        if (marks > 0.5) {
+          vec3 upward = inverseTransformDirection(normalize(vNormal), viewMatrix);
+          float rough = noise3(vOwn * 38.0);
+          // The rarest shows strongest where several meet.
+          if (iceOf > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb * vec3(0.55, 0.85, 1.0), vec3(0.10, 0.50, 0.92), 0.55 + 0.2 * rough);
+          if (shockOf > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.72, 0.02), 0.62);
+          if (starOf > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.04, 0.02, 0.30), vec3(0.40, 0.04, 0.50), noise3(vOwn * 14.0 + uTime * 0.12)), 0.78);
+          frost = max(chillOf, iceOf * 0.62) * smoothstep(0.2, 0.8, upward.y * 0.75 + rough * 0.75 - 0.15) * (1.0 - 0.6 * max(shockOf, starOf));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.94, 1.0), frost * 0.9);
+          drops = wetOf * smoothstep(0.70, 0.76, noise3(vOwn * 62.0));
+          diffuseColor.rgb *= 1.0 - wetOf * 0.22 + drops * 0.30;
+        }`)
       .replace('#include <opaque_fragment>', `
-        if (vLuck > 0.5) {
+        if (luckOf > 0.5) {
           vec3 eye = normalize(vViewPosition);
           float shine = pow(max(dot(reflect(-directionalLights[0].direction, normalize(normal)), eye), 0.0), 12.0);
           float glint = pow(0.5 + 0.5 * sin(uTime * 2.6 + vSpot.y * 9.0 + vSpot.x * 5.0), 14.0);
           outgoingLight += diffuseColor.rgb * 0.1 + vec3(1.0, 0.8, 0.4) * (shine * 0.6 + glint * 0.25);
+        }
+        if (marks > 0.5) {
+          vec3 eye = normalize(vViewPosition);
+          vec3 bent = normalize(normal);
+          float gleam = max(dot(reflect(-directionalLights[0].direction, bent), eye), 0.0);
+          float edge = pow(1.0 - clamp(dot(bent, eye), 0.0, 1.0), 2.5);
+          outgoingLight += wetOf * vec3(0.9, 0.97, 1.0) * (pow(gleam, 60.0) * 0.9 + drops * pow(gleam, 6.0) * 0.4 + edge * 0.12);
+          outgoingLight += frost * vec3(0.7, 0.85, 1.0) * step(0.93, noise3(vOwn * 130.0 + floor(uTime * 2.0) * 0.31)) * 0.8;
+          outgoingLight += iceOf * vec3(0.45, 0.80, 1.0) * (edge * 0.30 + pow(gleam, 30.0) * 0.8);
+          if (shockOf > 0.5) { // sparks crawl over it
+            float tick = floor(uTime * 11.0);
+            float arc = smoothstep(0.05, 0.0, abs(noise3(vOwn * 19.0 + tick * 1.7) - 0.5)) * step(0.2, fract(sin(tick * 12.9) * 43.7)) + 0.7 * smoothstep(0.035, 0.0, abs(noise3(vOwn * 31.0 - floor(uTime * 7.0) * 2.3) - 0.5));
+            outgoingLight += vec3(0.45, 0.80, 1.0) * arc * 1.8 + vec3(0.35, 0.70, 1.0) * edge * 0.7;
+          }
+          if (starOf > 0.5) { // small stars, each blinking in its own time
+            vec3 cell = floor(vOwn * 46.0);
+            float own = hash31(cell + 0.5);
+            float star = step(0.90, own) * smoothstep(0.42, 0.05, length(fract(vOwn * 46.0) - 0.5)) * (0.35 + 0.65 * sin(uTime * 3.0 + own * 400.0));
+            outgoingLight += vec3(1.0, 0.95, 0.8) * max(star, 0.0) * 2.2 + mix(vec3(1.0, 0.25, 0.85), vec3(0.3, 0.6, 1.0), 0.5 + 0.5 * sin(uTime + vSpot.x)) * (edge * 0.9 + 0.05);
+          }
         }
         #include <opaque_fragment>`);
   };
@@ -144,10 +187,13 @@ export function cropMesh(geometry, count, material) {
   mesh.frustumCulled = false;
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.setLuck = (i, value) => own.attributes.luck.setX(i, value);
-  mesh.done = (n) => {
-    mesh.count = n;
-    mesh.visible = n > 0;
-    if (!n) return;
+  shadowOnly(mesh);
+  // The first `n` are drawn, and all of them cast shadows.
+  mesh.done = (n, all = n) => {
+    mesh.shown = n;
+    mesh.all = mesh.count = all;
+    mesh.visible = all > 0;
+    if (!all) return;
     mesh.instanceMatrix.needsUpdate = own.attributes.luck.needsUpdate = true;
   };
   return mesh;

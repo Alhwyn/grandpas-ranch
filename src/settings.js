@@ -1,5 +1,5 @@
 const KEY = 'ranch-settings';
-const defaults = { volume: 0.7, music: 0.7, sensitivity: 1 };
+const defaults = { volume: 0.7, music: 0.7, sensitivity: 1, looks: 'auto', speed: false };
 
 function load() {
   try { return { ...defaults, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { return { ...defaults }; }
