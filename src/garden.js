@@ -1,7 +1,7 @@
 // The fields: what is planted where, how far along it is, and drawing it all.
 import * as THREE from 'three';
 import { PLOTS, FIELDS, FIELD, ROWS, plotX, plotZ, plotField, random } from './place.js';
-import { CROPS, TIMES, roll, rollSize, swellTime, touch } from './economy.js';
+import { CROPS, SPRINKLED, bears, roll, rollSize, swellTime, touch } from './economy.js';
 import { items, plants, soil, weed, cropMesh, cropMaterial } from './produce.js';
 import { skinMaterial } from './models.js';
 import { tune } from './tuning.js';
@@ -10,10 +10,13 @@ export const EMPTY = 'empty';
 export const GROWING = 'growing';
 export const RIPE = 'ripe';
 const WEEDS = 26; // to a wild field
+const NEAR = 11; // metres from the eye within which plants are drawn in full
 const SPECIAL_WAIT = 75; // seconds a picker leaves a special one for you
 const TUGS = 3; // to pull up a giant
 // How a giant stands: its size and how deep it sits.
-const GIANTS = { carrot: [4.6, -0.75], strawberry: [7.5, -0.15], corn: [4, -0.1], tomato: [7, -0.12], pumpkin: [3.1, -0.05], sunflower: [3.6, 0.25], watermelon: [3.2, -0.05], cloudberry: [7.5, -0.2] };
+const GIANTS = { carrot: [4.6, -0.75], strawberry: [7.5, -0.15], corn: [4, -0.1], tomato: [7, -0.12], pumpkin: [3.1, -0.05], sunflower: [3.6, 0.25], watermelon: [3.2, -0.05], cloudberry: [7.5, -0.2],
+  blueberry: [7.5, -0.05], lemon: [6.4, -0.1], apple: [7, -0.1], banana: [5.6, -0.05], pineapple: [4.6, -0.05], grapes: [5.4, -0.05], mango: [6, -0.1], dragonfruit: [5.6, -0.1], starfruit: [5.8, -0.1] };
+const LEVEL = ['grapes']; // stand in line with the rows
 const DRY = new THREE.Color('#ffffff');
 const WET = new THREE.Color('#8d7468');
 const ease = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -32,8 +35,8 @@ export class Garden {
     const leafy = cropMaterial(true);
     const firm = cropMaterial(false);
     this.kinds = CROPS.map(({ id }) => {
-      const kind = { plant: cropMesh(plants[id].plant, PLOTS, leafy), giant: cropMesh(items[id], PLOTS / 4, firm), fruit: cropMesh(plants[id].fruit, PLOTS, id === 'pumpkin' || id === 'watermelon' ? firm : leafy) };
-      scene.add(kind.plant, kind.fruit, kind.giant);
+      const kind = { plant: plants[id].plant.map((g) => cropMesh(g, PLOTS, leafy)), giant: cropMesh(items[id], PLOTS / 4, firm), fruit: plants[id].fruit.map((g) => cropMesh(g, PLOTS, id === 'pumpkin' || id === 'watermelon' ? firm : leafy)) };
+      scene.add(...kind.plant, ...kind.fruit, kind.giant);
       return kind;
     });
     this.soil = new THREE.InstancedMesh(soil, skinMaterial(), PLOTS);
@@ -130,7 +133,7 @@ export class Garden {
   }
 
   plant(i, crop) {
-    Object.assign(this.plots[i], { crop, age: 0, wet: this.raining, luck: 0, size: rollSize(), left: CROPS[crop].again ? TIMES : 1, over: 0, wait: 0, part: -1, tug: 0, pop: 0.6 });
+    Object.assign(this.plots[i], { crop, age: 0, wet: this.raining, luck: 0, size: rollSize(), left: bears(crop), over: 0, wait: 0, part: -1, tug: 0, pop: 0.6 });
   }
 
   water(i) { this.plots[i].wet = true; this.plots[i].pop = Math.max(this.plots[i].pop, 0.25); }
@@ -181,8 +184,9 @@ export class Garden {
       const plot = this.plots[i];
       if (plot.crop < 0) continue;
       if (plot.age < 1) {
-        if (this.raining) plot.wet = true;
-        plot.age = Math.min(1, plot.age + dt * tune.grow * (plot.wet ? 2 : 1) / CROPS[plot.crop].time);
+        const sprinkled = plotField(i) < this.game.machines.sprinkler;
+        if (this.raining || sprinkled) plot.wet = true;
+        plot.age = Math.min(1, plot.age + dt * tune.grow * (plot.wet ? 2 : 1) * (sprinkled ? SPRINKLED : 1) / CROPS[plot.crop].time);
         if (plot.age < 1) continue;
         plot.luck = roll(this.game, this.rainbow);
         plot.pop = 1;
@@ -202,11 +206,12 @@ export class Garden {
     }
   }
 
-  draw(dt) {
+  // `eye` is where it is looked at from.
+  draw(dt, eye) {
     this.#time += dt;
     this.shown += Math.max(-0.5, Math.min(dt * 0.7, this.game.fields - this.shown));
     const d = this.#dummy;
-    const used = this.kinds.map(() => [0, 0, 0]);
+    const used = this.kinds.map(() => ({ plant: [0, 0], fruit: [0, 0], giant: 0 }));
     let beds = 0;
     for (let i = 0; i < this.count; i++) {
       const plot = this.plots[i];
@@ -235,19 +240,20 @@ export class Garden {
         d.rotation.set(id === 'sunflower' ? 0.9 : shake, id === 'sunflower' ? 0 : turn, id === 'carrot' ? 0.16 + shake : shake);
         d.scale.set(size / Math.sqrt(spring), size * spring, size / Math.sqrt(spring)).multiplyScalar(1 + Math.sin(this.#time * 2 + i) * 0.012);
         d.updateMatrix();
-        kind.giant.setLuck(n[2], plot.luck);
-        kind.giant.setMatrixAt(n[2]++, d.matrix);
+        kind.giant.setLuck(n.giant, plot.luck);
+        kind.giant.setMatrixAt(n.giant++, d.matrix);
         continue;
       }
       const big = (1 + (plot.size - 1) * 0.55) * (1 + 0.62 * plot.over);
       const body = (0.13 + 0.87 * ease(0, 0.72, plot.age)) * (0.92 + random(i, 5) * 0.16) * (1 + 0.16 * plot.over);
-      const facing = CROPS[plot.crop].id === 'sunflower' ? (random(i, 3) - 0.5) * 0.7 : turn;
+      const facing = CROPS[plot.crop].id === 'sunflower' ? (random(i, 3) - 0.5) * 0.7 : LEVEL.includes(CROPS[plot.crop].id) ? (i % 2) * Math.PI : turn;
       d.position.set(x, 0.09, z);
       d.rotation.set(0, facing, 0);
       d.scale.set(body / Math.sqrt(spring), body * spring, body / Math.sqrt(spring));
       d.updateMatrix();
-      kind.plant.setLuck(n[0], 0);
-      kind.plant.setMatrixAt(n[0]++, d.matrix);
+      const far = Number(Math.hypot(eye.x - x, eye.y, eye.z - z) > NEAR);
+      kind.plant[far].setLuck(n.plant[far], 0);
+      kind.plant[far].setMatrixAt(n.plant[far]++, d.matrix);
       const fruit = ease(0.5, 1, plot.age);
       if (fruit < 0.02) continue;
       const ripe = plot.age >= 1;
@@ -257,13 +263,13 @@ export class Garden {
       d.scale.set(s, s * spring, s);
       if (!tall) d.position.y = 0.09 + (ripe && plot.luck ? Math.abs(Math.sin(this.#time * 2 + i)) * 0.05 : 0);
       d.updateMatrix();
-      kind.fruit.setLuck(n[1], ripe ? plot.luck : 0);
-      kind.fruit.setMatrixAt(n[1]++, d.matrix);
+      kind.fruit[far].setLuck(n.fruit[far], ripe ? plot.luck : 0);
+      kind.fruit[far].setMatrixAt(n.fruit[far]++, d.matrix);
     }
     this.soil.count = beds;
     this.soil.instanceMatrix.needsUpdate = true;
     if (this.soil.instanceColor) this.soil.instanceColor.needsUpdate = true;
-    this.kinds.forEach((kind, k) => { kind.plant.done(used[k][0]); kind.fruit.done(used[k][1]); kind.giant.done(used[k][2]); });
+    this.kinds.forEach((kind, k) => { for (const f of [0, 1]) { kind.plant[f].done(used[k].plant[f]); kind.fruit[f].done(used[k].fruit[f]); } kind.giant.done(used[k].giant); });
 
     let wild = 0;
     FIELDS.forEach(([fx, fz], f) => {

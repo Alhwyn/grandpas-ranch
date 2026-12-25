@@ -1,7 +1,7 @@
 // Everyone on the ranch: neighbours who come to buy, and the people you hire.
 import * as THREE from 'three';
 import { STAND, ROAD, HILL, plotX, plotZ, height, random } from './place.js';
-import { CROPS, JOBS, VALLEY, FOND, worth, arrivalGap, orderSize, STAND as MARKUP } from './economy.js';
+import { JOBS, known, VALLEY, FOND, worth, arrivalGap, orderSize, STAND as MARKUP } from './economy.js';
 import { Person } from './ranch.js';
 import { EMPTY, GROWING } from './garden.js';
 
@@ -9,11 +9,12 @@ import { EMPTY, GROWING } from './garden.js';
 const NAMES = 'Rosie,Theo,Mabel,Gus,Nora,Felix,Dot,Amir,Clara,Hugo,Wren,Silas,Priya,Ned,Opal,Jonah,Tilly,Marco,Edith,Kofi,Hazel,Bo,Lena,Arlo,Mina,Roy,Pearl,Idris,Flora,Dale,Suki,Emmett,Bea,Rafa,Ginny,Omar,Nell,Cyrus,Ada,Linus,Goldie,Tomas,Birdie,Ezra,Lupe,Vern,Inez,Moss,Dora,Kit'.split(',');
 export const nameOf = (n) => NAMES[n % NAMES.length];
 
-// Everyone has one crop they like best, out of those you can grow.
-export const favorite = (game, n) => CROPS.slice(0, game.seeds).reduce((best, _, i) => (random(n, 80 + i) > random(n, 80 + best) ? i : best), 0);
+// Everyone has one crop they like best, out of those you have grown.
+export const favorite = (game, n) => known(game).reduce((best, i) => (random(n, 80 + i) > random(n, 80 + best) ? i : best), 0);
 
 const COUNTER = { x: STAND.x + 2.4, z: STAND.z - 2.1 }; // by the till
 const LINE = 9;
+const CROWD_LINE = 12;
 const lineSpot = (i) => (i < 6 ? { x: COUNTER.x + (i ? 0.35 : 0), z: COUNTER.z + i * 1.05 } : { x: COUNTER.x + 1.7, z: COUNTER.z + (11 - i) * 1.05 });
 const PATIENCE = 30;
 
@@ -37,6 +38,7 @@ export class Visitors {
   #leaving = [];
   #wait = 1.5;
   #due = []; // friends on their way
+  #crowd = 0; // still to come from a crowd
   #spare = new Map();
 
   // `on.want(person, text)` draws the bubble; `on.served(sale)` and `on.invited(from, to)` tell the game.
@@ -57,17 +59,20 @@ export class Visitors {
     this.line.push(person);
   }
 
+  // Brings `n` people down the road at once.
+  crowd(n) { this.#crowd = n; this.#wait = 0; }
+
   get here() { return new Set([...this.line, ...this.#leaving].map((p) => p.number)); }
 
   update(dt, open) {
     if (!open) return;
     this.#wait -= dt;
-    if (this.#wait <= 0 && this.line.length < LINE) {
-      this.#wait = arrivalGap(this.game) * (0.6 + Math.random() * 0.8);
+    if (this.#wait <= 0 && this.line.length < (this.#crowd ? CROWD_LINE : LINE)) {
+      this.#wait = this.#crowd ? 0.35 + Math.random() * 0.5 : arrivalGap(this.game) * (0.6 + Math.random() * 0.8);
       const here = this.here;
       const friend = this.#due.shift();
       const n = friend ?? Math.floor(Math.random() * this.game.known);
-      if (!here.has(n)) this.arrive(n);
+      if (!here.has(n)) { this.arrive(n); this.#crowd = Math.max(0, this.#crowd - 1); }
     }
     this.line.forEach((person, i) => {
       if (person.route === 'road') {
@@ -150,7 +155,7 @@ export class Visitors {
 
   clear() {
     for (const person of [...this.line, ...this.#leaving]) { this.on.want(person, null); this.scene.remove(person); }
-    this.line.length = this.#leaving.length = this.#due.length = 0;
+    this.line.length = this.#leaving.length = this.#due.length = this.#crowd = 0;
   }
 }
 

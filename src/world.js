@@ -1,6 +1,6 @@
 // The sky, the weather, the ground, the grass and everything that stands around the ranch.
 import * as THREE from 'three';
-import { FIELDS, FIELD, HOUSE, BARN, MILL, STAND, TRUCK, MAILBOX, HILL, ROAD, FARMS, FARM, height, heightGLSL, pathGLSL, wild, random, GATE } from './place.js';
+import { FIELDS, FIELD, HOUSE, BARN, MILL, STAND, TRUCK, MAILBOX, HILL, ROAD, FARMS, FARM, height, heightGLSL, pathGLSL, wild, random, GATE, CART } from './place.js';
 import { LOOK, glsl, hazeGLSL, noiseGLSL } from './look.js';
 import { tune } from './tuning.js';
 import { cabin, sign, cloud, reflect, mesh, trees, props, leafMaterial, wind } from './models.js';
@@ -380,6 +380,7 @@ export class World {
           size *= (0.55 + noise2(at * 0.35) * 0.8) * (1.0 - pathAt(at)) * (1.0 - field.x) * (1.0 + field.y * 0.9) * (1.0 - farmAt(at).x * 0.8);
           // Trodden down where the desk stands.
           size *= mix(0.25, 1.0, smoothstep(0.7, 1.5, length((at - vec2(${GATE.x.toFixed(1)}, ${GATE.z.toFixed(1)})) * vec2(0.8, 1.0))));
+          size *= mix(0.12, 1.0, smoothstep(1.6, 3.0, distance(at, vec2(${CART.x.toFixed(1)}, ${CART.z.toFixed(1)}) + vec2(0.4, 0.7))));
           float turn = spot.w * 6.28;
           vec2 blade = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * position.xz * size;
           float gust = sin(uTime * 1.6 + at.x * 0.35 + at.y * 0.2) * 0.5 + sin(uTime * 3.1 + at.x * 1.1) * 0.2;

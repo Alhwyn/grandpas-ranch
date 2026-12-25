@@ -38,14 +38,18 @@ await p.evaluate(async (policy) => {
       if (g.flight) { set('KeyW', false); set('KeyE', false); g.tick(0.066); continue; }
       if (k % 15 === 0) {
         g.choose(G.money < CROPS[G.seeds - 1].seed * 4 ? 0 : G.seeds - 1);
-        const all = g.offers(G).filter((o) => o.price !== null && !o.locked);
+        const all = g.offers(G).filter((o) => o.price !== null && !o.locked && !['tractor', 'harvester'].includes(o.id) && o.page !== 'cart');
+        // Fruit: whatever the cart has that costs little next to the purse, and that beats the best plain crop.
+        for (const o of g.offers(G).filter((o) => o.page === 'cart' && !o.locked && o.price < G.money * 0.15 && CROPS.find((c) => c.id === o.id).from >= G.seeds - 2)) { g.buy(o.id); log.fruit = (log.fruit ?? 0) + 1; }
+        const held = CROPS.map((c, i) => i).filter((i) => G.bag[CROPS[i].id] > 0).pop();
+        if (held !== undefined) g.choose(held);
         const o = all.filter((v) => v.page !== 'balloon').sort((x, y) => x.price - y.price);
         const part = all.find((v) => v.page === 'balloon');
         let want = o[0];
         if (part && (!want || part.price <= want.price)) want = part;
         if (want && G.money >= want.price && g.buy(want.id)) {
           log.push(`${T()} ${want.name} $${want.price} | known ${G.known} served ${G.served} giants ${G.giants} lucky ${G.lucky} wishes ${G.wishes} run ${G.bestRun}`);
-          if (want.page === 'seeds') g.choose(G.seeds - 1);
+          
         }
         if (G.step !== lastStep) { lastStep = G.step; log.push(`${T()}   goal ${G.step}`); }
       }
@@ -91,6 +95,6 @@ await p.evaluate(async (policy) => {
 const start = Date.now();
 let r = 'more';
 for (let i = 0; r === 'more' && Date.now() - start < 420000 && i < 90; i++) r = await p.evaluate(() => step(1000));
-console.log(await p.evaluate(() => log.join('\n')), '\n', r, await p.evaluate(() => JSON.stringify({ ...__game.game, stock: __game.stock.map((s) => s.length), basket: __game.basket.length, pos: __game.player.position })), (Date.now() - start) / 1000);
+console.log(await p.evaluate(() => log.join('\n') + `\nfruit seeds bought ${log.fruit}, planted ${__game.game.fruited}, kinds ${__game.game.grown.join(' ')}`), '\n', r, await p.evaluate(() => JSON.stringify({ ...__game.game, stock: __game.stock.map((s) => s.length), basket: __game.basket.length, pos: __game.player.position })), (Date.now() - start) / 1000);
 if (r === 'end') await shot(p, 'end');
 await b.close();

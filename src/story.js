@@ -69,6 +69,7 @@ const FIRST = [
   { text: 'Serve your first neighbors', of: 5, done: (g) => g.served, at: 'stand' },
   { text: 'Pay Mr. Pinch and win back Nora\'s farm', of: 1, done: (g) => g.debt.won, at: 'gate' },
   { text: 'Buy a new kind of seed', of: 1, done: (g) => g.seeds - 1 },
+  { text: 'Plant a fruit from the seed cart', of: 1, done: (g) => g.fruited, at: 'cart' },
   { text: 'Hire someone to help you', of: 1, done: (g) => Object.values(g.jobs).reduce((a, b) => a + b, 0) },
   { text: 'See what is on the hill', of: 1, done: (g, s) => Number(s.hill || g.parts > 0), at: 'hill' },
 ];

@@ -57,7 +57,7 @@ export class Valley {
       ), material);
       building.castShadow = building.receiveShadow = true;
       const count = COLUMNS * LINES;
-      const rows = [plants[farm.crop].plant, plants[farm.crop].fruit].map((g) => cropMesh(g, count, firm));
+      const rows = [plants[farm.crop].plant[1], plants[farm.crop].fruit[1]].map((g) => cropMesh(g, count, firm));
       group.add(building, ...rows);
       const notice = board(['SEIZED', 190, 200], ['Tax Department', 90, 315]);
       notice.position.set(-1, ground(-1, 13), 12.4);

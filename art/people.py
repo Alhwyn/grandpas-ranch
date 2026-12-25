@@ -13,7 +13,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from kit import TAU, ball, blend, both, carve, egg, finish, lathe, linear, make, mix, modify, shade, slab, soft, step, stroke, surface, wire, wobble, write
+from kit import TAU, ball, blend, both, carve, egg, finish, lathe, linear, loft, make, mix, modify, shade, slab, soft, step, stroke, surface, wire, wobble, write
 
 OUT = sys.argv[1]
 ONLY = sys.argv[3:]
@@ -51,7 +51,7 @@ def face(kind):
     low, half, up = {'round': (1.326, 0.066, 0.026), 'long': (1.306, 0.058, 0.020), 'broad': (1.318, 0.076, 0.024)}[kind]
     line = [(half * t, low + up * abs(t) ** 1.8) for t in np.linspace(-1, 1, 13)]
     mouth = [(x, y, front(shape, x, y)) for x, y in line]
-    groove = stroke([(x, y, z + 0.004) for x, y, z in mouth], [0.004 + 0.009 * (1 - abs(t) ** 2) for t in np.linspace(-1, 1, 13)])
+    groove = stroke([(x, y, z + 0.005) for x, y, z in mouth], [0.006 + 0.006 * (1 - abs(t) ** 2) for t in np.linspace(-1, 1, 13)])
     shape = blend(0.010, shape, stroke([(x * 0.6, y - 0.021, z - 0.006) for x, y, z in mouth[3:10]], 0.010))
     shape = carve(0.006, shape, groove)
 
@@ -60,9 +60,28 @@ def face(kind):
         end = math.exp(-(np.linalg.norm((p - tip) / 0.045) ** 2))
         ears = step(0.228, 0.275, abs(p[0])) if 1.33 < p[1] < 1.55 else 0
         c = mix(PALE, np.array((0.98, 0.50, 0.42)), min(0.75, blush * 0.62 + end * 0.25 + ears * 0.35))
-        inside = np.min(np.linalg.norm(np.array([(x, y, z + 0.004) for x, y, z in mouth]) - p, axis=1))
-        return mix(c, np.array((0.42, 0.06, 0.07)), step(0.0155, 0.009, inside))
+        lip = np.min(np.linalg.norm(np.array([(x * 0.7, y - 0.017, z) for x, y, z in mouth]) - p, axis=1))
+        return mix(c, np.array((0.92, 0.42, 0.38)), step(0.022, 0.006, lip) * 0.45)
     things = [finish(surface('head', shape, (-0.31, 1.08, -0.27), (0.31, 1.74, 0.36), 0.0078, 3700), color, 0.42, 0.18, 0.25)]
+    # The smile itself, laid into the groove as its own clean shape.
+    rings = []
+    for t in np.linspace(-1, 1, 25):
+        x, y = half * 0.96 * t, low + up * abs(t) ** 1.8
+        tall = 0.0016 + 0.0078 * (1 - abs(t) ** 2.4)
+        z = front(shape, x, y)
+        rings.append([(x, y + math.cos(a) * tall - 0.35 * tall, z + 0.0012 + 0.0022 * math.sin(a)) for a in (k / 8 * TAU for k in range(8))])
+    things.append(finish(make('smile', *loft(rings)), lambda p, n: np.array((0.20, 0.030, 0.035)), 0.25))
+    for s, (x, y, z) in zip((-1, 1), EYES):  # a cheek pushed up under each eye
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, radius=0.0565)
+        under = bpy.context.object
+        slope = Vector((s * 0.10, -1, -0.16)).normalized()
+        bpy.ops.object.mode_set(mode='EDIT')
+        bpy.ops.mesh.select_all(action='SELECT')
+        bpy.ops.mesh.bisect(plane_co=slope * 0.0345, plane_no=slope, clear_inner=True)
+        bpy.ops.object.mode_set(mode='OBJECT')
+        modify(under, 'SOLIDIFY', thickness=0.0055, offset=-1)
+        under.data.transform(Matrix.Translation((x, y, z)))
+        things.append(finish(under, lambda p, n: mix(PALE, np.array((0.95, 0.6, 0.52)), 0.3), 0.4, 0.1, 0.2))
     for s, (x, y, z) in zip((-1, 1), EYES):  # soft lids
         bpy.ops.mesh.primitive_uv_sphere_add(segments=22, ring_count=12, radius=0.0570)
         lid = bpy.context.object
@@ -70,7 +89,7 @@ def face(kind):
         slope = Vector((s * -0.10, 1, -0.30)).normalized()
         bpy.ops.object.mode_set(mode='EDIT')
         bpy.ops.mesh.select_all(action='SELECT')
-        bpy.ops.mesh.bisect(plane_co=slope * 0.019, plane_no=slope, clear_inner=True)
+        bpy.ops.mesh.bisect(plane_co=slope * 0.0180, plane_no=slope, clear_inner=True)
         bpy.ops.object.mode_set(mode='OBJECT')
         modify(lid, 'SOLIDIFY', thickness=0.0055, offset=-1)
         lid.data.transform(Matrix.Translation((x, y, z)))
@@ -85,9 +104,9 @@ def eyes(iris, rim):
 
         def white(p, n, c=np.array((x, y, z))):
             a = (p - c) / 0.052 @ np.array(look)
-            if a > 0.88: return linear('#120d14')
-            if a > 0.67: return mix(linear(iris[0]), linear(iris[1]), step(0.9, 0.70, a))
-            return linear(rim) if a > 0.635 else linear('#fbf6ee')
+            if a > 0.83: return linear('#120d14')
+            if a > 0.575: return mix(linear(iris[0]), linear(iris[1]), step(0.86, 0.60, a))
+            return linear(rim) if a > 0.535 else linear('#f3e9dc')
         bpy.ops.mesh.primitive_uv_sphere_add(segments=18, ring_count=24, radius=0.052)
         eye = bpy.context.object
         eye.data.transform(Matrix.Translation((x, y, z)) @ Vector((0, 0, 1)).rotation_difference(look).to_matrix().to_4x4())

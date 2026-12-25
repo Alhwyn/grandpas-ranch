@@ -126,9 +126,9 @@ def pumpkin_stem():
     return stem
 
 
-def pumpkin_leaf(size, at, turn, seed, tilt=0.0, cut=0.42, tones=('#2f6b1f', '#3f7f26', '#5da032', '#79b63c')):
+def pumpkin_leaf(size, at, turn, seed, tilt=0.0, cut=0.42, tones=('#2f6b1f', '#3f7f26', '#5da032', '#79b63c'), fine=(40, 7)):
     """A broad five-lobed leaf with veins pressed in, standing on its own stalk."""
-    around, out = 40, 7
+    around, out = fine
     lobes = [(0, 1.0, 0.62), (1.12, 0.86, 0.55), (-1.12, 0.86, 0.55), (2.18, 0.66, 0.5), (-2.18, 0.66, 0.5)]
     verts, faces, veins = [], [], []
     for j in range(out + 1):
@@ -614,17 +614,19 @@ def save(name, build, reach=0.12, floor=None, strength=0.85):
         return
     things = build()
     shade(things, reach, floor, strength)
-    write(OUT, name, things)
+    # What stands in a field also gets a light version for further off.
+    write(OUT, name, things, 0.45 if name == 'grapes-plant' else 0.22 if name.endswith('-plant') else 0.3 if name.endswith('-small') or name == 'pumpkin' else None)
 
 
-bpy.ops.wm.read_factory_settings(use_empty=True)
-save('pumpkin', lambda: [pumpkin(), pumpkin_stem()], 0.22, 0.0, 1.0)
-save('pumpkin-plant', pumpkin_vine, 0.25, -0.02, 0.8)
-save('soil', bed, 0.12, None, 1.0)
-save('watermelon', lambda: watermelon(False), 0.22, 0.0)
-save('watermelon-small', lambda: watermelon(True), 0.22, 0.0)
-save('watermelon-plant', lambda: pumpkin_vine(cut=0.2, tones=('#2a6a34', '#3b7f3c', '#5aa04a', '#7fb868')), 0.25, -0.02, 0.8)
-for name, item, plant in (('carrot', carrot, carrot_plant), ('strawberry', strawberry, strawberry_plant), ('corn', corn, corn_plant), ('tomato', tomato, tomato_plant), ('sunflower', sunflower, sunflower_plant), ('cloudberry', cloudberry, cloudberry_plant)):
-    save(name, lambda: item(False), 0.06)
-    save(name + '-small', lambda: item(True), 0.06)
-    save(name + '-plant', plant, 0.22, -0.02, 0.85)
+if __name__ == '__main__':
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    save('pumpkin', lambda: [pumpkin(), pumpkin_stem()], 0.22, 0.0, 1.0)
+    save('pumpkin-plant', pumpkin_vine, 0.25, -0.02, 0.8)
+    save('soil', bed, 0.12, None, 1.0)
+    save('watermelon', lambda: watermelon(False), 0.22, 0.0)
+    save('watermelon-small', lambda: watermelon(True), 0.22, 0.0)
+    save('watermelon-plant', lambda: pumpkin_vine(cut=0.2, tones=('#2a6a34', '#3b7f3c', '#5aa04a', '#7fb868')), 0.25, -0.02, 0.8)
+    for name, item, plant in (('carrot', carrot, carrot_plant), ('strawberry', strawberry, strawberry_plant), ('corn', corn, corn_plant), ('tomato', tomato, tomato_plant), ('sunflower', sunflower, sunflower_plant), ('cloudberry', cloudberry, cloudberry_plant)):
+        save(name, lambda: item(False), 0.06)
+        save(name + '-small', lambda: item(True), 0.06)
+        save(name + '-plant', plant, 0.22, -0.02, 0.85)

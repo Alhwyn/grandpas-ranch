@@ -15,6 +15,7 @@ export const MILL = { x: -18, z: -25 };
 export const STAND = { x: 17, z: 5 };
 export const TRUCK = { x: 15.6, z: -5 };
 export const MAILBOX = { x: 2.6, z: 9.5 };
+export const CART = { x: -6.6, z: 5.4, turn: 0.55 }; // where the seed cart stands
 export const HILL = { x: 0, z: -52 };
 export const ROAD = 26; // x
 export const GATE = { x: 10, z: 9.8 }; // the tax man's desk

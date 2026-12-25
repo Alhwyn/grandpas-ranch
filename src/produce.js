@@ -1,9 +1,10 @@
-// The eight crops: the plant, what it bears, and one of them picked.
-// They are modelled in Blender by art/crops.py; only the weeds are built here.
+// Every crop and fruit: the plant, what it bears, and one of them picked.
+// They are modelled in Blender by art/crops.py and art/fruits.py; only the weeds are built here.
 import * as THREE from 'three';
 import { LOOK } from './look.js';
 import { part, sculpt, join, ball, each, wind, skinMaterial } from './models.js';
 import { art } from './art.js';
+import { CROPS } from './economy.js';
 
 const { PI, sin, cos, abs } = Math;
 const TURN = 2.39996;
@@ -44,7 +45,7 @@ const tuft = (n, length, width, shape, color, spread = 0.1) => each(n, (i) => {
 const stem = (r, h, color = LOOK.leaf, bend = 0) => part(sculpt(new THREE.CylinderGeometry(r * 0.7, r, h, 8, 8).translate(0, h / 2, 0), (p) => { p.x += sin(p.y * 2.2) * bend; }), color);
 
 // One of each, standing at the origin and about as big as life.
-export const items = Object.fromEntries(['carrot', 'strawberry', 'corn', 'tomato', 'pumpkin', 'sunflower', 'watermelon', 'cloudberry'].map((id) => [id, art[id]]));
+export const items = Object.fromEntries(CROPS.map(({ id }) => [id, art[id]]));
 
 const bear = (item, list) => join(list.map(({ at, turn = [0, 0, 0], s = 1 }) => {
   const g = item.clone();
@@ -53,8 +54,19 @@ const bear = (item, list) => join(list.map(({ at, turn = [0, 0, 0], s = 1 }) => 
 }));
 const around = (n, r, y, more = {}) => Array.from({ length: n }, (_, i) => ({ at: [cos(i * TURN) * r, typeof y === 'function' ? y(i) : y, sin(i * TURN) * r], turn: [0, i * 2, 0], ...more }));
 
+// Hanging by the stem from the crown of a tree in art/fruits.py. `long` is how far the fruit reaches below it.
+const hanging = (n, long, s = 1, high = 1.18, wide = 0.56, deep = 0.5) => Array.from({ length: n }, (_, i) => {
+  const h = 0.42 - 1.15 * ((i + 0.5) / n);
+  const r = Math.sqrt(1 - h * h) * wide * 0.98;
+  return { at: [cos(i * TURN + 0.5) * r, high + h * deep - long * s, sin(i * TURN + 0.5) * r], turn: [0, i * 2.1, 0], s };
+});
+
 // `tall` is where the fruit sits, for the sparkle and the pick.
-const grown = (id, tall, list) => ({ plant: art[`${id}-plant`], fruit: bear(art[`${id}-small`] ?? art[id], list), tall });
+// Each comes as [near, far]: the far ones have about a quarter of the triangles.
+const grown = (id, tall, list) => {
+  const small = art[`${id}-small`] ? `${id}-small` : id;
+  return { plant: [art[`${id}-plant`], art[`${id}-plant-far`]], fruit: [art[small], art[`${small}-far`]].map((g) => bear(g, list)), tall };
+};
 export const plants = {
   carrot: grown('carrot', 0.35, [{ at: [0, -0.23, 0], s: 1.25 }]),
   strawberry: grown('strawberry', 0.3, around(7, 0.36, 0.0, { s: 1.15 })),
@@ -64,6 +76,15 @@ export const plants = {
   sunflower: grown('sunflower', 1.7, [{ at: [0, 1.72, 0.04], turn: [1.15, 0, 0], s: 1.35 }]),
   watermelon: grown('watermelon', 0.5, [{ at: [0, -0.02, 0], turn: [0, 0.4, 0], s: 1.3 }]),
   cloudberry: grown('cloudberry', 0.5, around(9, 0.31, (i) => 0.18 + (i % 4) * 0.13, { s: 1.2 })),
+  blueberry: grown('blueberry', 0.5, Array.from({ length: 16 }, (_, i) => { const k = i % 5; const r = 0.34 - k * 0.045; return { at: [cos(i * TURN) * r, 0.28 + k * 0.105, sin(i * TURN) * r], turn: [0.5 * sin(i * 3), i * 2, 0.3 * cos(i * 5)], s: 0.62 }; })),
+  lemon: grown('lemon', 1, hanging(9, 0.24, 1.05)),
+  apple: grown('apple', 1, hanging(9, 0.2, 1)),
+  banana: grown('banana', 0.95, [0, 1, 2, 3, 4, 5].map((i) => ({ at: [0.318 + cos(i * 2.1) * 0.035, 0.88 - i * 0.075, 0.075 + sin(i * 2.1) * 0.035], turn: [0, i * 2.1, 0.12], s: 1 - i * 0.045 }))),
+  pineapple: grown('pineapple', 0.6, [{ at: [0, 0.3, 0], s: 1.2 }]),
+  grapes: grown('grapes', 0.95, [[-0.44, 0.60, 0.1], [-0.12, 0.56, 0.12], [0.24, 0.62, 0.1], [0.48, 0.57, 0.08], [-0.3, 1.02, -0.02], [0.08, 1.03, 0.1], [0.4, 1.0, -0.03], [-0.02, 0.6, -0.12], [0.36, 0.58, -0.12], [-0.38, 0.55, -0.1]].map(([x, y, z], i) => ({ at: [x, y, z], turn: [0, i * 1.7, 0], s: 1.05 }))),
+  mango: grown('mango', 1, hanging(8, 0.3, 1.05, 1.18, 0.54)),
+  dragonfruit: grown('dragonfruit', 0.95, around(7, 0.45, (i) => 0.86 + (i % 3) * 0.1, { s: 0.95 })),
+  starfruit: grown('starfruit', 1, hanging(9, 0.3, 0.95, 1.18, 0.55)),
 };
 
 export const { soil } = art;

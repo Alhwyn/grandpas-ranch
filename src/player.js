@@ -81,6 +81,27 @@ export class Player {
     }
   }
 
+  // Moves at `velocity`, for something that is driven: no jumping, and kept off things a little further.
+  roll(dt) {
+    const p = this.position;
+    p.addScaledVector(this.velocity, dt);
+    p.x = THREE.MathUtils.clamp(p.x, -EDGE, EDGE);
+    p.z = THREE.MathUtils.clamp(p.z, -EDGE, EDGE);
+    for (const o of this.obstacles) this.#pushOut(o.x, o.z, o.r + 0.9);
+    p.y = height(p.x, p.z);
+    this.grounded = true;
+  }
+
+  // Looks at yourself from behind and above, `far` metres away.
+  placeBehind(camera, far, up) {
+    const p = this.position;
+    const pitch = THREE.MathUtils.clamp(this.pitch - 0.42, -1.3, 0.0);
+    camera.rotation.set(pitch, this.yaw, 0, 'YXZ');
+    const back = Math.cos(pitch) * far;
+    camera.position.set(p.x + Math.sin(this.yaw) * back, p.y + up - Math.sin(pitch) * far, p.z + Math.cos(this.yaw) * back);
+    camera.position.y = Math.max(camera.position.y, height(camera.position.x, camera.position.z) + 0.6);
+  }
+
   placeCamera(camera, dt) {
     const p = this.position;
     this.#shake *= Math.exp(-9 * dt);

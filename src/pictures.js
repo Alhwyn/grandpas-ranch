@@ -1,9 +1,10 @@
 // Draws a small picture of everything in the catalogue, from the game's own models.
 import * as THREE from 'three';
-import { CROPS, JOBS, PARTS } from './economy.js';
+import { CROPS, JOBS, PARTS, MACHINES } from './economy.js';
 import { LOOK } from './look.js';
-import { mesh } from './models.js';
+import { mesh, sculpture } from './models.js';
 import { items, weed } from './produce.js';
+import { art } from './art.js';
 import { stand, can, satchel, bootShape, balloon, Person } from './ranch.js';
 
 const SIZE = 256;
@@ -35,11 +36,19 @@ export function takePictures(renderer) {
   all.taxman = { model: taxman, from: [0.35, 0.05, 1], near: 1.35, up: 0.52 };
   const shop = stand();
   shop.userData.broken.visible = false;
+  shop.userData.table.removeFromParent();
   all.stand = { model: shop, from: [0.4, 0.25, 1], near: 3 };
   all.field = { model: mesh(weed), from: [0.4, 0.4, 1] };
   all.boots = { model: mesh(bootShape), from: [0.5, 0.35, 1] };
   all.reach = { model: mesh(can()), from: [1, 0.35, -0.2] };
   all.soil = { model: mesh(satchel), from: [0.4, 0.35, 1] };
+  const sprayer = sculpture(art['sprinkler-head']);
+  sprayer.position.y = 1.1;
+  const wheels = [['wheel-back', 0.76, 0.74, -0.72], ['wheel-front', 0.66, 0.42, 1.15]].flatMap(([name, x, y, z]) => [-1, 1].map((s) => { const w = sculpture(art[name]); w.position.set(s * x, y, z); w.scale.x = s; return w; }));
+  const reel = sculpture(art.reel);
+  reel.position.y = 0.52;
+  const machines = { sprinkler: [sculpture(art.sprinkler), sprayer], tractor: [sculpture(art.tractor), ...wheels], harvester: [sculpture(art.header), reel] };
+  for (const { id } of MACHINES) all[id] = { model: group(...machines[id]), from: id === 'sprinkler' ? [0.5, 0.3, 1] : [0.9, 0.4, 1], near: id === 'harvester' ? 2.6 : 2.4 };
   PARTS.forEach(({ id }, i) => {
     const whole = balloon();
     whole.userData.pieces.forEach((piece, k) => { piece.visible = k === i || (i === 3); });

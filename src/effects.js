@@ -3,6 +3,7 @@ import { settings } from './settings.js';
 
 const dummy = new THREE.Object3D();
 const white = new THREE.Color('#fff');
+const WATER = new THREE.Color('#cfeef8');
 
 // Small pieces that fly off: soil, leaves, water and dust.
 export class Bits {
@@ -27,6 +28,22 @@ export class Bits {
       bit.float = float;
       bit.position.set(x + (Math.random() - 0.5) * spread, y, z + (Math.random() - 0.5) * spread);
       bit.velocity.set(Math.random() - 0.5, Math.random() * lift, Math.random() - 0.5).multiplyScalar(speed);
+      this.mesh.setColorAt(slot, color);
+    }
+    this.mesh.instanceColor.needsUpdate = true;
+  }
+
+  // One drop of a jet that is thrown out along (dx, dz) and rains down along the way.
+  spray(x, y, z, dx, dz, color = WATER) {
+    for (let k = 0; k < 2; k++) {
+      const slot = this.#next++ % this.bits.length;
+      const bit = this.bits[slot];
+      const throw_ = 2 + Math.random() * 4.6;
+      bit.span = bit.life = 0.95;
+      bit.size = 0.016 + Math.random() * 0.014;
+      bit.float = 0;
+      bit.position.set(x, y, z);
+      bit.velocity.set(dx * throw_ + (Math.random() - 0.5) * 0.5, 4.9 + Math.random() * 1.2, dz * throw_ + (Math.random() - 0.5) * 0.5);
       this.mesh.setColorAt(slot, color);
     }
     this.mesh.instanceColor.needsUpdate = true;

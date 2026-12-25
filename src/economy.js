@@ -13,8 +13,24 @@ export const CROPS = [
   { id: 'sunflower', name: 'Sunflower', many: 'sunflowers', packet: 1000000, seed: 2500, pays: 6500, time: 38 },
   { id: 'watermelon', name: 'Watermelon', many: 'watermelons', packet: 13000000, seed: 22000, pays: 62000, time: 45 },
   { id: 'cloudberry', name: 'Cloudberry', many: 'cloudberries', packet: 180000000, seed: 400000, pays: 330000, time: 54, again: 15 },
+  // Fruit, sold by the seed at the seed cart, a few at a time. They cost nothing more to plant and bear `times` times.
+  // from: how many kinds of seed you need before the cart brings it. rare: 0 to 4, see RARITY. price: of one seed. lots: least and most it brings.
+  { id: 'blueberry', name: 'Blueberry', many: 'blueberries', rare: 0, from: 2, price: 60, lots: [4, 8], pays: 26, time: 24, again: 10, times: 8 },
+  { id: 'lemon', name: 'Lemon', many: 'lemons', rare: 0, from: 2, price: 140, lots: [3, 6], pays: 48, time: 30, again: 12, times: 10 },
+  { id: 'apple', name: 'Apple', many: 'apples', rare: 1, from: 3, price: 700, lots: [3, 6], pays: 150, time: 34, again: 13, times: 10 },
+  { id: 'banana', name: 'Bananas', many: 'bananas', rare: 1, from: 4, price: 2200, lots: [2, 5], pays: 460, time: 38, again: 15, times: 10 },
+  { id: 'pineapple', name: 'Pineapple', many: 'pineapples', rare: 1, from: 5, price: 9000, lots: [3, 6], pays: 2600, time: 40, again: 20, times: 6 },
+  { id: 'grapes', name: 'Grapes', many: 'grapes', rare: 2, from: 5, price: 16000, lots: [2, 4], pays: 2700, time: 42, again: 13, times: 10 },
+  { id: 'mango', name: 'Mango', many: 'mangoes', rare: 2, from: 6, price: 70000, lots: [3, 5], pays: 15000, time: 46, again: 14, times: 10 },
+  { id: 'dragonfruit', name: 'Dragon fruit', many: 'dragon fruit', rare: 3, from: 7, price: 700000, lots: [2, 4], pays: 130000, time: 50, again: 16, times: 10 },
+  { id: 'starfruit', name: 'Star fruit', many: 'star fruit', rare: 4, from: 8, price: 7000000, lots: [2, 4], pays: 1500000, time: 58, again: 18, times: 10 },
 ];
+export const BASIC = CROPS.findIndex((crop) => crop.price); // the kinds before this one are in the catalogue for good
+export const isFruit = (crop) => crop >= BASIC;
+export const RARITY = [{ name: 'Common', chance: 0.85 }, { name: 'Uncommon', chance: 0.6 }, { name: 'Rare', chance: 0.36 }, { name: 'Very rare', chance: 0.2 }, { name: 'Once in a while', chance: 0.12 }];
+export const RESTOCK = 150; // seconds between visits to the seed cart's store room
 export const TIMES = 5;
+export const bears = (crop) => CROPS[crop].times ?? (CROPS[crop].again ? TIMES : 1);
 export const STAND = 2;
 export const LUCK = [{ name: '', worth: 1 }, { name: 'Golden', worth: 6 }, { name: 'Rainbow', worth: 20 }];
 
@@ -33,7 +49,7 @@ export const STAND_PRICE = 150;
 export const JOBS = [
   { id: 'keeper', name: 'Shopkeeper', about: 'Serves people at the stand.', price: 1000, more: 20, most: 2, who: ['Marge', 'Otis'], look: [2, 9] },
   { id: 'waterer', name: 'Waterer', about: 'Waters everything that is growing.', price: 2500, more: 38, most: 3, who: ['Benny', 'Lou', 'Fern'], look: [5, 11, 12] },
-  { id: 'picker', name: 'Picker', about: 'Picks what is full grown. Leaves the special ones for you.', price: 15000, more: 40, most: 3, who: ['Rosa', 'Hank', 'Junie'], look: [8, 15, 22] },
+  { id: 'picker', name: 'Harvest hand', about: 'Picks what is full grown and carries it to the stand.', price: 15000, more: 10, most: 5, who: ['Rosa', 'Hank', 'Junie', 'Abel', 'Maud'], look: [8, 15, 22, 29, 36] },
   { id: 'planter', name: 'Planter', about: 'Plants whichever seed you have chosen.', price: 30000, more: 40, most: 3, who: ['Walt', 'Ida', 'Percy'], look: [13, 20, 27] },
 ];
 
@@ -42,6 +58,14 @@ export const SUPPLIES = [
   { id: 'reach', name: 'Wide tools', about: 'Plant, water and pick the plants around it too.', prices: [2400, 480000], values: [0, 1.8, 2.5] },
   { id: 'soil', name: 'Rich soil', about: 'More golden and rainbow crops.', prices: [3800, 320000, 13000000], values: [1, 1.5, 2, 2.5] },
 ];
+
+// Farm machines. A sprinkler looks after one field, in the order the fields were cleared.
+export const MACHINES = [
+  { id: 'sprinkler', name: 'Sprinkler', about: 'Waters a whole field by itself. Things grow a quarter faster there.', prices: [4500, 30000, 200000, 1500000, 9000000, 40000000] },
+  { id: 'tractor', name: 'Tractor', about: 'Climb on and drive. It plants every bed it rolls over.', prices: [60000] },
+  { id: 'harvester', name: 'Harvester reel', about: 'Goes on the front of the tractor and picks everything full grown.', prices: [450000], needs: 'tractor', why: 'Get the tractor first' },
+];
+export const SPRINKLED = 1.25; // how much faster things grow by a sprinkler
 
 export const PARTS = [
   { id: 'basket', name: 'The basket', about: 'Willow, big enough for one more.', price: 480000 },
@@ -57,7 +81,10 @@ export const VALLEY = 100; // people to get to know
 export const newGame = () => ({
   money: 20, earned: 0, time: 0, picked: 0, served: 0, lucky: 0, known: 0, visits: 0,
   seeds: 1, seed: 0, fields: 1, stand: false, jobs: { keeper: 0, waterer: 0, picker: 0, planter: 0 },
-  supplies: { boots: 0, reach: 0, soil: 0 }, parts: 0, read: [], flown: false, step: 0,
+  supplies: { boots: 0, reach: 0, soil: 0 }, machines: { sprinkler: 0, tractor: 0, harvester: 0 }, tractor: null, parts: 0,
+  // Fruit seeds you hold, fruit you have picked before, and what the seed cart has.
+  bag: {}, grown: [], fruited: 0, plain: 0, cart: { left: 0, visits: 0, goods: [], missed: {} },
+  read: [], flown: false, step: 0,
   ripened: 0, full: 0, giants: 0, bestRun: 0, wishes: 0, wish: null,
   // What grandpa owed: parts settled, paid towards the next, and how things stand with the tax man.
   debt: { won: 0, paid: 0, fees: 0, heard: 0, due: 0, recent: 0, tags: 0, joined: null },
@@ -76,9 +103,17 @@ export const pace = (game) => 1 + 0.08 * game.debt.won;
 export function offers(game) {
   const list = [];
   CROPS.forEach((crop, i) => {
-    if (i > 0) list.push({ page: 'seeds', id: crop.id, name: crop.name, price: i < game.seeds ? null : crop.packet, hidden: i > game.seeds + 1, locked: i > game.seeds,
+    if (i > 0 && !isFruit(i)) list.push({ page: 'seeds', id: crop.id, name: crop.name, price: i < game.seeds ? null : crop.packet, hidden: i > game.seeds + 1, locked: i > game.seeds,
       about: `${crop.again ? `Pick it ${TIMES} times. ` : ''}Seed $${short(crop.seed)}, sells for $${short(crop.pays)}.` });
   });
+  for (const crop of CROPS.slice(BASIC)) {
+    const { id } = crop;
+    const goods = game.cart.goods.find((g) => g.id === id);
+    const early = game.seeds < crop.from;
+    list.push({ page: 'cart', id, name: crop.name, tag: RARITY[crop.rare].name, rare: crop.rare, stock: goods?.left ?? 0, held: game.bag[id] ?? 0,
+      price: crop.price, hidden: early, locked: early || !goods?.left, why: early ? `Once you grow ${crop.from} kinds of seed` : goods ? 'Sold out' : 'Not today',
+      about: `Bears ${crop.times} times, $${short(crop.pays)} each.` });
+  }
   for (const job of JOBS) {
     const n = game.jobs[job.id];
     list.push({ page: 'help', id: job.id, name: n < job.most ? `${job.who[n]}, ${job.name.toLowerCase()}` : job.name, about: job.about, count: n, most: job.most,
@@ -87,6 +122,11 @@ export function offers(game) {
   list.push({ page: 'ranch', id: 'stand', name: 'Roadside stand', about: `People pay ${STAND} times what the truck does.`, price: game.stand ? null : STAND_PRICE });
   list.push({ page: 'ranch', id: 'field', name: 'Clear a field', about: 'Room for 16 more plants.', count: game.fields, most: FIELD_PRICES.length, price: FIELD_PRICES[game.fields] ?? null });
   for (const s of SUPPLIES) list.push({ page: 'ranch', id: s.id, name: s.name, about: s.about, count: game.supplies[s.id], most: s.prices.length, price: s.prices[game.supplies[s.id]] ?? null });
+  for (const m of MACHINES) {
+    const n = game.machines[m.id];
+    const full = m.id === 'sprinkler' && n >= game.fields && n < m.prices.length;
+    list.push({ page: 'machines', id: m.id, name: m.name, about: m.about, count: n, most: m.prices.length, price: m.prices[n] ?? null, locked: full || Boolean(m.needs && !game.machines[m.needs]), why: full ? 'Clear another field first' : m.why });
+  }
   PARTS.forEach((part, i) => list.push({ page: 'balloon', id: part.id, name: part.name, about: part.about, price: i < game.parts ? null : part.price, locked: i > game.parts, why: 'One piece at a time' }));
   return list;
 }
@@ -95,13 +135,41 @@ export function buy(game, id) {
   const offer = offers(game).find((o) => o.id === id);
   if (!offer || offer.price === null || offer.locked || game.money < offer.price) return false;
   game.money -= offer.price;
-  if (offer.page === 'seeds') game.seed = game.seeds++;
+  if (offer.page === 'seeds') game.seed = game.plain = game.seeds++;
+  else if (offer.page === 'cart') {
+    game.cart.goods.find((g) => g.id === id).left--;
+    game.bag[id] = (game.bag[id] ?? 0) + 1;
+    game.seed = CROPS.findIndex((crop) => crop.id === id);
+  } else if (offer.page === 'machines') game.machines[id]++;
   else if (offer.page === 'help') game.jobs[id]++;
   else if (offer.page === 'balloon') game.parts++;
   else if (id === 'stand') { game.stand = true; game.known = 3; } else if (id === 'field') game.fields++;
   else game.supplies[id]++;
   return true;
 }
+
+// Fills the seed cart again. Whatever it did not bring grows likelier each time, so nothing stays away for ever.
+export function restock(game) {
+  const { cart } = game;
+  cart.left = RESTOCK;
+  cart.visits++;
+  cart.goods = [];
+  const could = CROPS.filter((crop) => crop.price && crop.from <= game.seeds);
+  for (const crop of could) {
+    const missed = cart.missed[crop.id] ?? 0;
+    // Something you have never had is sure to be there the first time you can grow it.
+    const sure = cart.missed[crop.id] === undefined;
+    if (!sure && Math.random() > RARITY[crop.rare].chance * (1 + missed * 0.5)) { cart.missed[crop.id] = missed + 1; continue; }
+    cart.missed[crop.id] = 0;
+    const [least, most] = crop.lots;
+    cart.goods.push({ id: crop.id, left: least + Math.floor(Math.random() * (most - least + 1)) });
+  }
+  return cart.goods.map(({ id }) => CROPS.find((crop) => crop.id === id));
+}
+// Every kind you can plant now: the ones from the catalogue, and fruit you hold a seed of.
+export const choices = (game) => CROPS.map((_, i) => i).filter((i) => (isFruit(i) ? game.bag[CROPS[i].id] > 0 : i < game.seeds));
+// Every kind somebody may ask for.
+export const known = (game) => CROPS.map((_, i) => i).filter((i) => (isFruit(i) ? game.grown.includes(CROPS[i].id) : i < game.seeds));
 
 // One picked thing. `size` is 1 for an ordinary one.
 export function roll(game, rainbow) {

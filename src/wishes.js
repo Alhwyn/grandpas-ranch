@@ -12,13 +12,14 @@ const PAYS = 5; // times what the truck would give
 
 const any = (list) => list[Math.floor(Math.random() * list.length)];
 
-export function newWish(game) {
+// `growing` lists the fruit in the fields now, since nobody can be sure of getting more of it.
+export function newWish(game, growing) {
   const kinds = ['any', 'big', 'big'];
   if (game.lucky) kinds.push('golden');
   if (game.giants) kinds.push('giant');
   const last = game.wish?.kind;
   const kind = game.wishes === 0 ? 'any' : any(kinds.filter((k) => k !== last || k === 'big'));
-  const crop = Math.max(0, game.seeds - 1 - Math.floor(Math.random() * Math.min(3, game.seeds)));
+  const crop = growing.length && kind === 'any' && Math.random() < 0.6 ? any(growing) : Math.max(0, game.seeds - 1 - Math.floor(Math.random() * Math.min(3, game.seeds)));
   const of = KINDS[kind].of[Math.min(2, Math.floor(game.wishes / 4))];
   return { kind, crop, of, have: 0, who: Math.floor(Math.random() * game.known), why: any(KINDS[kind].why), pays: Math.round(CROPS[crop].pays * of * KINDS[kind].worth * PAYS) };
 }
