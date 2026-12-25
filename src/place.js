@@ -20,11 +20,11 @@ export const ROAD = 26; // x
 export const GATE = { x: 10, z: 9.8 }; // the tax man's desk
 // The neighboring farms, in the order they come home.
 export const FARMS = [
-  { name: 'Nora', x: 60, z: -14, crop: 'strawberry', who: 5 },
-  { name: 'Kofi', x: 44, z: -64, crop: 'corn', who: 9 },
-  { name: 'Edith', x: -46, z: -60, crop: 'pumpkin', who: 14 },
-  { name: 'Omar', x: -62, z: -8, crop: 'watermelon', who: 17 },
-  { name: 'Pearl', x: 58, z: 40, crop: 'sunflower', who: 23 },
+  { name: 'Nora', x: 60, z: -14, crop: 'strawberry', who: 4 },
+  { name: 'Kofi', x: 44, z: -64, crop: 'corn', who: 19 },
+  { name: 'Edith', x: -46, z: -60, crop: 'pumpkin', who: 18 },
+  { name: 'Omar', x: -62, z: -8, crop: 'watermelon', who: 35 },
+  { name: 'Pearl', x: 58, z: 40, crop: 'sunflower', who: 26 },
 ];
 export const FARM = 15; // half the width of one
 export const START = { x: 0, z: 13 };

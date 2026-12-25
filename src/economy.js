@@ -31,10 +31,10 @@ export const FIELD_PRICES = [0, 300, 13000, 270000, 4000000, 52000000];
 export const STAND_PRICE = 150;
 
 export const JOBS = [
-  { id: 'keeper', name: 'Shopkeeper', about: 'Serves people at the stand.', price: 1000, more: 20, most: 2, who: ['Marge', 'Otis'] },
-  { id: 'waterer', name: 'Waterer', about: 'Waters everything that is growing.', price: 2500, more: 38, most: 3, who: ['Benny', 'Lou', 'Fern'] },
-  { id: 'picker', name: 'Picker', about: 'Picks what is full grown. Leaves the special ones for you.', price: 15000, more: 40, most: 3, who: ['Rosa', 'Hank', 'Junie'] },
-  { id: 'planter', name: 'Planter', about: 'Plants whichever seed you have chosen.', price: 30000, more: 40, most: 3, who: ['Walt', 'Ida', 'Percy'] },
+  { id: 'keeper', name: 'Shopkeeper', about: 'Serves people at the stand.', price: 1000, more: 20, most: 2, who: ['Marge', 'Otis'], look: [2, 9] },
+  { id: 'waterer', name: 'Waterer', about: 'Waters everything that is growing.', price: 2500, more: 38, most: 3, who: ['Benny', 'Lou', 'Fern'], look: [5, 11, 12] },
+  { id: 'picker', name: 'Picker', about: 'Picks what is full grown. Leaves the special ones for you.', price: 15000, more: 40, most: 3, who: ['Rosa', 'Hank', 'Junie'], look: [8, 15, 22] },
+  { id: 'planter', name: 'Planter', about: 'Plants whichever seed you have chosen.', price: 30000, more: 40, most: 3, who: ['Walt', 'Ida', 'Percy'], look: [13, 20, 27] },
 ];
 
 export const SUPPLIES = [

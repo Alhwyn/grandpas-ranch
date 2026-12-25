@@ -214,68 +214,75 @@ export function balloon() {
 
 // ---- People ----
 
-const SKINS = [['#c98d68', '#f0c19a'], ['#a86f4c', '#d39a72'], ['#6f4531', '#97654a'], ['#d39b7c', '#f7d3b8'], ['#54342a', '#7b5142']];
-const HAIRS = ['#3a2620', '#6d4128', '#b5702f', '#e0b45c', '#c9c2bb', '#8f3b2a', '#26222b'];
-const TOPS = ['#c4553f', '#5d8a93', '#d99a35', '#7f9a4a', '#8d6a94', '#e8d3a8', '#c9727a', '#4f6d8f', '#b9744a'];
-const LEGS = ['#4a5b74', '#6b5140', '#3f3b4a', '#7a6a4f'];
-const tone = (hex, k) => { const c = new THREE.Color(hex); return [`#${c.clone().multiplyScalar(k).getHexString()}`, hex]; };
+const SKINS = ['#eda878', '#c07c4a', '#8f5633', '#f2b98d', '#744529', '#d6935f'];
+const HAIRS = ['#3a2219', '#6b3c20', '#a8622a', '#e2ae4e', '#b9b3ae', '#8f3520', '#221c22'];
+const TOPS = ['#d2452f', '#2f8f9c', '#f0a52a', '#6fa63a', '#8f5fa8', '#f0dcae', '#e0708a', '#3a72b8', '#d9743a'];
+const LEGS = ['#3f6396', '#7a5638', '#4a4460', '#8f7a4c'];
+const CREW = { keeper: '#f3e2b8', waterer: '#2f8f9c', picker: '#d2452f', planter: '#f0a52a' };
 const at = (list, n) => list[Math.floor(n) % list.length];
-
-const skinned = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
-const thing = (geometry) => { const m = new THREE.Mesh(geometry, skinned); m.castShadow = m.receiveShadow = true; return m; };
+const LOOKS = 50; // as many as there are names
+const small = (n) => n % LOOKS % 11 === 5; // the children
 const made = new Map();
+
+// A piece from art/people.py in one colour.
+function piece(name, hex, end = '') {
+  const g = art[name + end].clone();
+  if (!hex) return g;
+  const tint = new THREE.Color(hex);
+  const { color } = g.attributes;
+  for (let i = 0; i < color.count; i++) color.setXYZ(i, color.getX(i) * tint.r, color.getY(i) * tint.g, color.getZ(i) * tint.b);
+  return g;
+}
+
+// One geometry, or a [near, far] pair that changes with the distance.
+function figure(geometry) {
+  if (!Array.isArray(geometry)) return sculpture(geometry);
+  const lod = new THREE.LOD();
+  geometry.forEach((g, i) => lod.addLevel(sculpture(g), i * 13, 0.1));
+  return lod;
+}
 
 // The look of person number `n`. A `job` dresses them for work.
 function parts(n, job) {
-  const taxed = job === 'taxman' || job === 'guest'; // a guest has taken his hat off
-  const key = `${n % 40}-${job ?? ''}`;
+  const key = `${n % LOOKS}-${job ?? ''}`;
   if (made.has(key)) return made.get(key);
-  if (taxed) { // Mr. Pinch is sculpted, see art/pinch.py
-    const set = { body: job === 'guest' ? art['pinch-body'] : join(art['pinch-body'], art['pinch-hat']), leg: art['pinch-leg'], arm: art['pinch-arm'], sculpted: true };
-    made.set(key, set);
-    return set;
+  let set;
+  if (job === 'taxman' || job === 'guest') { // Mr. Pinch, see art/pinch.py. A guest has taken his hat off.
+    set = { body: job === 'guest' ? art['pinch-body'] : join(art['pinch-body'], art['pinch-hat']), leg: art['pinch-leg'], arm: art['pinch-arm'], wide: 0.235 };
+  } else {
+    const k = n % LOOKS;
+    const i = Math.floor(k / 2); // counts within each half of the names
+    const soft = k % 2 === 0;
+    const tone = i * 5 + k % 2 * 2 + i / 6;
+    const skin = at(SKINS, tone);
+    const top = CREW[job] ?? at(TOPS, i * 2 + k % 2 * 4);
+    const denim = job ? '#3f6aa6' : at(LEGS, i * 3 + k % 2);
+    const dress = !job && soft && i % 5 < 3;
+    const old = i % 8 === 4;
+    const straw = job ? job !== 'keeper' : i % 4 === 3;
+    // What fits under a hat, and what does not.
+    const style = at(soft ? (straw ? ['braids', 'bob', 'long'] : ['bun', 'curly', 'bob', 'long', 'braids']) : (straw ? ['short', 'ring'] : ['short', 'curly', 'short', 'ring']), i);
+    const dark = Math.floor(tone) % SKINS.length;
+    const hair = old || (style === 'ring' && i % 2) ? '#d5d2d6' : at(dark === 2 || dark === 4 ? ['#221c22', '#3a2219', '#4a2a1c'] : HAIRS, i * 3 + k % 2);
+    const beard = soft || (small(n) && !job) ? null : [null, 'beard', 'moustache', null, 'beard'][(i + (style === 'ring')) % 5];
+    const overalls = job ? job !== 'keeper' : !dress && i % 3 === 1;
+    const body = [[`face-${at(['round', 'long', 'broad'], i + k % 2)}`, skin], [`eyes-${at(['brown', 'green', 'brown', 'blue'], i + k % 2 * 2)}`], ['brows', hair], [`hair-${style}`, hair]];
+    if (beard) body.push([beard, hair]);
+    if (i % 6 === 2) body.push(['glasses']);
+    if (straw) body.push(['hat-straw'], ['hat-band', top]);
+    if (dress) body.push(['dress', top]);
+    else body.push([`shirt-${job ? { picker: 'plaid', planter: 'striped' }[job] ?? 'plain' : at(['plaid', 'plain', 'striped'], i + k % 2)}`, top]);
+    if (overalls) body.push(['overalls', denim], ['studs']);
+    else if (!dress) body.push(['trousers', denim], ['belt']);
+    if (job === 'keeper') body.push(['apron', '#d2452f']);
+    const both = (list) => ['', '-far'].map((end) => join(list.map(([name, hex]) => piece(name, hex, end))));
+    set = {
+      body: both(body),
+      leg: both(dress ? [['leg-bare', skin], ['shoe']] : [['leg', denim], ['boot']]),
+      arm: both([['sleeve', top], ['forearm', skin]]),
+      wide: 0.245,
+    };
   }
-  const k = n % 40;
-  const skin = at(SKINS, k * 3 + k / 7);
-  const hair = tone(at(HAIRS, k * 5 + k / 3), 0.7);
-  const top = tone(job ? { keeper: '#e8d3a8', waterer: '#5d8a93', picker: '#c4553f', planter: '#d99a35' }[job] : at(TOPS, k * 7 + 2), 0.72);
-  const trousers = tone(job ? '#4f6d8f' : at(LEGS, k * 3 + 1), 0.72);
-  const dress = !job && k % 3 === 1;
-  const style = k % 5;
-  const head = [
-    part(sculpt(ball(0.27, 4), (p) => { p.y *= 1.04; p.x *= 0.98; if (p.y < 0) { p.x *= 1 + p.y * 0.25; p.z *= 1 + p.y * 0.2; } }), skin, { at: [0, 1.42, 0] }),
-    part(ball(0.045, 1), skin, { at: [0, 1.39, 0.275] }),
-    ...[-1, 1].flatMap((s) => [
-      part(ball(0.034, 1), '#2b1d22', { at: [s * 0.095, 1.455, 0.247], scale: [1, 1.35, 0.6] }), part(ball(0.011, 0), '#ffffff', { at: [s * 0.095 + 0.01, 1.475, 0.27] }),
-      part(ball(0.05, 1), '#e98f78', { at: [s * 0.155, 1.365, 0.213], scale: [1, 0.7, 0.4] }), part(ball(0.055, 1), skin, { at: [s * 0.268, 1.41, 0], scale: [0.5, 1, 1] }),
-      part(box(0.075, 0.018, 0.02, 0.008), hair, { at: [s * 0.095, 1.535, 0.246], turn: [-0.3, 0, s * -0.12] }),
-    ]),
-    part(ring(0.06, 0.011, PI), '#8f4438', { at: [0, 1.345, 0.25], turn: [0.15, 0, PI] }),
-  ];
-  const cap = part(sculpt(new THREE.SphereGeometry(0.295, 26, 18), (p) => { if (p.y < 0.05 && p.z > 0.02) { p.z = 0.02; p.multiplyScalar(0.9); } if (p.y < -0.12) p.y = -0.12 + (p.y + 0.12) * 0.3; }), hair, { at: [0, 1.445, -0.025] });
-  const hairs = [
-    [cap, part(puff(0.13, 2, 1), hair, { at: [0.07, 1.66, 0.12] })],
-    [cap, part(ball(0.13, 2), hair, { at: [0, 1.74, -0.12] })],
-    [cap, part(sculpt(pill(0.24, 0.22), (p) => { p.z *= 0.6; }), hair, { at: [0, 1.24, -0.16] })],
-    [part(puff(0.33, 3, 2), hair, { at: [0, 1.56, -0.06], scale: [1, 0.85, 0.95] })],
-    [cap, ...[-1, 1].map((s) => part(ball(0.11, 2), hair, { at: [s * 0.29, 1.36, -0.08], scale: [0.8, 1.5, 0.8] }))],
-  ][style];
-  const straw = job ? job !== 'keeper' : k % 4 === 2;
-  const hat = straw ? [
-    part(sculpt(cylinder(0.5, 0.5, 0.03, 36), (p) => { p.y += 0.05 * cos(Math.atan2(p.z, p.x) * 2) * (Math.hypot(p.x, p.z) / 0.5); }), ['#c99a48', '#f2d68e'], { at: [0, 1.6, -0.01] }),
-    part(sculpt(new THREE.SphereGeometry(0.27, 24, 10, 0, PI * 2, 0, PI / 2), (p) => { p.y *= 0.95; }), ['#c99a48', '#f2d68e'], { at: [0, 1.6, -0.01] }),
-    part(cylinder(0.275, 0.28, 0.07, 24), top, { at: [0, 1.645, -0.01] }),
-  ] : [];
-  const torso = [
-    part(sculpt(new THREE.CapsuleGeometry(0.225, 0.34, 6, 22), (p) => { p.z *= 0.86; if (p.y < -0.1) p.y = -0.1 + (p.y + 0.1) * 0.7; }), top, { at: [0, 0.94, 0] }),
-    part(cylinder(0.09, 0.1, 0.12, 12), skin, { at: [0, 1.2, 0] }),
-    dress ? part(sculpt(cylinder(0.23, 0.38, 0.42, 26), (p) => { const a = Math.atan2(p.z, p.x); const r = 1 + 0.05 * cos(a * 8) * (0.21 - p.y); p.x *= r; p.z *= r; }), top, { at: [0, 0.6, 0] })
-      : part(sculpt(new THREE.CapsuleGeometry(0.236, 0.1, 6, 22), (p) => { p.z *= 0.9; if (p.y > 0.1) p.y = 0.1; }), trousers, { at: [0, 0.72, 0] }),
-  ];
-  if (job) torso.push(part(box(0.3, job === 'keeper' ? 0.52 : 0.3, 0.05, 0.02), job === 'keeper' ? LOOK.red : trousers, { at: [0, job === 'keeper' ? 0.84 : 1.0, 0.195] }), ...[-1, 1].map((s) => part(box(0.05, 0.34, 0.45, 0.02), job === 'keeper' ? LOOK.red : trousers, { at: [s * 0.12, 1.1, 0.0], turn: [0, 0, s * 0.05] })));
-  const leg = join(part(pill(0.085, 0.36), dress ? skin : trousers, { at: [0, -0.26, 0] }), part(sculpt(ball(0.115, 2), (p) => { p.z *= 1.45; if (p.y < -0.05) p.y = -0.05; }), LOOK.dark, { at: [0, -0.53, 0.04] }));
-  const arm = join(part(pill(0.068, 0.3), top, { at: [0, -0.18, 0] }), part(ball(0.082, 2), skin, { at: [0, -0.41, 0] }));
-  const set = { body: join(torso, head, hairs, hat), leg, arm };
   made.set(key, set);
   return set;
 }
@@ -295,12 +302,11 @@ export class Person extends THREE.Group {
 
   constructor(n, job) {
     super();
-    const { body, leg, arm, sculpted } = parts(n, job);
-    const make = sculpted ? sculpture : thing;
-    this.body = make(body);
-    this.legs = [-1, 1].map((s) => { const m = make(leg); m.position.set(s * 0.115, 0.62, 0); return m; });
-    this.arms = [-1, 1].map((s) => { const m = make(arm); m.position.set(s * (sculpted ? 0.235 : 0.27), 1.12, 0); return m; });
-    if (sculpted) for (const m of [this.arms[0], this.legs[0]]) m.scale.x = -1; // the left is the right, mirrored
+    const { body, leg, arm, wide } = parts(n, job);
+    this.body = figure(body);
+    this.legs = [-1, 1].map((s) => { const m = figure(leg); m.position.set(s * 0.115, 0.62, 0); return m; });
+    this.arms = [-1, 1].map((s) => { const m = figure(arm); m.position.set(s * wide, 1.12, 0); return m; });
+    for (const m of [this.arms[0], this.legs[0]]) m.scale.x = -1; // the left is the right, mirrored
     this.top = new THREE.Group();
     this.top.add(this.body, ...this.arms);
     this.add(this.top, ...this.legs);
@@ -310,7 +316,7 @@ export class Person extends THREE.Group {
       this.arms[1].add(load);
       this.load = load;
     }
-    this.scale.setScalar((job ? 1.04 : 0.9 + (n * 37 % 20) / 100) * (n % 11 === 5 ? 0.76 : 1));
+    this.scale.setScalar((job ? 1.04 : 0.9 + (n * 37 % 20) / 100) * (small(n) && !job ? 0.76 : 1));
   }
 
   // Turns to face a direction, a little at a time.

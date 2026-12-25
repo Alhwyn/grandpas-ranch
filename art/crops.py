@@ -10,13 +10,10 @@ import bpy
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from kit import linear, loft, make, modify, paint, paint_skin, shade, wobble, write
+from kit import TAU, finish, linear, loft, make, mix, paint, paint_skin, shade, step, wobble, write
 
 OUT = sys.argv[1]
 ONLY = sys.argv[3:]
-TAU = math.tau
-mix = lambda a, b, t: a * (1 - t) + b * t
-step = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(min(1.0, max(0.0, (v - a) / (b - a))))
 
 
 def tube(points, radii, sides, flat=1.0):
@@ -264,12 +261,6 @@ def bed():
 
 
 # ---- Pieces the other crops share ----
-
-def finish(thing, color, gloss=0.2, grain=0.0, thin=0.0):
-    paint(thing, color if callable(color) else (lambda p, n, c=linear(color): c))
-    paint_skin(thing, gloss, grain, thin)
-    return thing
-
 
 def round_thing(rows, sides, point, color, gloss, grain=0.0, thin=0.0):
     """A closed shape from `point(t, angle)`, t running from the top (0) to the bottom (1)."""

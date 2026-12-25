@@ -7,8 +7,12 @@ import math
 
 import bpy
 import numpy as np
-from mathutils import Vector, noise
+from mathutils import Matrix, Vector, noise
 from skimage.measure import marching_cubes
+
+TAU = math.tau
+mix = lambda a, b, t: a * (1 - t) + b * t
+step = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1))
 
 
 def linear(hex_color):
@@ -110,15 +114,25 @@ def shade(things, reach=0.25, floor=None, strength=1.0):
         bpy.data.objects.remove(ground)
 
 
-def write(folder, name, things):
-    """Saves plain vertex data, which the game reads without a model loader (src/art.js)."""
+def write(folder, name, things, far=None):
+    """Saves plain vertex data, which the game reads without a model loader (src/art.js).
+
+    `far` also saves `<name>-far`, with that share of the triangles, for things some way off."""
     bpy.ops.object.select_all(action='DESELECT')
     for thing in things:
         thing.select_set(True)
     bpy.context.view_layer.objects.active = things[0]
     if len(things) > 1:
         bpy.ops.object.join()
-    mesh = bpy.context.view_layer.objects.active.data
+    whole = bpy.context.view_layer.objects.active
+    save(folder, name, whole.data)
+    if far:
+        modify(whole, 'DECIMATE', ratio=far)
+        save(folder, name + '-far', whole.data)
+    bpy.ops.object.delete()
+
+
+def save(folder, name, mesh):
     mesh.calc_loop_triangles()
     count = len(mesh.vertices)
     position = np.empty(count * 3, np.float32)
@@ -142,7 +156,6 @@ def write(folder, name, things):
         f.write(byte(np.clip(color, 0, 1) ** (1 / 2.2)))
         f.write(byte(skin))
     print(name, count, 'points', len(index) // 3, 'triangles')
-    bpy.ops.object.delete()
 
 
 # ---- Strokes in a distance field ----
@@ -201,4 +214,71 @@ def surface(name, field, low, high, cell, faces):
     modify(thing, 'SMOOTH', factor=0.5, iterations=3)
     if len(tris) > faces:
         modify(thing, 'DECIMATE', ratio=faces / len(tris))
+    return thing
+
+
+# ---- Pieces ----
+
+both = lambda make_one: [make_one(-1), make_one(1)]
+
+
+def finish(thing, color, gloss=0.2, grain=0.0, thin=0.0):
+    paint(thing, color if callable(color) else (lambda p, n, c=linear(color): c))
+    paint_skin(thing, gloss, grain, thin)
+    return thing
+
+
+def ball(at, r, color, gloss=0.5, sides=16, squash=(1, 1, 1)):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=sides, ring_count=max(6, sides // 2), radius=1)
+    thing = bpy.context.object
+    for v in thing.data.vertices:
+        v.co = Vector((v.co.x * r * squash[0] + at[0], v.co.z * r * squash[1] + at[1], -v.co.y * r * squash[2] + at[2]))
+    return finish(thing, color, gloss)
+
+
+def lathe(profile, sides, color, gloss, at=(0, 0, 0), grain=0.0, bend=None):
+    rings = []
+    for r, y in profile:
+        ring = [(math.cos(k / sides * TAU) * r, y, math.sin(k / sides * TAU) * r) for k in range(sides)]
+        if bend:
+            ring = [bend(np.array(p)) for p in ring]
+        rings.append([tuple(np.array(p) + at) for p in ring])
+    return finish(make('lathe', *loft(rings)), color, gloss, grain)
+
+
+def wire(points, r, color, gloss, sides=7, closed=False):
+    pts = [np.array(p, float) for p in points]
+    n = len(pts)
+    rings = []
+    for i, p in enumerate(pts):
+        a, b = (pts[(i - 1) % n], pts[(i + 1) % n]) if closed else (pts[max(i - 1, 0)], pts[min(i + 1, n - 1)])
+        along = (b - a) / (np.linalg.norm(b - a) + 1e-9)
+        u = np.cross(along, (0.1, 0.25, 0.96)); u /= np.linalg.norm(u) + 1e-9
+        w = np.cross(along, u)
+        rr = r[i] if not np.isscalar(r) else r
+        rings.append([tuple(p + (u * math.cos(k / sides * TAU) + w * math.sin(k / sides * TAU)) * rr) for k in range(sides)])
+    if closed:
+        rings.append(rings[0])
+    return finish(make('wire', *loft(rings, not closed)), color, gloss)
+
+
+def slab(size, at, color, gloss, soft_edge=0.01, turn=0.0, cuts=(1, 1, 1), grain=0.0, tilt=0.0):
+    """A board with softened edges, cut finely enough to be shaded."""
+    bpy.ops.mesh.primitive_cube_add(size=1)
+    thing = bpy.context.object
+    for v in thing.data.vertices:
+        v.co = Vector((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2]))
+    if soft_edge:
+        modify(thing, 'BEVEL', width=min(soft_edge, min(size) * 0.45), segments=2, limit_method='NONE')
+    for axis, count in enumerate(cuts):
+        for i in range(1, count):
+            bpy.ops.object.mode_set(mode='EDIT')
+            bpy.ops.mesh.select_all(action='SELECT')
+            normal = [0, 0, 0]; normal[axis] = 1
+            where = [0, 0, 0]; where[axis] = (i / count - 0.5) * size[axis]
+            bpy.ops.mesh.bisect(plane_co=where, plane_no=normal)
+            bpy.ops.object.mode_set(mode='OBJECT')
+    finish(thing, color, gloss, grain)
+    spin = Matrix.Translation(at) @ Matrix.Rotation(turn, 4, 'Y') @ Matrix.Rotation(tilt, 4, 'X')
+    thing.data.transform(spin)
     return thing

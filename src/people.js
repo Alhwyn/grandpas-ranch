@@ -5,6 +5,7 @@ import { CROPS, JOBS, VALLEY, FOND, worth, arrivalGap, orderSize, STAND as MARKU
 import { Person } from './ranch.js';
 import { EMPTY, GROWING } from './garden.js';
 
+// Even places wear dresses and buns, odd ones beards; see `parts` in ranch.js.
 const NAMES = 'Rosie,Theo,Mabel,Gus,Nora,Felix,Dot,Amir,Clara,Hugo,Wren,Silas,Priya,Ned,Opal,Jonah,Tilly,Marco,Edith,Kofi,Hazel,Bo,Lena,Arlo,Mina,Roy,Pearl,Idris,Flora,Dale,Suki,Emmett,Bea,Rafa,Ginny,Omar,Nell,Cyrus,Ada,Linus,Goldie,Tomas,Birdie,Ezra,Lupe,Vern,Inez,Moss,Dora,Kit'.split(',');
 export const nameOf = (n) => NAMES[n % NAMES.length];
 
@@ -163,10 +164,10 @@ export class Crew {
 
   // Brings in anyone newly hired.
   sync() {
-    JOBS.forEach(({ id, who }, j) => {
+    JOBS.forEach(({ id, who, look }) => {
       while (this.workers.filter((w) => w.job === id).length < this.game.jobs[id]) {
         const n = this.workers.filter((w) => w.job === id).length;
-        const person = new Person(j * 3 + n * 7 + 1, id);
+        const person = new Person(look[n], id);
         Object.assign(person, { job: id, name: who[n], load: [], target: -1, rest: 0.5 + n * 0.4, n });
         const [x, z] = HOME[id];
         person.position.set(x + n * 0.9, height(x, z), z + n * 1.4);
@@ -249,7 +250,7 @@ export class Crowd {
     const count = Math.min(46, Math.max(8, known));
     for (let i = 0; i < count + crew.length; i++) {
       const w = i < crew.length ? crew[i] : null;
-      const person = w ? new Person(JOBS.findIndex((j) => j.id === w.job) * 3 + w.n * 7 + 1, w.job) : new Person(i - crew.length);
+      const person = w ? new Person(JOBS.find((j) => j.id === w.job).look[w.n], w.job) : new Person(i - crew.length);
       const a = Math.PI / 2 + (random(i, 61) - 0.5) * 4.6;
       const r = (w ? 4.4 : 5.6) + random(i, 62) * (w ? 1 : 6);
       person.place = { x: HILL.x + Math.cos(a) * r, z: HILL.z + Math.sin(a) * r };

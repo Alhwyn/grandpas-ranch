@@ -25,8 +25,8 @@ export function takePictures(renderer) {
     if (id === 'sunflower') model.rotation.x = 1.1;
     all[id] = { model: group(model), from: [0.3, 0.3, 1], near: { carrot: 2.5, corn: 2 }[id] ?? 2.9 };
   }
-  JOBS.forEach(({ id }, j) => {
-    const person = new Person(j * 3 + 1, id);
+  JOBS.forEach(({ id, look }) => {
+    const person = new Person(look[0], id);
     person.animate(0, 0);
     all[id] = { model: person, from: [0.35, 0.12, 1], near: 2.3, up: 0.42 };
   });
