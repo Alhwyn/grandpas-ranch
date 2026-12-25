@@ -9,12 +9,15 @@ export const TALE = [
   { scene: 'gifts', lines: ['He left me three things: the ranch, a balloon he never got to finish, and one last seed.'] },
 ];
 
+// What you say once the desk has landed on the book: as he starts, and when there is nothing left to take.
+export const TAKEN = ['Then the tax men came. They took everything that was not nailed down.', 'They missed the seed.'];
+
 export const LETTERS = [
   { title: 'The ranch is yours', text: `Hey kiddo,
 
 If you are reading this, the seed took. I had a feeling it would, for you.
 
-It still looks like a mess, I know. The fields went wild, the stand lost its roof, and nobody has stopped by in years. Start with carrots. Carrots forgive you.
+The fields went wild, and nobody has stopped by in years. I expect the tax men came for the tractor, the stand and the good chairs. They never once take the weeds. Start with carrots. Carrots forgive you.
 
 The farm will wake up as you go, and the neighbors' farms after it. Let it.
 

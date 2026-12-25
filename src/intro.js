@@ -3,10 +3,10 @@
 import * as THREE from 'three';
 import { LOOK } from './look.js';
 import { art } from './art.js';
-import { TALE } from './story.js';
+import { TALE, TAKEN } from './story.js';
 import { part, join, puff, cloud, sculpture, cabin, sculpt, cylinder, trees, leafMaterial, props, mesh } from './models.js';
 import { items, plants, cropMaterial, cropMesh } from './produce.js';
-import { Person, balloon, stand, windmill } from './ranch.js';
+import { Person, balloon, basketShape, stand, windmill } from './ranch.js';
 import { Bits } from './effects.js';
 import { glow, lastSeed } from './tree.js';
 import { FARMS } from './place.js';
@@ -95,7 +95,7 @@ export class Story {
       holder.position.set(x, y, z);
       holder.rotation.y = turn;
       holder.add(model);
-      holder.userData = { s, late };
+      holder.userData = { s, late, turn };
       group.add(holder);
       sheet.props.push(holder);
       return model;
@@ -272,6 +272,17 @@ export class Story {
       sheet.add(seed, 0.05, 0.75, { late: 0.75, y: 0.5 });
       sheet.seed = seed;
       sheet.gifts = true;
+      // Everything he will take, in the order he takes it.
+      const tractor = new THREE.Group();
+      const old = stand();
+      tractor.add(sculpture(art.tractor));
+      for (const [wheel, x, y, z] of [['wheel-back', 0.76, 0.74, -0.72], ['wheel-front', 0.66, 0.42, 1.15]]) for (const side of [-1, 1]) { const m = sculpture(art[wheel]); m.position.set(side * x, y, z); m.scale.x = side; tractor.add(m); }
+      old.userData.broken.visible = false;
+      const pumpkin = (s) => { const m = sculpture(items.pumpkin); m.scale.setScalar(s); return m; };
+      sheet.loot = [
+        [pumpkin(1.7), -1.75, 1.35, 1, 0.3], [pumpkin(1.4), 1.9, 1.45, 1, 1], [pumpkin(1.9), 2.7, 0.75, 1, 2],
+        [tractor, -2.2, -0.35, 0.62, 0.9], [sculpture(art.table), 4.5, 0.55, 0.75, -0.5], [mesh(basketShape()), 0.9, 1.75, 1.7, 0.4], [old, 1.2, -1.35, 0.40, 0.25],
+      ].map(([model, x, z, s, turn], i) => { sheet.add(model, x, z, { s, turn, late: 0.35 + i * 0.05 }); const holder = sheet.props.at(-1); holder.userData.loot = i; holder.userData.home = holder.position.clone(); return holder; });
     }
     return sheet;
   }
@@ -286,7 +297,7 @@ export class Story {
     this.fallen = null;
     this.book.rotation.set(0, 0, 0);
     for (const sheet of this.sheets) { sheet.group.visible = false; sheet.time = 0; sheet.second = undefined; for (const f of sheet.fields ?? []) { f.luck.fill(0); f.pop.fill(0); } sheet.arc?.scale.setScalar(0.001); sheet.write?.(0); sheet.wrote = 0; sheet.laughed = sheet.bloomed = sheet.sighed = false; if (sheet.grandpa) sheet.grandpa.wave = sheet.grandpa.cheer = 0; }
-    for (const holder of this.sheets.flatMap((s) => s.props)) holder.rotation.x = 0;
+    for (const holder of this.sheets.flatMap((s) => s.props)) { holder.rotation.x = 0; if (holder.userData.home) { holder.position.copy(holder.userData.home); holder.rotation.y = holder.userData.turn; holder.userData.gone = false; } }
     this.#next();
   }
 
@@ -308,7 +319,11 @@ export class Story {
   }
 
   // Someone clicked. The first moment of each line cannot be skipped by accident.
-  go() { if (this.playing && !this.crash && this.since > 0.7) this.#next(); }
+  go() {
+    if (!this.playing) return;
+    if (this.crash) this.crash.hurry = true;
+    else if (this.since > 0.7) this.#next();
+  }
 
   stop() {
     this.playing = false;
@@ -323,13 +338,19 @@ export class Story {
     const desk = sculpture(art.desk);
     const pinch = new Person(1, 'taxman');
     pinch.animate(0, 0);
-    pinch.position.set(0, 0, -0.85);
+    pinch.position.set(0, 0, -1.3);
+    pinch.scale.setScalar(1.48); // as big as he felt
+    const maw = sculpture(art['pinch-maw']);
+    maw.position.y = 1.30;
+    maw.geometry = maw.geometry.clone().translate(0, -1.30, 0);
+    maw.scale.setScalar(0.001);
+    pinch.top.add(maw);
     this.fallen = new THREE.Group();
     this.fallen.add(desk, pinch);
     desk.rotation.y = PI;
     this.fallen.scale.setScalar(2.3);
     this.fallen.position.set(0, 26, 0.3);
-    this.fallen.userData = { pinch };
+    this.fallen.userData = { pinch, maw };
     this.scene.add(this.fallen);
     // The page it tears.
     const points = Array.from({ length: 34 }, (_, i) => { const a = i / 34 * PI * 2; const r = (i % 2 ? 1 : 0.76) * (3.0 + 0.7 * sin(i * 2.7) + 0.4 * sin(i * 5.1)); return new THREE.Vector2(cos(a) * r * 1.35, sin(a) * r * 0.86); });
@@ -349,7 +370,7 @@ export class Story {
     if (this.turn >= 0) { this.turn += dt / TURN; if (this.turn >= 1) this.turn = -1; }
     this.#sheet(dt);
     this.sheets.forEach((sheet, i) => this.#stand(sheet, i, dt));
-    if (this.crash) this.#fall(dt);
+    if (this.crash) this.#fall(this.crash.hurry && !this.crash.asked ? dt * 3 : dt);
     this.bits.update(dt);
     this.puffs.update(dt);
     for (const d of this.dust) {
@@ -396,6 +417,7 @@ export class Story {
     const down = leaving ? smooth(0, 0.36, this.turn) : 0;
     const squashed = this.crash?.hit && on;
     for (const holder of sheet.props) {
+      if (squashed && (holder.userData.loot !== undefined || holder.children[0] === sheet.seed)) continue; // see #take
       const { s, late } = holder.userData;
       const up = spring((sheet.time - late) / 0.62) * (1 - down * 0.97);
       holder.scale.set(s, max(0.001, s * up * (squashed ? 0.12 : 1)), s);
@@ -541,7 +563,72 @@ export class Story {
     Object.assign(this.wake, { x: 0, z: -0.6 });
     const { pinch } = fallen.userData;
     pinch.animate(dt, 0);
-    if (t > 1.1 && !c.asked) { c.asked = true; this.sound.stamp(); pinch.reach = 1; this.on.bill(); }
+    this.#take(c, t, dt);
+  }
+
+  // He opens his mouth, and in it all goes. Each thing is a bite, and each bite shows.
+  #take(c, t, dt) {
+    const { pinch, maw } = this.fallen.userData;
+    const { loot, props: all, seed } = this.sheets[this.page];
+    const FIRST = 1.5;
+    const EACH = 0.52;
+    const FLY = 0.85;
+    const last = FIRST + EACH * (loot.length - 1) + FLY;
+    if (t > 0.8 && !c.told) { c.told = true; this.on.say(TAKEN[0]); }
+    const open = smooth(FIRST - 0.4, FIRST, t) * smooth(last + 0.25, last, t);
+    const mouth = this.spot ??= new THREE.Vector3();
+    maw.getWorldPosition(mouth);
+    mouth.y -= 0.35;
+    mouth.z += 0.8;
+    this.book.worldToLocal(mouth);
+    mouth.y -= TOP;
+    loot.forEach((holder, i) => {
+      const { home, s, turn, gone } = holder.userData;
+      const u = (t - FIRST - i * EACH) / FLY;
+      if (gone) return;
+      if (u <= 0) {
+        // Thrown up by the desk, and trembling as its turn comes.
+        const jump = Math.abs(sin(min(1, t / 0.5) * PI)) * 0.7 * (t < 0.5 ? 1 : 0);
+        const fear = smooth(-1.2, 0, u) * 0.05;
+        holder.position.set(home.x + sin(t * 47 + i) * fear, home.y + jump, home.z);
+        holder.rotation.set(0, turn, sin(t * 39 + i * 2) * fear * 1.4);
+        return;
+      }
+      const e = min(1, u) ** 2.2;
+      const swirl = sin(min(1, u) * PI);
+      holder.position.lerpVectors(home, mouth, e);
+      holder.position.y += swirl * 1.7;
+      holder.position.x += swirl * (home.x < 0 ? -0.8 : 0.8);
+      holder.position.z += swirl * 1.3;
+      holder.rotation.set(-e * 1.2, turn + u * u * 5, e * 2.2);
+      // Long and thin at the very end, as down a drain.
+      const k = s * (1 - 0.93 * smooth(0.45, 1, u));
+      holder.scale.set(k, k * (1 + 0.6 * smooth(0.5, 0.95, u)), k);
+      if (u < 1) return;
+      holder.userData.gone = true;
+      holder.visible = false;
+      c.bite = 1;
+      c.full = (c.full ?? 0) + 1;
+      this.sound.plop();
+      this.bits.burst(mouth.x, mouth.y + TOP, mouth.z, 14, { color: tone(['#ff9a3c', '#ffd98a', '#e8503a'][i % 3]), size: 0.07, speed: 5, lift: 1.2, float: 0.4, span: 0.9 });
+    });
+    c.bite = max(0, (c.bite ?? 0) - dt * 3.2);
+    const gulp = sin(c.bite * PI);
+    maw.scale.set(max(0.001, open * (1.3 - 0.45 * gulp)), max(0.001, open * (1.9 - 1.2 * gulp)), max(0.001, open));
+    const fat = 1 + 0.022 * (c.full ?? 0);
+    pinch.top.scale.set(fat + 0.09 * gulp, 1 - 0.05 * gulp, fat + 0.09 * gulp);
+    pinch.top.rotation.x = 0.16 * open;
+    pinch.arms.forEach((arm, i) => { arm.rotation.x = -1.15 * open; arm.rotation.z += (i ? 1 : -1) * 0.25 * open; });
+    // The seed is thrown clear. It lies in the light at the edge of the page, and he looks right over it.
+    const holder = all.find((h) => h.children[0] === seed);
+    const a = min(1, t / 0.8);
+    const { s } = holder.userData;
+    holder.position.set(0.05 - 4.3 * a, 0.2 + sin(a * PI) * 2.4, 0.75 + 1.25 * a);
+    holder.scale.setScalar(s * (1 + 0.25 * smooth(last + 0.5, last + 1.1, t)));
+    holder.rotation.set(0, 0, a * 6.1);
+    seed.userData.light.scale.setScalar(3.2 + 2.6 * smooth(last + 0.4, last + 1.2, t) + 0.3 * sin(t * 4));
+    if (t > last + 0.6 && !c.missed) { c.missed = true; this.on.say(TAKEN[1]); this.sound.lucky(1); }
+    if (t > last + 2.6 && !c.asked) { c.asked = true; this.sound.stamp(); pinch.reach = 1; this.on.bill(); }
   }
 
   #look(dt) {
@@ -551,14 +638,14 @@ export class Story {
     const wide = min(1, camera.aspect / 1.55);
     const back = (camera.aspect < 1 ? 1.15 : 1) / max(0.42, wide);
     const close = { bloom: camera.aspect < 1 ? 0.9 : 0.74, gifts: camera.aspect < 1 ? 1 : 0.92 }[TALE[this.page]?.scene] ?? 1;
-    this.zoom += ((this.crash?.hit ? 1.02 : close) - this.zoom) * (this.zoom ? min(1, dt * 1.6) : 1);
+    this.zoom += ((this.crash?.hit ? 1.0 : close) - this.zoom) * (this.zoom ? min(1, dt * 1.6) : 1);
     const open = 1 + 0.5 * (1 - smooth(0, 2.2, this.time));
     const far = this.zoom * back * open;
     const sway = sin(this.time * 0.21);
     this.shake = max(0, this.shake - dt * 1.8);
     const jolt = this.shake ** 2 * 0.7;
     camera.position.set(sway * 1.3 + (Math.random() - 0.5) * jolt, 8.6 * far + (Math.random() - 0.5) * jolt, 17.5 * far);
-    camera.lookAt(sway * 0.2, (camera.aspect < 1 ? 1.0 : 1.35) * this.zoom + (this.crash?.hit ? 0.5 : 0) - (camera.aspect < 1 ? 2.5 : 0.75), -0.4);
+    camera.lookAt(sway * 0.2, (camera.aspect < 1 ? 1.0 : 1.35) * this.zoom + (this.crash?.hit ? 1.75 : 0) - (camera.aspect < 1 ? 2.5 : 0.75), -0.4);
     camera.updateProjectionMatrix();
     this.scene.fog.near = 24 * back * this.zoom;
     this.scene.fog.far = 52 * back * open;

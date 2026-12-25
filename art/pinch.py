@@ -22,7 +22,8 @@ ONLY = sys.argv[3:]
 
 # ---- Mr. Pinch ----
 
-SKIN, FLUSH, HAIR = linear('#e3a27c'), linear('#c95e48'), linear('#c9c6cc')
+# Pale and cold: he has not been outside for pleasure in thirty-one years.
+SKIN, FLUSH, HAIR = linear('#cfae9c'), linear('#a8626c'), linear('#b9b6c2')
 COAT, COAT_LIGHT = linear('#271a30'), linear('#46324f')
 VEST, VEST_LIGHT = linear('#1f6b45'), linear('#2f8f5c')
 GOLD = '#e8a62a'
@@ -30,70 +31,110 @@ EYE = (0.088, 1.462, 0.196)
 
 
 def skin_color(p, n):
-    c = SKIN * (1 + 0.10 * wobble(p, 9, 2))
-    nose = math.exp(-(np.linalg.norm((p - (0, 1.385, 0.36)) / (0.075, 0.06, 0.09)) ** 2))
-    cheeks = sum(math.exp(-(np.linalg.norm((p - (s * 0.158, 1.36, 0.17)) / 0.065) ** 2)) for s in (-1, 1))
-    ears = step(0.225, 0.275, abs(p[0])) if 1.33 < p[1] < 1.55 else 0
-    c = mix(c, FLUSH, min(0.8, nose * 0.62 + cheeks * 0.5 + ears * 0.5))
-    tired = sum(math.exp(-(np.linalg.norm((p - (s * 0.088, 1.412, 0.235)) / (0.055, 0.022, 0.06)) ** 2)) for s in (-1, 1))
-    return mix(c, linear('#a0607a'), min(0.5, tired * 0.5))
+    c = SKIN * (1 + 0.08 * wobble(p, 9, 2))
+    nose = math.exp(-(np.linalg.norm((p - (0, 1.402, 0.35)) / (0.075, 0.06, 0.09)) ** 2))
+    cheeks = sum(math.exp(-(np.linalg.norm((p - (s * 0.205, 1.35, 0.19)) / 0.075) ** 2)) for s in (-1, 1))
+    ears = step(0.285, 0.33, abs(p[0])) if 1.36 < p[1] < 1.56 else 0
+    c = mix(c, FLUSH, min(0.8, nose * 0.55 + cheeks * 0.45 + ears * 0.4))
+    # Deep violet round the eyes, where the sleep should have been.
+    dark = sum(math.exp(-(np.linalg.norm((p - (s * EYE[0], EYE[1] - 0.008, 0.25)) / (0.070, 0.056, 0.08)) ** 2)) for s in (-1, 1))
+    return mix(c, linear('#4d3552'), min(0.88, dark * 0.95))
 
 
 def head():
     shape = blend(0.05,
-        egg((0, 1.475, -0.01), (0.232, 0.225, 0.232)),
-        egg((0, 1.335, 0.035), (0.165, 0.155, 0.165)),
-        *both(lambda s: egg((s * 0.125, 1.362, 0.105), (0.082, 0.07, 0.085))),
-        egg((0, 1.222, 0.095), (0.07, 0.05, 0.06)))
-    brow = blend(0.03, shape, stroke([(-0.14, 1.535, 0.165), (0, 1.522, 0.212), (0.14, 1.535, 0.165)], 0.028))
-    sockets = lambda p: np.minimum(*[egg((s * 0.088, 1.462, 0.25), (0.066, 0.05, 0.05))(p) for s in (-1, 1)])
-    face = carve(0.02, brow, sockets)
-    # A long nose that leads the way.
-    face = blend(0.022, face, stroke([(0, 1.495, 0.215), (0, 1.445, 0.285), (0, 1.392, 0.345)], [0.022, 0.034, 0.05]),
-                 *both(lambda s: egg((s * 0.036, 1.383, 0.302), (0.027, 0.024, 0.032))))
-    ear = lambda s: carve(0.012, egg((s * 0.247, 1.432, -0.015), (0.034, 0.078, 0.052)), egg((s * 0.282, 1.437, 0.008), (0.022, 0.05, 0.03)))
-    face = blend(0.015, face, *both(ear), stroke([(0, 1.08, -0.01), (0, 1.25, 0)], 0.068))
-    lip = stroke([(-0.045, 1.272, 0.196), (0, 1.278, 0.208), (0.045, 1.272, 0.196)], 0.014)
+        egg((0, 1.500, -0.015), (0.232, 0.205, 0.232)),
+        egg((0, 1.345, 0.030), (0.255, 0.155, 0.205)),
+        # Jowls that hang past the corners of the mouth.
+        *both(lambda s: egg((s * 0.185, 1.300, 0.105), (0.100, 0.105, 0.115))),
+        egg((0, 1.252, 0.150), (0.085, 0.052, 0.075)))
+    # And under the chin another chin, and another.
+    shape = blend(0.018, shape, stroke([(-0.215, 1.225, 0.02), (-0.13, 1.180, 0.150), (0, 1.165, 0.195), (0.13, 1.180, 0.150), (0.215, 1.225, 0.02)], [0.060, 0.064, 0.066, 0.064, 0.060]))
+    shape = blend(0.014, shape, stroke([(-0.235, 1.165, 0.0), (-0.15, 1.115, 0.150), (0, 1.095, 0.205), (0.15, 1.115, 0.150), (0.235, 1.165, 0.0)], [0.060, 0.062, 0.062, 0.062, 0.060]))
+    # A brow that comes down like a shutter.
+    brow = blend(0.03, shape, stroke([(-0.165, 1.560, 0.150), (-0.05, 1.520, 0.218), (0.05, 1.520, 0.218), (0.165, 1.560, 0.150)], 0.033))
+    sockets = lambda p: np.minimum(*[egg((s * EYE[0], EYE[1], 0.255), (0.064, 0.046, 0.052))(p) for s in (-1, 1)])
+    face = carve(0.022, brow, sockets)
+    face = blend(0.022, face, stroke([(0, 1.500, 0.215), (0, 1.455, 0.275), (0, 1.408, 0.325)], [0.024, 0.038, 0.056]),
+                 *both(lambda s: egg((s * 0.044, 1.395, 0.290), (0.030, 0.026, 0.034))))
+    ear = lambda s: carve(0.012, egg((s * 0.268, 1.452, -0.020), (0.034, 0.074, 0.052)), egg((s * 0.300, 1.457, 0.003), (0.022, 0.048, 0.03)))
+    face = blend(0.015, face, *both(ear))
+    lip = stroke([(-0.075, 1.268, 0.222), (0, 1.282, 0.240), (0.075, 1.268, 0.222)], 0.016)
     face = blend(0.012, face, lip)
-    things = [finish(surface('head', face, (-0.32, 1.05, -0.27), (0.32, 1.74, 0.43), 0.0075, 5200), skin_color, 0.42, 0.22, 0.25)]
-    mouth = wire([(-0.05 + 0.01 * i, 1.291 - 0.012 * ((i - 5) / 5) ** 2, 0.200 + 0.011 * (1 - ((i - 5) / 5) ** 2)) for i in range(11)], 0.006, '#6b2430', 0.3, 6)
-    things.append(mouth)
+    things = [finish(surface('head', face, (-0.36, 1.00, -0.29), (0.36, 1.74, 0.43), 0.0080, 8500), skin_color, 0.46, 0.18, 0.18)]
+    # No smile, and no frown. Nothing.
+    things.append(wire([(-0.088 + 0.0176 * i, 1.297 - 0.020 * abs((i - 5) / 5) ** 2.2, 0.232 - 0.020 * ((i - 5) / 5) ** 2) for i in range(11)], 0.0065, '#3f1826', 0.3, 6))
     for s in (-1, 1):
         x, y, z = s * EYE[0], EYE[1], EYE[2]
-        look = Vector((-s * 0.05, -0.03, 1)).normalized()
-
-        def white(p, n, c=np.array((x, y, z))):
-            d = (p - c) / 0.052
-            a = d @ np.array(look)
-            if a > 0.955: return linear('#15101c')
-            if a > 0.80: return mix(linear('#1f6f8a'), linear('#4fb3c4'), step(0.95, 0.8, a))
-            if a > 0.775: return linear('#17404f')
-            return linear('#fbf6ee')
-        # Rings run round the iris, so its edge stays clean.
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=36, ring_count=48, radius=0.052)
-        eye = bpy.context.object
-        eye.data.transform(Matrix.Translation((x, y, z)) @ Vector((0, 0, 1)).rotation_difference(look).to_matrix().to_4x4())
-        things.append(finish(eye, white, 0.97))
-        things.append(ball((x + 0.012, y + 0.016, z + 0.0495), 0.0075, '#ffffff', 1, 8))
-        # Lids that have seen thirty-one years of forms.
-        for top, cut in ((True, 0.30), (False, -0.62)):
-            bpy.ops.mesh.primitive_uv_sphere_add(segments=28, ring_count=18, radius=0.0575)
+        for top, cut in ((True, 0.20), (False, -0.52)):
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=30, ring_count=20, radius=0.0580)
             lid = bpy.context.object
             lid.data.transform(Matrix.Rotation(-math.pi / 2, 4, 'X'))
-            slope = Vector((s * (0.22 if top else -0.1), 1 if top else -1, 0.10 if top else 0)).normalized()
+            slope = Vector((s * (-0.26 if top else 0.12), 1 if top else -1, 0.10 if top else 0)).normalized()
             bpy.ops.object.mode_set(mode='EDIT')
             bpy.ops.mesh.select_all(action='SELECT')
-            bpy.ops.mesh.bisect(plane_co=slope * (0.0575 * (cut if top else -cut)), plane_no=slope, clear_inner=True)
+            bpy.ops.mesh.bisect(plane_co=slope * (0.0580 * (cut if top else -cut)), plane_no=slope, clear_inner=True)
             bpy.ops.object.mode_set(mode='OBJECT')
-            modify(lid, 'SOLIDIFY', thickness=0.0055, offset=-1)
+            modify(lid, 'SOLIDIFY', thickness=0.0060, offset=-1)
             lid.data.transform(Matrix.Translation((x, y, z)))
-            things.append(finish(lid, lambda p, n: mix(SKIN, FLUSH, 0.28) * 0.95, 0.4, 0.15, 0.2))
-    # Glasses that slid down long ago.
+            things.append(finish(lid, lambda p, n: mix(SKIN, linear('#4d3552'), 0.62), 0.45, 0.12, 0.1))
+    # One gold monocle on a chain. The other eye does not need help.
+    c = np.array((EYE[0] + 0.002, EYE[1] - 0.004, 0.272))
+    ring = [c + (math.cos(a) * 0.064, math.sin(a) * 0.060, -0.35 * abs(math.cos(a) * 0.064) ** 1.4 * (1 if math.cos(a) > 0 else 0.3)) for a in np.linspace(0, TAU, 44, endpoint=False)]
+    things.append(wire(ring, 0.0082, GOLD, 0.95, 8, True))
+    line = [(0.150, 1.452, 0.250), (0.205, 1.38, 0.262), (0.245, 1.27, 0.235), (0.262, 1.16, 0.205), (0.235, 1.05, 0.250), (0.185, 0.99, 0.318)]
+    curve = [np.array(line[int(i)]) * (1 - i % 1) + np.array(line[min(5, int(i) + 1)]) * (i % 1) for i in np.linspace(0, 5, 44)]
+    things.append(wire(curve, [0.0050 if i % 2 else 0.0030 for i in range(44)], GOLD, 0.95, 5))
+    return things
+
+
+def eyes(cold):
+    """Two black holes with a coin at the bottom of each. Or, once somebody has been kind to him, eyes."""
+    things = []
     for s in (-1, 1):
-        ring = [(s * 0.079 + math.cos(a) * 0.055, 1.418 + max(-1, min(0.42, math.sin(a))) * 0.047, 0.286 - 0.2 * abs(math.cos(a) * 0.055 + 0.03 * 1) ** 1.5) for a in np.linspace(0, TAU, 40, endpoint=False)]
-        things.append(wire(ring, 0.0052, GOLD, 0.92, 6, True))
-        things.append(wire([(s * 0.133, 1.432, 0.272), (s * 0.19, 1.442, 0.20), (s * 0.236, 1.452, 0.10), (s * 0.250, 1.462, 0.02)], 0.0045, GOLD, 0.92, 6))
-    things.append(wire([(-0.026, 1.436, 0.285), (-0.014, 1.447, 0.305), (0, 1.451, 0.312), (0.014, 1.447, 0.305), (0.026, 1.436, 0.285)], 0.005, GOLD, 0.92, 6))
+        x, y, z = s * EYE[0], EYE[1], EYE[2]
+        look = Vector((-s * 0.04, -0.03, 1)).normalized()
+
+        def tone(p, n, c=np.array((x, y, z))):
+            a = ((p - c) / 0.052) @ np.array(look)
+            if cold:
+                if a > 0.972: return linear('#ffd27a')
+                if a > 0.945: return linear('#8a5a18')
+                return linear('#07050a')
+            if a > 0.945: return linear('#15101c')
+            if a > 0.78: return mix(linear('#1f6f8a'), linear('#58c0cf'), step(0.94, 0.78, a))
+            if a > 0.75: return linear('#17404f')
+            return linear('#fbf6ee')
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=36, ring_count=56, radius=0.052)
+        eye = bpy.context.object
+        eye.data.transform(Matrix.Translation((x, y, z)) @ Vector((0, 0, 1)).rotation_difference(look).to_matrix().to_4x4())
+        things.append(finish(eye, tone, 0.80 if cold else 0.97))
+        # Brows: down in the middle, or up in the middle.
+        lift = lambda i: 0.0085 * i if cold else 0.030 + 0.012 * math.sin(i / 6 * 2.6) - 0.0050 * i
+        ends = lambda i: 0.0105 * i if cold else 0.034 + 0.012 * math.sin(i / 6 * 2.6) - 0.0065 * i
+        tufts = [stroke([(s * (0.026 + i * 0.020), 1.516 + lift(i), 0.258 - (i / 6) ** 2 * 0.052), (s * (0.060 + i * 0.023), 1.534 + ends(i), 0.262 - (i / 6) ** 2 * 0.070)], [0.0165, 0.0075]) for i in range(7)]
+        things.append(finish(surface('brow', blend(0.004, *tufts), (min(0, s * 0.24), 1.47, 0.12), (max(0, s * 0.24), 1.66, 0.30), 0.0042, 900), hair_color, 0.45, 0.25))
+        if not cold:
+            things.append(ball((x + 0.012, y + 0.014, z + 0.0495), 0.0085, '#ffffff', 1, 8))
+    return things
+
+
+def maw():
+    """How wide he can open it, when there is something to take. It sits over the mouth and opens downwards from (0, 1.30)."""
+    def rim(k, r):
+        return [(math.sin(a) * 0.150 * k, 1.205 + math.cos(a) * 0.098 * k, 0.262 - 0.055 * math.sin(a) ** 2 - (0.05 if math.cos(a) < 0 else 0.0) * math.cos(a) ** 2 + r) for a in np.linspace(0, TAU, 44, endpoint=False)]
+    things = [wire(rim(1, 0), 0.021, lambda p, n: mix(SKIN, FLUSH, 0.75), 0.6, 9, True)]
+    hole = rim(1, 0.004)
+    verts = [(0, 1.205, 0.246)] + [tuple(np.array(hole[i]) * (0.5, 1, 1) + (0, (1.205 - hole[i][1]) * 0.5, -0.003)) for i in range(44)] + hole
+    faces = [(0, 1 + i, 1 + (i + 1) % 44) for i in range(44)] + [(1 + i, 45 + i, 45 + (i + 1) % 44, 1 + (i + 1) % 44) for i in range(44)]
+    dark = make('hole', verts, faces)
+    if sum(p.normal.z for p in dark.data.polygons) < 0: dark.data.flip_normals()
+    things.append(finish(dark, lambda p, n: mix(linear('#12040c'), linear('#5a1526'), step(0.03, 0.15, math.hypot(p[0], (p[1] - 1.205) * 1.5))), 0.4))
+    things.append(ball((0, 1.142, 0.246), 0.062, '#b8465a', 0.75, 18, (1.25, 0.52, 0.42)))
+    for i in range(6):
+        x = (i - 2.5) * 0.040
+        top = 1.205 + 0.098 * math.sqrt(max(0, 1 - (x / 0.150) ** 2))
+        things.append(ball((x, top - 0.024, 0.262 - 0.055 * (x / 0.15) ** 2), 0.022, GOLD if i == 3 else '#f3ead2', 0.95 if i == 3 else 0.85, 12, (0.88, 1.25, 0.5)))
     return things
 
 
@@ -109,16 +150,11 @@ def hair():
         locks = []
         for i in range(5):
             f = i / 4
-            locks.append(stroke([(s * 0.008, 1.337 - f * 0.012, 0.262 - f * 0.018), (s * 0.055, 1.332 - f * 0.026, 0.262 - f * 0.018), (s * 0.108, 1.300 - f * 0.012, 0.226 - f * 0.012),
-                                 (s * 0.160, 1.292 + f * 0.004, 0.186), (s * 0.198, 1.318 + f * 0.004, 0.168), (s * 0.203, 1.346, 0.172), (s * 0.184, 1.352, 0.180)],
+            locks.append(stroke([(s * 0.008, 1.345 - f * 0.012, 0.276 - f * 0.014), (s * 0.060, 1.338 - f * 0.026, 0.276 - f * 0.014), (s * 0.125, 1.312 - f * 0.012, 0.262 - f * 0.012),
+                                 (s * 0.200, 1.310 + f * 0.004, 0.240), (s * 0.262, 1.345 + f * 0.004, 0.205), (s * 0.292, 1.398, 0.190), (s * 0.276, 1.422, 0.200)],
                                 [0.017, 0.022, 0.018, 0.0125, 0.0095, 0.0075, 0.005]))
         return blend(0.0025, *locks)
-    things.append(finish(surface('moustache', lambda p: soft(half(-1)(p), half(1)(p), 0.006), (-0.24, 1.25, 0.12), (0.24, 1.38, 0.31), 0.0042, 3000), hair_color, 0.45, 0.25))
-    # Eyebrows, both doubtful.
-    for s in (-1, 1):
-        lift = 0.012 if s > 0 else 0
-        tufts = [stroke([(s * (0.03 + i * 0.019), 1.522 + lift * 1.2 + 0.013 * math.sin(i / 6 * 3), 0.238 - (i / 6) ** 2 * 0.05), (s * (0.058 + i * 0.021), 1.541 + lift + 0.016 * math.sin(i / 6 * 3) - i * 0.0018, 0.246 - (i / 6) ** 2 * 0.066)], [0.0135, 0.0065]) for i in range(7)]
-        things.append(finish(surface('brow', blend(0.004, *tufts), (min(s * 0.0, s * 0.22), 1.49, 0.12), (max(s * 0.0, s * 0.22), 1.60, 0.28), 0.0042, 900), hair_color, 0.45, 0.25))
+    things.append(finish(surface('moustache', lambda p: soft(half(-1)(p), half(1)(p), 0.006), (-0.33, 1.25, 0.12), (0.33, 1.46, 0.33), 0.0046, 3600), hair_color, 0.45, 0.25))
     # Tufts over the ears, and what is left at the back.
     locks = []
     for i in range(23):
@@ -129,7 +165,7 @@ def hair():
         base = np.array((0, 0, -0.005))
         locks.append(stroke([tuple(base + out * 0.222 + (0, 1.56 - 0.01 * math.sin(i), 0)), tuple(base + out * 0.252 + (0, 1.47, 0)), tuple(base + out * 0.243 + (0, 1.37 - 0.02 * side, 0)), tuple(base + out * (0.225 + flick) + (0, 1.305 + 0.022 * math.sin(i * 1.7), 0))], [0.022, 0.033, 0.029, 0.007]))
     for s in (-1, 1):  # sideburns
-        locks.append(stroke([(s * 0.222, 1.53, 0.05), (s * 0.226, 1.44, 0.075), (s * 0.196, 1.345, 0.10), (s * 0.186, 1.30, 0.12)], [0.018, 0.024, 0.026, 0.008]))
+        locks.append(stroke([(s * 0.228, 1.54, 0.05), (s * 0.254, 1.44, 0.070), (s * 0.278, 1.345, 0.085), (s * 0.276, 1.27, 0.10)], [0.018, 0.026, 0.032, 0.010]))
     things.append(finish(surface('hair', blend(0.007, *locks), (-0.36, 1.24, -0.36), (0.36, 1.62, 0.17), 0.008, 5200), hair_color, 0.4, 0.25))
     # Seven hairs, combed with care.
     for i in range(7):
@@ -143,78 +179,89 @@ def hair():
 
 
 def torso():
-    belly = blend(0.06, egg((0, 1.06, 0), (0.172, 0.125, 0.135)), egg((0, 0.90, 0.022), (0.198, 0.19, 0.172)), egg((0, 0.75, 0.0), (0.186, 0.12, 0.152)))
+    """As wide as he is tall, near enough, and every bit of it buttoned."""
+    belly = blend(0.09, egg((0, 1.02, -0.01), (0.300, 0.150, 0.225)), egg((0, 0.775, 0.055), (0.500, 0.335, 0.430)), egg((0, 0.550, 0.0), (0.410, 0.170, 0.340)))
     def vest_color(p, n):
-        stripe = 0.5 + 0.5 * math.sin(p[0] * 150)
+        stripe = 0.5 + 0.5 * math.sin(p[0] * 95)
         return mix(VEST, VEST_LIGHT, step(0.55, 0.9, stripe)) * (1 + 0.1 * wobble(p, 20, 1))
-    things = [finish(surface('vest', belly, (-0.25, 0.6, -0.2), (0.25, 1.22, 0.24), 0.01, 2200), vest_color, 0.35, 0.3)]
-    # The coat hangs over it, open in front, with tails behind.
-    shoulders = blend(0.05, belly, *both(lambda s: egg((s * 0.185, 1.105, -0.005), (0.075, 0.062, 0.075))), stroke([(0, 0.86, -0.06), (0, 0.66, -0.06)], [0.17, 0.185]))
+    things = [finish(surface('vest', belly, (-0.56, 0.34, -0.46), (0.56, 1.20, 0.54), 0.0170, 5200), vest_color, 0.42, 0.3)]
+    shoulders = blend(0.06, belly, *both(lambda s: egg((s * 0.300, 1.085, -0.015), (0.105, 0.082, 0.100))))
 
     def coat(p):
         x, y, z = p[..., 0], p[..., 1], p[..., 2]
-        shell = shoulders(p) - 0.022
-        # Narrow at the top button, wide below it.
-        gap = np.where(y > 0.93, 0.045 + np.clip(y - 0.93, 0, 1) * 0.42, 0.045 + np.clip(0.93 - y, 0, 1) * 0.75)
+        shell = shoulders(p) - 0.026
+        # It has not met in the middle since 1998.
+        gap = np.where(y > 0.98, 0.085 + np.clip(y - 0.98, 0, 1) * 0.35, 0.085 + np.clip(0.98 - y, 0, 1) * 0.62)
         front = np.where(z > -0.02, gap - np.abs(x), -0.05)
-        tails = stroke([(-0.095, 0.72, -0.125), (-0.10, 0.52, -0.155), (-0.09, 0.38, -0.165)], [0.075, 0.066, 0.05])(p)
-        tails = np.minimum(tails, stroke([(0.095, 0.72, -0.125), (0.10, 0.52, -0.155), (0.09, 0.38, -0.165)], [0.075, 0.066, 0.05])(p))
-        # Tails are cloth, not cushions.
-        flat = np.abs(z + 0.10 + (0.72 - y) * 0.16) - 0.030
+        tails = np.minimum(*[stroke([(s * 0.19, 0.62, -0.285), (s * 0.20, 0.44, -0.320), (s * 0.17, 0.24, -0.335)], [0.140, 0.115, 0.075])(p) for s in (-1, 1)])
+        flat = np.abs(z + 0.245 + (0.62 - y) * 0.16) - 0.034
         tails = -soft(-tails, -flat, 0.012)
-        whole = soft(shell, tails, 0.02)
-        whole = -soft(-whole, -(0.655 - y - np.clip(-z, 0, 1) * 1.6), 0.012)
-        return -soft(-whole, -front, 0.012)
+        whole = soft(shell, tails, 0.03)
+        whole = -soft(-whole, -(0.450 - y - np.clip(-z, 0, 1) * 1.4), 0.014)
+        return -soft(-whole, -front, 0.014)
 
     def cloth(p, n):
-        fold = 0.5 + 0.5 * wobble((p[0], p[1] * 0.5, p[2]), 10, 4)
-        return mix(COAT, COAT_LIGHT, 0.15 + 0.6 * fold)
-    things.append(finish(surface('coat', coat, (-0.32, 0.3, -0.27), (0.32, 1.23, 0.26), 0.0085, 6200), cloth, 0.22, 0.55))
-    front = lambda x, y: float(max((z for z in np.arange(0.05, 0.26, 0.004) if belly(np.array((x, y, z))) < 0), default=0.05))
-    for s in (-1, 1):  # lapels, in satin
-        lapel = [(s * 0.052, 0.94), (s * 0.085, 1.0), (s * 0.122, 1.07), (s * 0.112, 1.135), (s * 0.082, 1.185)]
-        line = [(x, y, front(x, y) + 0.016) for x, y in lapel]
-        flat = surface('lapel', blend(0.012, stroke(line, [0.014, 0.027, 0.038, 0.030, 0.022])), (-0.2, 0.9, 0.02), (0.2, 1.23, 0.24), 0.007, 800)
-        things.append(finish(flat, '#4a3058', 0.7, 0.1))
-    # Shirt, wing collar and a tie knotted once, in 1994.
-    collar = [(0.080 + 0.012 * step(1.19, 1.255, y), y) for y in np.linspace(1.165, 1.252, 6)] + [(0.083, 1.254), (0.072, 1.245)]
-    things.append(lathe(collar, 30, '#fbf7ef', 0.3, (0, 0, 0.0), 0.1))
+        fold = 0.5 + 0.5 * wobble((p[0], p[1] * 0.5, p[2]), 8, 4)
+        return mix(COAT, COAT_LIGHT, 0.12 + 0.6 * fold)
+    things.append(finish(surface('coat', coat, (-0.60, 0.13, -0.52), (0.60, 1.24, 0.58), 0.0145, 9000), cloth, 0.30, 0.5))
+    front = lambda x, y: float(max((z for z in np.arange(0.02, 0.56, 0.004) if belly(np.array((x, y, z))) < 0), default=0.02))
+    # A collar of fur, from something else he took.
+    tufts = []
     for s in (-1, 1):
-        wing = make('wing', [(s * 0.004, 1.25, 0.093), (s * 0.052, 1.253, 0.080), (s * 0.058, 1.195, 0.105), (s * 0.018, 1.185, 0.122)], [(0, 1, 2, 3)])
-        modify(wing, 'SOLIDIFY', thickness=0.007)
-        things.append(finish(wing, '#fffdf6', 0.3))
-    y0 = 1.135
-    shirt = surface('shirt', blend(0.02, egg((0, 1.10, front(0, 1.10) - 0.018), (0.075, 0.10, 0.03))), (-0.1, 0.98, 0.05), (0.1, 1.22, 0.2), 0.008, 500)
-    things.append(finish(shirt, '#f8f3ea', 0.25, 0.1))
-    tie = blend(0.008, egg((0, 1.172, 0.128), (0.026, 0.022, 0.018)), stroke([(0, 1.155, 0.135), (0, 1.09, front(0, 1.09) + 0.016), (0, 1.0, front(0, 1.0) + 0.012), (0, 0.965, front(0, 0.965) + 0.006)], [0.014, 0.024, 0.032, 0.012]))
-    things.append(finish(surface('tie', tie, (-0.06, 0.93, 0.08), (0.06, 1.21, 0.24), 0.006, 900), lambda p, n: linear('#b3202c') if math.sin((p[1] + p[0] * 0.8) * 170) > -0.35 else linear('#e9b44a'), 0.6, 0.2))
-    for y in (0.93, 0.875, 0.82, 0.765):
-        things.append(ball((0, y, front(0, y) + 0.004), 0.0125, GOLD, 0.92, 12, (1, 1, 0.55)))
-    # The watch he is never late by.
-    chain = [(x, 0.842 - 0.045 * math.sin((x - 0.012) / 0.105 * math.pi), front(x, 0.82) + 0.012) for x in np.linspace(0.012, 0.117, 13)]
-    things.append(wire(chain, [0.0062 if i % 2 else 0.0042 for i in range(13)], GOLD, 0.95, 6))
-    things.append(ball((0.120, 0.838, front(0.12, 0.838) + 0.008), 0.021, GOLD, 0.95, 16, (1, 1, 0.5)))
-    # A folded handkerchief.
-    things.append(finish(surface('square', blend(0.004, *[stroke([(-0.135 + i * 0.014, 1.0, 0.150 - i * -0.004), (-0.14 + i * 0.017, 1.034 + (i % 2) * 0.012, 0.150 - i * -0.004)], [0.011, 0.004]) for i in range(4)]), (-0.18, 0.97, 0.1), (-0.05, 1.07, 0.2), 0.005, 400), '#fff8ea', 0.2))
+        for i in range(17):
+            t = i / 16
+            x, y = s * (0.105 + 0.155 * math.sin(t * math.pi * 0.62)), 0.84 + 0.335 * t
+            z = front(x, y) + 0.030 if t < 0.72 else mix(front(x, y) + 0.030, -0.03, (t - 0.72) / 0.28)
+            if t > 0.75: x = s * (0.255 + 0.02 * math.sin(i))
+            for k in range(3):
+                a = i * 2.4 + k * 2.09
+                tufts.append(stroke([(x, y, z), (x + 0.045 * math.cos(a), y - 0.030 + 0.030 * math.sin(a), z + 0.014)], [0.042, 0.011]))
+    for i in range(15):
+        a = math.pi + (i + 0.5) / 15 * math.pi
+        x, z = math.cos(a) * 0.262, math.sin(a) * 0.215 - 0.02
+        tufts += [stroke([(x, 1.165, z), (x * (1.16 + 0.05 * k), 1.12 - 0.02 * k, z * 1.16)], [0.046, 0.012]) for k in (0, 1)]
+    fur = lambda p, n: mix(linear('#6d5a72'), linear('#cfc3cf'), 0.5 + 0.5 * wobble((p[0], p[1] * 0.6, p[2]), 50, 2))
+    things.append(finish(surface('fur', blend(0.006, *tufts), (-0.40, 0.76, -0.34), (0.40, 1.26, 0.56), 0.0090, 8500), fur, 0.15, 0.7, 0.2))
+    # Shirt front, and a tie that has to go the long way round.
+    shirt = surface('shirt', lambda p: np.maximum(belly(p) - 0.008, np.maximum(np.abs(p[..., 0]) - 0.15 * np.clip((p[..., 1] - 0.88) / 0.2, 0, 1), np.maximum(0.88 - p[..., 1], -p[..., 2]))), (-0.2, 0.86, 0.0), (0.2, 1.18, 0.52), 0.010, 1200)
+    things.append(finish(shirt, '#efe8de', 0.25, 0.1))
+    spots = [(0, 1.050), (0, 1.00), (0, 0.93), (0, 0.85), (0, 0.79), (0, 0.755)]
+    tie = blend(0.008, egg((0, 1.055, front(0, 1.055) + 0.030), (0.036, 0.030, 0.024)), stroke([(x, y, front(x, y) + 0.014) for x, y in spots], [0.018, 0.026, 0.036, 0.044, 0.030, 0.010]))
+    things.append(finish(surface('tie', tie, (-0.08, 0.72, 0.1), (0.08, 1.10, 0.56), 0.008, 1300), lambda p, n: linear('#8f1626') if math.sin((p[1] + p[0] * 0.8) * 130) > -0.35 else linear('#e9b44a'), 0.7, 0.2))
+    # Buttons, all of them holding on for dear life.
+    for y in (0.68, 0.59, 0.50):
+        for s in (-1, 1):
+            things.append(ball((s * 0.055, y, front(s * 0.055, y) + 0.005), 0.019, GOLD, 0.95, 14, (1, 1, 0.55)))
+    # A chain you could moor a boat with.
+    for s in (-1, 1):
+        chain = [(s * x, 0.665 - 0.085 * math.sin((x - 0.05) / 0.17 * math.pi), front(s * x, 0.65) + 0.020) for x in np.linspace(0.05, 0.22, 15)]
+        things.append(wire(chain, [0.0125 if i % 2 else 0.0080 for i in range(15)], GOLD, 0.97, 7))
+    things.append(ball((-0.225, 0.662, front(-0.225, 0.662) + 0.020), 0.040, GOLD, 0.97, 20, (1, 1, 0.45)))
     return things
 
 
 def sleeve():
     """One arm, hanging: sleeve, cuff, and a hand made for holding forms."""
-    cloth = blend(0.02, stroke([(0, -0.01, 0), (0.004, -0.17, -0.012), (0, -0.315, 0.012)], [0.068, 0.056, 0.060]), egg((0, -0.17, 0.02), (0.05, 0.03, 0.045)))
+    cloth = blend(0.02, stroke([(0, -0.01, 0), (0.004, -0.17, -0.012), (0, -0.315, 0.012)], [0.098, 0.084, 0.076]), egg((0, -0.13, 0.02), (0.085, 0.06, 0.080)))
 
     def folds(p, n):
         f = 0.5 + 0.5 * math.sin(p[1] * 70 + p[2] * 30) * math.exp(-((p[1] + 0.17) / 0.07) ** 2)
         return mix(COAT, COAT_LIGHT, 0.1 + 0.5 * f)
-    things = [finish(surface('sleeve', cloth, (-0.1, -0.4, -0.1), (0.1, 0.09, 0.1), 0.009, 1300), folds, 0.22, 0.55)]
-    things.append(lathe([(0.03, -0.32), (0.052, -0.322), (0.055, -0.33), (0.054, -0.372), (0.048, -0.376), (0.03, -0.37)], 22, '#fffaf0', 0.25, (0, 0, 0.012)))
-    things.append(ball((0.054, -0.35, 0.012), 0.009, GOLD, 0.95, 10))
-    fingers = [stroke([(0.004, -0.435, 0.052 - i * 0.024), (0.010, -0.472 - 0.006 * math.sin(i + 0.6), 0.056 - i * 0.026), (-0.006, -0.503 - 0.010 * math.sin(i * 0.9 + 0.5), 0.054 - i * 0.025)], [0.0165, 0.0152, 0.0115]) for i in range(4)]
-    hand = blend(0.010, egg((0, -0.415, 0.014), (0.026, 0.045, 0.046)), stroke([(0, -0.36, 0.012), (0, -0.40, 0.012)], [0.030, 0.034]), *fingers,
+    things = [finish(surface('sleeve', cloth, (-0.13, -0.42, -0.13), (0.13, 0.12, 0.13), 0.010, 1700), folds, 0.22, 0.55)]
+    things.append(lathe([(0.03, -0.32), (0.070, -0.322), (0.074, -0.33), (0.072, -0.382), (0.064, -0.387), (0.03, -0.38)], 22, '#fffaf0', 0.25, (0, 0, 0.012)))
+    things.append(ball((0.073, -0.355, 0.012), 0.013, GOLD, 0.95, 10))
+    fingers = [stroke([(0.004, -0.435, 0.052 - i * 0.024), (0.010, -0.472 - 0.006 * math.sin(i + 0.6), 0.056 - i * 0.026), (-0.006, -0.503 - 0.010 * math.sin(i * 0.9 + 0.5), 0.054 - i * 0.025)], [0.0205, 0.0190, 0.0125]) for i in range(4)]
+    hand = blend(0.010, egg((0, -0.418, 0.014), (0.036, 0.050, 0.056)), stroke([(0, -0.36, 0.012), (0, -0.40, 0.012)], [0.030, 0.034]), *fingers,
                  stroke([(-0.006, -0.398, 0.045), (-0.018, -0.425, 0.078), (-0.020, -0.455, 0.084)], [0.018, 0.0165, 0.0125]))
     def tone(p, n):
         return mix(SKIN, FLUSH, 0.12 + 0.35 * step(-0.47, -0.51, p[1]))
     things.append(finish(surface('hand', hand, (-0.07, -0.55, -0.07), (0.07, -0.33, 0.12), 0.0052, 2200), tone, 0.4, 0.2, 0.25))
+    # A ring for every ranch, and he is running out of fingers.
+    for i in (0, 1, 3):
+        a = 0.462
+        z = 0.055 - i * 0.0255
+        things.append(lathe([(0.0195, -a - 0.007), (0.0235, -a - 0.004), (0.0235, -a + 0.004), (0.0195, -a + 0.007)], 18, GOLD, 0.97, (0.008, 0, z)))
+        things.append(ball((0.033, -a, z), 0.0095, ['#c3202c', '#2fb36b', '', '#7a4fd0'][i], 1, 10))
     return things
 
 
@@ -408,7 +455,7 @@ def desk():
 
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
-for name, build, reach, floor in (('pinch-body', lambda: head() + hair() + torso(), 0.14, None), ('pinch-arm', sleeve, 0.08, None), ('pinch-leg', leg, 0.12, -0.62), ('pinch-hat', hat, 0.2, None), ('desk', desk, 0.22, 0.0)):
+for name, build, reach, floor in (('pinch-body', lambda: head() + hair() + torso(), 0.14, None), ('pinch-cold', lambda: eyes(True), 0.04, None), ('pinch-warm', lambda: eyes(False), 0.04, None), ('pinch-maw', maw, 0.06, None), ('pinch-arm', sleeve, 0.08, None), ('pinch-leg', leg, 0.12, -0.62), ('pinch-hat', hat, 0.2, None), ('desk', desk, 0.22, 0.0)):
     if ONLY and name not in ONLY:
         continue
     things = build()

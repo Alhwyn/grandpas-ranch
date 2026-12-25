@@ -25,8 +25,8 @@ import { Kitchen } from './kitchen.js';
 import { newWish, fits, wishText, wishStory } from './wishes.js';
 import { items, light, cropMesh, cropMaterial } from './produce.js';
 import { Pace } from './pace.js';
-import { CRATES, Person, can, trowel, basketShape, coin } from './ranch.js';
-import { hand, mesh, sculpture } from './models.js';
+import { CRATES, Person, coin } from './ranch.js';
+import { mesh, sculpture } from './models.js';
 import { Player } from './player.js';
 import { Bits, Pickups, Sound, Music } from './effects.js';
 import { World } from './world.js';
@@ -104,25 +104,27 @@ let aimed = null;
 
 const tools = {};
 {
-  const right = (thing, at) => {
+  // Your arm is modeled once, closed round a handle that runs up through (0, 0, 0), see art/hands.py.
+  const held = (geometry) => { const m = sculpture(geometry); m.castShadow = m.receiveShadow = false; return m; };
+  const right = (thing, pose = {}) => {
     const group = new THREE.Group();
-    const fist = hand('right');
+    const fist = held(art.arm);
+    fist.position.set(...(pose.at ?? [0, 0, 0]));
+    fist.rotation.set(...(pose.turn ?? [0, 0, 0]));
     group.add(thing, fist);
-    if (at) { fist.position.set(...at); fist.rotation.x = Math.PI / 2; fist.scale.y = -1; }
     group.visible = false;
     camera.add(group);
     return group;
   };
-  const bare = (g) => { const m = mesh(g); m.castShadow = m.receiveShadow = false; return m; };
-  tools.plant = right(bare(trowel()));
-  tools.water = right(bare(can()), [0, 0.29, 0.02]);
-  tools.seed = right(lastSeed(0.11), [0, -0.055, 0.02]);
+  tools.plant = right(held(art['held-trowel']));
+  tools.water = right(held(art['held-can']), { at: [0, 0.2, 0.205], turn: [-0.6, 0, 0] });
+  tools.seed = right(lastSeed(0.11), { at: [0, -0.055, 0.02] });
   tools.basket = new THREE.Group();
-  const left = hand('left');
-  left.position.set(0, 0.33, 0);
-  left.rotation.x = Math.PI / 2;
-  left.scale.y = -1;
-  tools.basket.add(bare(basketShape()), left);
+  const left = held(art.arm);
+  left.position.set(-0.03, 0.33, 0);
+  left.scale.x = -1;
+  left.rotation.z = -Math.PI / 2;
+  tools.basket.add(held(art['held-basket']), left);
   tools.load = CROPS.map(({ id }) => { const m = cropMesh(items[id], 12, firm); m.castShadow = m.receiveShadow = false; tools.basket.add(m); return m; });
   camera.add(tools.basket);
 }
@@ -921,6 +923,7 @@ const story = new Story(renderer, sound, {
     $('#turn-page').classList.remove('on');
   },
   bill() {
+    $('#told').replaceChildren();
     $('#bill').hidden = false;
     $('#sign').textContent = 'Sign here';
   },
@@ -1680,7 +1683,7 @@ function poseHands(dt) {
   tools.plant.rotation.set(-0.5 - g * 1.25, 0.25, 0.22);
   tools.water.position.set(0.36 - g * 0.1, -0.6 + sway + g * 0.1, -0.8);
   tools.water.rotation.set(0.05 - g * 0.75, 0.14, 0);
-  tools.basket.position.set(-0.56, -0.62 - sway + g * 0.03, -0.98);
+  tools.basket.position.set(-0.55, -0.57 - sway + g * 0.03, -0.98);
   tools.basket.rotation.set(0.3, 0.45, 0.03);
 }
 
@@ -1927,7 +1930,7 @@ renderer.setAnimationLoop((now) => {
 
 // Lets a test script advance the game without waiting for real time.
 if (import.meta.env.DEV) {
-  window.__game = {
+  window.__game = { held: hold,
     game, seen, player, garden, input, renderer, camera, world, visitors, team, crowd, folk, pets, speak, kitchen, cook, basket, stock, tick, play, letter, takeOff, land, story, tellStory, endStory, sign, tree, wake, paid, offers, pictures, scene, THREE,
     openBook, buy: shopFor, openShop, look, choose, drawStock, hasCrew, ready,
     get playing() { return playing; },

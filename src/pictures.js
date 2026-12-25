@@ -44,7 +44,7 @@ export function takePictures(renderer) {
   for (const { id } of EGGS) all[id] = { model: group(sculpture(art[id])), from: [0.3, 0.2, 1], near: 3 };
   const taxman = new Person(1, 'taxman');
   taxman.animate(0, 0);
-  all.taxman = { model: taxman, from: [0.35, 0.05, 1], near: 1.35, up: 0.52 };
+  all.taxman = { model: taxman, from: [0.30, 0.02, 1], near: 1.12, up: 0.36 };
   const shop = stand();
   shop.userData.broken.visible = false;
   shop.userData.tables.forEach((table) => table.removeFromParent());

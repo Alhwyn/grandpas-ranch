@@ -264,9 +264,9 @@ function parts(n, job) {
   const key = `${n % LOOKS}-${job ?? ''}`;
   if (made.has(key)) return made.get(key);
   let set;
-  if (job === 'taxman' || job === 'guest') { // Mr. Pinch, see art/pinch.py. A guest has taken his hat off.
+  if (job === 'taxman' || job === 'paid' || job === 'guest') { // Mr. Pinch, see art/pinch.py. Once he is paid there is somebody in there. A guest has taken his hat off.
     const both = (...names) => ['', '-far'].map((end) => join(names.map((name) => art[name + end])));
-    set = { body: job === 'guest' ? both('pinch-body') : both('pinch-body', 'pinch-hat'), leg: both('pinch-leg'), arm: both('pinch-arm'), wide: 0.235 };
+    set = { body: { taxman: both('pinch-body', 'pinch-cold', 'pinch-hat'), paid: both('pinch-body', 'pinch-warm', 'pinch-hat'), guest: both('pinch-body', 'pinch-warm') }[job], leg: both('pinch-leg'), arm: both('pinch-arm'), wide: 0.385, splay: 0.62 };
   } else if (SPECIAL[job]) {
     const { face, skin, eyes, hair: [style, hair], more, coat, legs, wear = 'coat' } = SPECIAL[job];
     const both = (list) => ['', '-far'].map((end) => join(list.map(([name, hex]) => piece(name, hex, end))));
@@ -327,7 +327,8 @@ export class Person extends THREE.Group {
 
   constructor(n, job) {
     super();
-    const { body, leg, arm, wide } = parts(n, job);
+    const { body, leg, arm, wide, splay = 0.16 } = parts(n, job);
+    this.splay = splay; // how far the arms stand off, to get round a belly
     this.body = figure(body);
     this.legs = [-1, 1].map((s) => { const m = figure(leg); m.position.set(s * 0.115, 0.62, 0); return m; });
     this.arms = [-1, 1].map((s) => { const m = figure(arm); m.position.set(s * wide, 1.12, 0); return m; });
@@ -347,7 +348,15 @@ export class Person extends THREE.Group {
       this.arms[1].add(load);
       this.load = load;
     }
-    this.scale.setScalar((job ? 1.04 : 0.9 + (n * 37 % 20) / 100) * (small(n) && !job ? 0.76 : 1));
+    this.scale.setScalar((job === 'taxman' ? 1.24 : job === 'guest' ? 0.9 : job ? 1.04 : 0.9 + (n * 37 % 20) / 100) * (small(n) && !job ? 0.76 : 1));
+  }
+
+  // Mr. Pinch, with the light back on behind his eyes.
+  thaw() {
+    parts(1, 'paid').body.forEach((g, i) => { this.body.levels[i].object.geometry = g; });
+  }
+  chill() {
+    parts(1, 'taxman').body.forEach((g, i) => { this.body.levels[i].object.geometry = g; });
   }
 
   // Turns to face a direction, a little at a time.
@@ -368,7 +377,7 @@ export class Person extends THREE.Group {
     this.arms.forEach((arm, i) => {
       const s = i ? 1 : -1;
       const up = this.wave && i === 0 ? 2.75 + sin(this.phase * 3.4) * 0.35 : 0;
-      arm.rotation.set((i ? step : -step) * 0.8 - bend * 1.3 - (this.cheer && !up ? 2.7 : 0), 0, s * (0.16 + (this.cheer ? 0.25 : 0)) - up);
+      arm.rotation.set((i ? step : -step) * 0.8 - bend * 1.3 - (this.cheer && !up ? 2.7 : 0), 0, s * (this.splay + (this.cheer ? 0.25 : 0)) - up);
     });
     const hop = this.cheer ? Math.abs(sin(this.cheer * 9)) * 0.16 : 0;
     this.top.position.y = Math.abs(cos(this.phase)) * 0.045 * this.swing + sin(this.phase * 0.7) * 0.008 + hop;

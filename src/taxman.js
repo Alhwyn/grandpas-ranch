@@ -7,16 +7,17 @@ import { sculpture } from './models.js';
 import { art } from './art.js';
 import { walk } from './people.js';
 
+const SEAT = 1.12; // his belly needs the room
 const money = (n) => `$${Math.floor(n).toLocaleString('en-US')}`;
 
 // What he says: once as he arrives, once after each farm wakes up, and once when he has been paid. `answer` is yours.
 export const VISITS = [
-  { title: 'Mr. Pinch, Tax Department', text: (have) => `My condolences. You signed for your grandfather's debt, so here I am. ${money(BILL)}.
+  { title: 'Mr. Pinch, Tax Department', text: (have) => `You signed. Good. We already took everything that was not nailed down: the tractor, the stand, the pumpkins, the good chairs. It came to nothing. It always does.
 
-There are no parts, no plans and no late fees. One payment. When you have all of it, bring it here, and we are done.
+So there is ${money(BILL)} left. One payment. Not parts, not promises. All of it, here, on this desk.
 
-You have ${money(have)}, I see. I will wait. I have brought my own desk.`, answer: 'He did the right thing' },
-  { title: 'Mr. Pinch has a question', text: () => `Nora's farm has been grey on my map for nine years. This morning it is green. I cleaned my glasses. It is still green.
+You have ${money(have)}. I will wait. I do not get tired, or bored, or anything else.`, answer: 'He did the right thing' },
+  { title: 'Mr. Pinch has a question', text: () => `Nora's farm has been grey on my map for nine years. This morning it is green. I cleaned my monocle. It is still green.
 
 Did you do that? There is no form for that.`, answer: 'Get used to it' },
   { title: 'Mr. Pinch waved', text: () => `Kofi waved at me this morning. I waved back before I could stop myself. I have reported it.
@@ -31,6 +32,8 @@ Thirty-one years I have sat at this desk, on one lawn after another. Nobody ever
 
 One billion. You are closer than you think.`, answer: 'Nearly there' },
   { title: 'Paid in full', text: () => `That is it. Zero. I have checked it four times, because I did not have anything else to do.
+
+Something is wrong with my eyes. They are wet. Is that normal?
 
 The ranch is yours. Really yours. Nobody can send a man with a desk ever again.
 
@@ -73,9 +76,11 @@ export class TaxMan {
   settle() {
     this.clear();
     const { debt, flown } = this.game;
+    if (freed(this.game)) this.person.thaw();
+    else this.person.chill();
     if (!debt.heard || flown || debt.heard > FARMS.length) return;
     this.#sit();
-    this.person.position.set(GATE.x, this.desk.position.y, GATE.z + 0.75);
+    this.person.position.set(GATE.x, this.desk.position.y, GATE.z + SEAT);
   }
 
   #sit() {
@@ -101,6 +106,7 @@ export class TaxMan {
     game.money -= BILL;
     Object.assign(game.debt, { done: true, heard: FARMS.length });
     this.person.reach = 1;
+    this.person.thaw();
     return true;
   }
 
@@ -114,13 +120,13 @@ export class TaxMan {
       person.visible = true;
     } else if (this.state === 'coming') {
       const onRoad = person.position.z > GATE.z + 1.6;
-      if (walk(person, onRoad ? ROAD - 1 : GATE.x, GATE.z + 0.75, 5.5, dt) && !onRoad) { this.#sit(); this.on.sat(); }
+      if (walk(person, onRoad ? ROAD - 1 : GATE.x, GATE.z + SEAT, 5.5, dt) && !onRoad) { this.#sit(); this.on.sat(); }
     } else if (this.state === 'here') {
       person.face(player.x - person.position.x, Math.min(-0.4, player.z - person.position.z), dt);
       person.animate(dt, 0);
     } else if (this.state === 'leaving') {
       const onRoad = person.position.x > ROAD - 1.4;
-      if (walk(person, onRoad ? person.position.x : ROAD - 1, onRoad ? 48 : GATE.z + 0.75, 3, dt) && onRoad) { this.state = 'gone'; person.visible = false; }
+      if (walk(person, onRoad ? person.position.x : ROAD - 1, onRoad ? 48 : GATE.z + SEAT, 3, dt) && onRoad) { this.state = 'gone'; person.visible = false; }
     }
   }
 }
