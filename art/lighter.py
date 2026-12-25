@@ -16,6 +16,7 @@ OUT = sys.argv[1]
 FAR = {'soil': 0.10, 'cart': 0.12, 'table': 0.10, 'tractor': 0.18, 'wheel-back': 0.10, 'wheel-front': 0.12, 'reel': 0.25, 'desk': 0.12,
        'robot-wheel': 0.10, 'robot-body': 0.10, 'robot-head': 0.12, 'robot-hat': 0.25, 'robot-arm': 0.12,
        'pod-body': 0.06, 'pod-head': 0.08, 'pod-arm': 0.10, 'pod-ring': 0.15,
+       'stand': 0.10, 'stand-till': 0.12, 'stand-sides': 0.25, 'stand-kiosk': 0.25, 'stand-hall': 0.20,
        'barn': 0.16, 'barn-doors': 0.35, 'barn-inside': 0.08, 'barn-patches': 0.15, 'barn-workshop': 0.09, 'barn-factory': 0.30, 'barn-kettle': 0.2, 'barn-gear': 0.12,
        'pinch-body': 0.12, 'pinch-hat': 0.2, 'pinch-leg': 0.15, 'pinch-arm': 0.15}
 # What grows on the neighbors' farms, never seen from nearer than a road's width.

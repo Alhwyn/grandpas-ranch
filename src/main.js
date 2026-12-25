@@ -3,11 +3,12 @@ import '@fontsource-variable/nunito';
 import './style.css';
 import * as THREE from 'three';
 import { STAND, TRUCK, MAILBOX, HILL, CART, FIELDS, FARMS, GATE, plotX, plotZ, height } from './place.js';
-import { CROPS, BASIC, RARITY, isFruit, bears, choices, JOBS, PARTS, ROBOTS, VALLEY, LUCK, RUN, newGame, supply, crew as hasCrew, ready, pace, freed, owed, owedInAll, NOTES, offers, buy, worth, short, times, special, look as looks, MARKS, RARE_MARKS } from './economy.js';
+import { CROPS, BASIC, RARITY, isFruit, bears, choices, JOBS, PARTS, ROBOTS, FOLK, SHOPS, has, VALLEY, LUCK, RUN, newGame, supply, crew as hasCrew, ready, pace, freed, owed, owedInAll, NOTES, offers, buy, worth, short, times, special, look as looks, MARKS, RARE_MARKS } from './economy.js';
 import { TaxMan, HOME, started as called } from './taxman.js';
 import { LETTERS, SKY, SKY_BOTH, mail, goal } from './story.js';
 import { Garden, EMPTY, GROWING, RIPE } from './garden.js';
 import { Visitors, Crew, Crowd, nameOf } from './people.js';
+import { Folk, CHAT, BEEPS } from './folk.js';
 import { SeedCart, SHOWN } from './cart.js';
 import { Sprinklers, Tractor } from './machines.js';
 import { Weather } from './weather.js';
@@ -237,6 +238,57 @@ function want(person, crop, many, fond) {
   person.bubble.material = bubbleFor(crop, many, fond);
 }
 
+// Words over somebody's head, for a few seconds.
+const speeches = new Set();
+function speak(person, text) {
+  const c = document.createElement('canvas');
+  c.width = 640; c.height = 260;
+  const g = c.getContext('2d');
+  g.font = '800 38px "Nunito Variable", sans-serif';
+  const lines = [''];
+  for (const word of text.split(' ')) { if (g.measureText(`${lines.at(-1)} ${word}`).width > 540) lines.push(''); lines[lines.length - 1] += `${lines.at(-1) ? ' ' : ''}${word}`; }
+  const wide = Math.max(...lines.map((line) => g.measureText(line).width)) + 64;
+  const tall = lines.length * 46 + 36;
+  g.fillStyle = '#fff6e2';
+  g.beginPath(); g.roundRect(320 - wide / 2, 222 - tall, wide, tall, 34); g.fill();
+  g.beginPath(); g.moveTo(296, 220); g.lineTo(320, 254); g.lineTo(344, 220); g.fill();
+  g.fillStyle = '#3d2734';
+  g.textAlign = 'center';
+  lines.forEach((line, i) => g.fillText(line, 320, 222 - tall + 54 + i * 46));
+  hush(person);
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const words = new THREE.Sprite(new THREE.SpriteMaterial({ map, fog: false, toneMapped: false }));
+  words.scale.set(2.1, 2.1 * 260 / 640, 1);
+  words.position.y = 2.55;
+  person.add(words);
+  person.words = words;
+  person.wordsLeft = 2.2 + text.length * 0.05;
+  speeches.add(person);
+}
+function hush(person) {
+  if (!person.words) return;
+  person.words.removeFromParent();
+  person.words.material.map.dispose();
+  person.words.material.dispose();
+  person.words = null;
+  speeches.delete(person);
+}
+// Now and then a helper you walk past has something to say.
+let chatWait = 8;
+function chatter(dt) {
+  for (const person of [...speeches]) if ((person.wordsLeft -= dt) < 0) hush(person);
+  chatWait -= dt;
+  if (chatWait > 0 || speeches.size || flight || shot) return;
+  const all = [...team.workers.map((w) => [w, CHAT[w.job]]), ...robots.all.map((r) => [r, BEEPS[r.sleek]])];
+  const [person, lines] = all.find(([p]) => p !== chatter.last && Math.hypot(p.position.x - player.position.x, p.position.z - player.position.z) < 3.6) ?? [];
+  if (!person) { chatWait = 0.6; return; }
+  chatter.last = person;
+  person.said = ((person.said ?? Math.floor(Math.random() * lines.length)) + 1) % lines.length;
+  speak(person, lines[person.said]);
+  chatWait = 16;
+}
+
 // ---- Money and people ----
 
 function earn(amount) { game.money += amount; game.earned += amount; }
@@ -267,7 +319,8 @@ function near(place, reach, then) {
 }
 
 const team = new Crew(scene, game, garden, {
-  serve: () => visitors.serve(),
+  serve: (person) => visitors.serve(person),
+  buyers: () => visitors.ready,
   water(i) {
     garden.water(i);
     bits.burst(plotX(i), 0.7, plotZ(i), 5, { color: colors.water, size: 0.03, speed: 2, lift: 0.6, spread: 0.6 });
@@ -290,6 +343,11 @@ const team = new Crew(scene, game, garden, {
   },
 });
 const robots = new Robots(scene, game, garden, team.on);
+const folk = new Folk(scene, game, {
+  speak,
+  came(one) { toast(`${one.name} has heard about your ranch and would like to work here`, 'gold', 9); sound.page(); },
+  rang() { sound.bell(); },
+});
 const crowd = new Crowd(scene);
 const cart = new SeedCart(scene, game, firm, {
   fresh(kinds) {
@@ -384,6 +442,12 @@ function look() {
     if (taxman.waiting) return { kind: 'talk', text: `${KEY()}: talk to ${game.debt.heard ? 'Mr. Pinch' : 'the man with the desk'}` };
     if (taxman.collecting) return game.money >= 1 ? { kind: 'pay', text: `${HOLD()}: pay Mr. Pinch. $${number(owed(game))} left for ${FARMS[game.debt.won].name}'s farm` } : { kind: 'none', text: 'Mr. Pinch looks at your empty pocket and writes something down' };
   }
+  const friend = folk.near(player.position);
+  if (friend) {
+    const { name, price } = FOLK.find((one) => one.id === friend.who);
+    const short_ = name.split(',')[0];
+    return folk.hired(friend) ? { kind: 'chat', index: friend, text: `${KEY()}: talk to ${short_}` } : { kind: 'chat', index: friend, text: game.money >= price ? `${KEY()}: hire ${short_} for $${number(price)}` : `${short_} will work for you for $${number(price)}` };
+  }
   if (Math.hypot(x - DOOR.x, z - DOOR.z) < 4.2) {
     if (game.barn) return { kind: 'workshop', text: `${KEY()}: look around the ${game.barn > 1 ? 'factory' : 'workshop'}` };
     if (game.stand) return { kind: 'workshop', text: `${KEY()}: see what the barn could be` };
@@ -438,7 +502,7 @@ function use(dt) {
     else if (!sweeps(aimed.index)) return;
   } else if (input.pressed('use')) sweepAll = false;
   if (aimed.kind !== 'none') wait = tending ? tune.repeat : 0.35;
-  const act = { plant: plantAt, water: waterAt, pick: pickAt, fix: () => shopFor('stand'), serve, sell, mail: readMail, talk, pay, fly: board, balloon: () => openShop('balloon'), burner, cart: () => openShop('cart'), workshop: () => openShop('machines'), climb, hop }[aimed.kind];
+  const act = { plant: plantAt, water: waterAt, pick: pickAt, fix: () => shopFor('stand'), serve, sell, mail: readMail, talk, pay, fly: board, balloon: () => openShop('balloon'), burner, cart: () => openShop('cart'), workshop: () => openShop('machines'), chat, climb, hop }[aimed.kind];
   act?.(aimed.index);
 }
 
@@ -466,6 +530,10 @@ function sow(i) {
   // Back to the usual seed after the last of a kind.
   if (isFruit(game.seed) && !game.bag[crop.id]) { toast(`That was your last ${crop.name.toLowerCase()} seed`, '', 3); game.seed = game.plain; }
   return true;
+}
+
+function chat(friend) {
+  if (folk.hired(friend) || game.money < FOLK.find((one) => one.id === friend.who).price) folk.talk(friend); else shopFor(friend.id);
 }
 
 let climbed = 0;
@@ -635,7 +703,7 @@ function crowds(dt) {
   if (!game.stand || game.served < 8 || flight) return;
   crowdWait -= dt;
   if (crowdWait > 0) return;
-  crowdWait = 110 + Math.random() * 80;
+  crowdWait = (110 + Math.random() * 80) * (has(game, 'crier') ? 0.5 : 1);
   const many = Math.min(12, 5 + Math.floor(game.known / 8));
   visitors.crowd(many);
   toast(`${many} hungry people are coming down the road. Fill the stand!`, 'friend', 6);
@@ -685,6 +753,12 @@ function shopFor(id) {
     for (let i = 0; i < 8; i++) puffs.burst(x + Math.cos(i) * 1.2, 0.4, z + Math.sin(i) * 1.2, 2, { color: colors.dust, size: 0.55, speed: 3, lift: 0.8, float: 0.93, span: 1.2 });
     toast('Your tractor is by the path. Climb on and drive over the fields', 'gold', 7);
   }
+  if (id === 'shop') {
+    showStand();
+    for (let i = 0; i < 9; i++) puffs.burst(STAND.x + 0.6, 0.8 + (i % 3), STAND.z - 6 + i * 1.5, 5, { color: colors.dust, size: 0.7, speed: 4, lift: 0.8, float: 0.93, span: 1.3 });
+    toast(`${SHOPS[game.shop - 1].name}: ${['two', 'three', 'four'][game.shop - 1]} people at once now`, 'gold', 6);
+  }
+  if (FOLK.some((one) => one.id === id)) { folk.sync(true); const one = folk.all.find((p) => p.who === id); one.cheer = 2; folk.talk(one); toast(`${FOLK.find((f) => f.id === id).name.split(',')[0]} works for you now`, 'gold', 6); }
   if (id === 'barn') { shot = { time: 0, barn: game.barn }; if (!playing) play(); }
   if (id === 'robot') { robots.sync(); toast(`${ROBOTS.who[game.robots - 1]} is rolling out of the ${game.barn > 1 ? 'factory' : 'workshop'}`, 'gold', 6); }
   if (id === 'sprinkler') toast(`A sprinkler looks after field ${game.machines.sprinkler} now`, 'friend');
@@ -701,6 +775,8 @@ function shopFor(id) {
 function showStand() {
   world.stand.userData.fixed.visible = game.stand;
   world.stand.userData.broken.visible = !game.stand;
+  world.stand.userData.show(game.shop);
+  world.stalls.forEach((stall, i) => { stall.r = game.shop > 1 + i ? 0.95 : 0; });
   drawStock();
 }
 
@@ -1040,9 +1116,9 @@ function fillShop() {
     image.alt = '';
     const words = document.createElement('span');
     const name = document.createElement('strong');
-    name.textContent = offer.hidden ? 'Something new' : offer.name;
+    name.textContent = offer.hidden ? (offer.special ? 'Someone new' : 'Something new') : offer.name;
     const about = document.createElement('small');
-    about.textContent = offer.hidden ? (fruit ? offer.why : 'One seed at a time.') : offer.about;
+    about.textContent = offer.hidden ? (fruit ? offer.why : offer.special ? offer.about : 'One seed at a time.') : offer.about;
     words.append(name, about);
     if (fruit && !offer.hidden) {
       const tag = Object.assign(document.createElement('b'), { className: `tag rare${offer.rare}`, textContent: offer.tag });
@@ -1101,6 +1177,7 @@ function restart() {
   garden.shown = 1;
   team.clear();
   robots.clear();
+  folk.clear();
   world.barn.show(0);
   visitors.clear();
   taxman.clear();
@@ -1320,6 +1397,9 @@ function simulate(dt) {
   world.valley.update(dt, game.debt.won, world.frustum);
   team.update(dt);
   robots.update(dt, player.position);
+  folk.sync();
+  folk.update(dt, player.position);
+  chatter(dt);
   world.barn.update(dt);
   changeWeather(dt);
   if (!game.flown) game.time += dt;
@@ -1481,6 +1561,7 @@ if (game.parts === PARTS.length) inflated = 1;
 team.sync();
 world.barn.show(game.barn);
 robots.sync(true);
+folk.sync(true);
 showStand();
 drawLoad();
 smoothness.start();
@@ -1507,7 +1588,7 @@ renderer.setAnimationLoop((now) => {
 // Lets a test script advance the game without waiting for real time.
 if (import.meta.env.DEV) {
   window.__game = {
-    game, seen, player, garden, input, renderer, camera, world, visitors, team, crowd, basket, stock, tick, play, letter, takeOff, land, offers, pictures, scene, THREE,
+    game, seen, player, garden, input, renderer, camera, world, visitors, team, crowd, folk, speak, basket, stock, tick, play, letter, takeOff, land, offers, pictures, scene, THREE,
     buy: shopFor, openShop, look, choose, drawStock, hasCrew, ready,
     get playing() { return playing; },
     get flight() { return flight; },

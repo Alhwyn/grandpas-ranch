@@ -1,6 +1,6 @@
 // Draws a small picture of everything in the catalogue, from the game's own models.
 import * as THREE from 'three';
-import { CROPS, JOBS, PARTS, MACHINES } from './economy.js';
+import { CROPS, FOLK, JOBS, PARTS, MACHINES } from './economy.js';
 import { LOOK } from './look.js';
 import { mesh, sculpture } from './models.js';
 import { items, weed } from './produce.js';
@@ -33,12 +33,25 @@ export function takePictures(renderer) {
     person.animate(0, 0);
     all[id] = { model: person, from: [0.35, 0.12, 1], near: 2.3, up: 0.42 };
   });
+  for (const { id } of FOLK) {
+    const person = new Person(1, id);
+    person.animate(0, 0);
+    all[id] = { model: person, from: [0.35, 0.10, 1], near: 1.9, up: 0.42 };
+  }
   const taxman = new Person(1, 'taxman');
   taxman.animate(0, 0);
   all.taxman = { model: taxman, from: [0.35, 0.05, 1], near: 1.35, up: 0.52 };
   const shop = stand();
   shop.userData.broken.visible = false;
   shop.userData.tables.forEach((table) => table.removeFromParent());
+  for (const level of [1, 2, 3]) {
+    const more = stand();
+    more.userData.broken.removeFromParent();
+    more.userData.show(level);
+    for (const step of [...more.userData.fixed.children]) if (!step.visible) step.removeFromParent();
+    all[`shop${level}`] = { model: more, from: [0.35, 0.18, 1], near: 2.5 };
+  }
+  for (const step of [...shop.userData.fixed.children]) if (!step.visible) step.removeFromParent();
   all.stand = { model: shop, from: [0.4, 0.25, 1], near: 3 };
   all.field = { model: mesh(weed), from: [0.4, 0.4, 1] };
   all.boots = { model: mesh(bootShape), from: [0.5, 0.35, 1] };

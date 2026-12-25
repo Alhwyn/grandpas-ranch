@@ -1,7 +1,7 @@
 // Everyone on the ranch: neighbours who come to buy, and the people you hire.
 import * as THREE from 'three';
 import { STAND, ROAD, HILL, plotX, plotZ, height, random } from './place.js';
-import { JOBS, known, VALLEY, FOND, worth, arrivalGap, orderSize, STAND as MARKUP } from './economy.js';
+import { JOBS, known, VALLEY, FOND, worth, arrivalGap, orderSize, tills, bustle, STAND as MARKUP } from './economy.js';
 import { Person } from './ranch.js';
 import { EMPTY, GROWING } from './garden.js';
 
@@ -15,6 +15,10 @@ export const favorite = (game, n) => known(game).reduce((best, i) => (random(n, 
 const COUNTER = { x: STAND.x + 2.4, z: STAND.z - 2.1 }; // by the till
 const LINE = 9;
 const CROWD_LINE = 12;
+// Where people stand at each till. The keeper is a step behind it.
+export const TILLS = [2.3, -2.3, -5.6, 5.6].map((x, i) => ({ x: STAND.x + 2.4, z: i ? STAND.z - x : COUNTER.z, back: { x: STAND.x - (i > 1 ? 0.25 : 0.35), z: STAND.z - x } }));
+// With more than one till the rest wait in a winding line a few steps back.
+const queueSpot = (j) => { const row = Math.floor(j / 7); const k = j % 7; return { x: STAND.x + 4.1 + row * 1.25, z: COUNTER.z - 0.4 + (row % 2 ? 6 - k : k) * 1.05 }; };
 const lineSpot = (i) => (i < 6 ? { x: COUNTER.x + (i ? 0.35 : 0), z: COUNTER.z + i * 1.05 } : { x: COUNTER.x + 1.7, z: COUNTER.z + (11 - i) * 1.05 });
 const PATIENCE = 30;
 
@@ -55,6 +59,8 @@ export class Visitors {
     person.crop = null;
     person.wave = 0;
     person.route = 'road';
+    person.till = -1;
+    person.keeper = null;
     this.scene.add(person);
     this.line.push(person);
   }
@@ -67,23 +73,27 @@ export class Visitors {
   update(dt, open) {
     if (!open) return;
     this.#wait -= dt;
-    if (this.#wait <= 0 && this.line.length < (this.#crowd ? CROWD_LINE : LINE)) {
+    if (this.#wait <= 0 && this.line.length < (this.#crowd ? CROWD_LINE : LINE) + this.game.shop * 3) {
       this.#wait = this.#crowd ? 0.35 + Math.random() * 0.5 : arrivalGap(this.game) * (0.6 + Math.random() * 0.8);
       const here = this.here;
       const friend = this.#due.shift();
       const n = friend ?? Math.floor(Math.random() * this.game.known);
       if (!here.has(n)) { this.arrive(n); this.#crowd = Math.max(0, this.#crowd - 1); }
     }
-    this.line.forEach((person, i) => {
+    const open_ = tills(this.game);
+    for (let t = 0; t < open_; t++) if (!this.line.some((p) => p.till === t)) { const next = this.line.find((p) => p.till < 0 && p.route === 'line'); if (next) next.till = t; }
+    let behind = 0;
+    [...this.line].forEach((person) => {
       if (person.route === 'road') {
         const goal = Math.sign(person.position.z - STAND.z) * 3 + STAND.z;
         if (walk(person, ROAD - 1, goal, person.pace, dt)) person.route = 'line';
         return;
       }
-      const spot = lineSpot(i);
+      const i = person.till < 0 ? ++behind : 0;
+      const spot = person.till >= 0 ? TILLS[person.till] : open_ > 1 ? queueSpot(i - 1) : lineSpot(i);
       const there = walk(person, spot.x, spot.z, person.pace, dt);
       if (there) person.face(-1, i ? -0.4 : 0, dt);
-      person.ready = there && i === 0;
+      person.ready = there && person.till >= 0;
       if (person.ready && !this.#choose(person)) {
         person.waited += dt;
         if (person.waited > PATIENCE) this.#leave(person, false);
@@ -121,11 +131,12 @@ export class Visitors {
     return person.crop !== null;
   }
 
-  get waiting() { return this.line[0]?.ready && this.line[0].crop !== null ? this.line[0] : null; }
+  // Whoever has stood ready at a till, first come first served.
+  get ready() { return this.line.filter((p) => p.ready && p.crop !== null); }
+  get waiting() { return this.ready[0] ?? null; }
 
-  serve() {
-    const person = this.waiting;
-    if (!person) return false;
+  serve(person = this.waiting) {
+    if (!person?.ready || person.crop === null) return false;
     const list = this.stock[person.crop];
     // The special ones go first: everyone wants those.
     list.sort((a, b) => worth(b) - worth(a));
@@ -196,10 +207,15 @@ export class Crew {
   }
 
   #keep(w, dt) {
-    const there = walk(w, HOME.keeper[0], HOME.keeper[1] + w.n * 2.2, 2.6, dt);
+    // Each keeper looks after one buyer at a time, whichever till they are at.
+    if (!w.buyer?.ready || w.buyer.crop === null) w.buyer = this.on.buyers().find((p) => !p.keeper?.buyer || p.keeper.buyer !== p || p.keeper === w) ?? null;
+    if (w.buyer) w.buyer.keeper = w;
+    const post = w.buyer ? TILLS[w.buyer.till].back : w.post ?? { x: HOME.keeper[0], z: HOME.keeper[1] + w.n * 2.2 };
+    if (w.buyer) w.post = post;
+    const there = walk(w, post.x, post.z, 2.6 * bustle(this.game), dt);
     if (!there) return;
     w.face(1, 0, dt);
-    if (w.rest <= 0 && this.on.serve()) { w.rest = 1.5; w.reach = 1; }
+    if (w.rest <= 0 && w.buyer && this.on.serve(w.buyer)) { w.rest = 1.5 / bustle(this.game); w.reach = 1; w.buyer = null; }
   }
 
   #tend(w, dt) {

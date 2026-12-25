@@ -97,18 +97,14 @@ function green(leaves) {
 
 export function stand() {
   const fixed = new THREE.Group();
-  const stripes = each(11, (i) => part(sculpt(new THREE.BoxGeometry(0.505, 0.06, 2.7, 1, 1, 8), (p) => { p.y -= (p.z / 1.35) ** 2 * 0.16; }), i % 2 ? WHITE : LOOK.red, { at: [-2.5 + i * 0.5, 2.72, 0.15], turn: [0.16, 0, 0] }));
-  const frill = each(11, (i) => part(sculpt(cylinder(0.25, 0.25, 0.05, 16), (p) => { if (p.z < 0) p.z *= 0.3; }), i % 2 ? WHITE : LOOK.red, { at: [-2.5 + i * 0.5, 2.37, 1.49], turn: [PI / 2, 0, 0] }));
-  fixed.add(mesh(join(
-    ...[-2.5, 2.5].flatMap((x) => [part(box(0.16, 2.4, 0.16, 0.04), LOOK.wood, { at: [x, 1.2, 1.1] }), part(box(0.16, 2.8, 0.16, 0.04), LOOK.wood, { at: [x, 1.4, -1] })]),
-    stripes, frill,
-    part(box(5.1, 0.12, 0.95, 0.05), LOOK.wood, { at: [0, 0.98, 0.62] }),
-    ...each(10, (i) => part(box(0.47, 0.88, 0.07, 0.02), i % 2 ? LOOK.cream : BLUE, { at: [-2.2 + i * 0.49, 0.46, 1.02] })),
-    ...CRATES.map(([x, y, z]) => [part(box(0.52, 0.05, 0.62, 0.02), LOOK.wood, { at: [x, y + 0.02, z] }), ...[-0.25, 0.25].map((d) => part(box(0.04, 0.16, 0.64, 0.02), LOOK.wood, { at: [x + d, y + 0.07, z] })), part(box(0.52, 0.16, 0.04, 0.02), LOOK.wood, { at: [x, y + 0.07, z + 0.31] })]),
-    // The till.
-    part(box(0.42, 0.26, 0.4, 0.05), LOOK.gold, { at: [2.3, 1.2, 0.5] }), part(box(0.34, 0.2, 0.1, 0.03), LOOK.dark, { at: [2.3, 1.42, 0.62], turn: [-0.4, 0, 0] }),
-    ...[-2.7, 2.75].map((x, i) => [part(cylinder(0.3, 0.22, 0.42, 16), ['#a3563a', '#d58a5e'], { at: [x, 0.21, 1.5] }), part(puff(0.34, 1, i), LOOK.leaf, { at: [x, 0.6, 1.5] }), ...each(7, (k, a) => part(ball(0.06, 1), k % 2 ? LOOK.berry : LOOK.cream, { at: [x + cos(a) * 0.28, 0.68 + (k % 3) * 0.08, 1.5 + sin(a) * 0.28] }))]),
-  )));
+  fixed.add(sculpture(art.stand, art['stand-far'], 16));
+  // What each step of SHOPS adds, and where its till stands.
+  const steps = [
+    [['stand-till', [2.28, 1.035, 0.34]]],
+    [['stand-sides', [0, 0, 0]], ['stand-till', [-2.28, 1.035, 0.34]]],
+    [['stand-kiosk', [-5.6, 0, 1.0]], ['stand-till', [-5.6, 1.0, 1.15]]],
+    [['stand-hall', [0, 0, 0]], ['stand-kiosk', [5.6, 0, 1.0]], ['stand-till', [5.6, 1.0, 1.15]]],
+  ].map((list) => { const step = new THREE.Group(); for (const [name, at] of list) { const m = sculpture(art[name], art[`${name}-far`], name === 'stand-till' ? 9 : 16); m.position.set(...at); step.add(m); } fixed.add(step); return step; });
   const tables = TABLES.map((x) => { const table = sculpture(art.table, art['table-far']); table.position.set(x, 0, DEEP); return table; });
   fixed.add(...tables);
   const broken = mesh(join(
@@ -121,7 +117,10 @@ export function stand() {
   ));
   const group = new THREE.Group();
   group.add(fixed, broken);
-  group.userData = { fixed, broken, tables };
+  // Shows it as it is after `level` steps.
+  const show = (level) => steps.forEach((step, i) => { step.visible = i <= level; });
+  show(0);
+  group.userData = { fixed, broken, tables, show };
   return group;
 }
 
@@ -248,6 +247,13 @@ export function figure(geometry, far = 7.5) {
   return lod;
 }
 
+// The special helpers, each in a coat of their own.
+const SPECIAL = {
+  crier: { face: 'broad', skin: '#8f5633', eyes: 'brown', hair: ['short', '#3a2219'], more: [['moustache', '#3a2219'], ['hat-tricorn']], coat: '#d2452f', legs: '#efe3c6', hold: 'bell' },
+  bloom: { face: 'long', skin: '#f2b98d', eyes: 'blue', hair: ['wild', '#f3f0f2'], more: [['moustache', '#f3f0f2'], ['goggles']], coat: '#f6f1e6', legs: '#4a4460', hold: 'flask' },
+  gale: { face: 'round', skin: '#eda878', eyes: 'green', hair: ['braids', '#b8502a'], more: [['hat-rain']], coat: '#f2b21f', legs: '#3f6396', hold: 'spyglass' },
+};
+
 // The look of person number `n`. A `job` dresses them for work.
 function parts(n, job) {
   const key = `${n % LOOKS}-${job ?? ''}`;
@@ -256,6 +262,13 @@ function parts(n, job) {
   if (job === 'taxman' || job === 'guest') { // Mr. Pinch, see art/pinch.py. A guest has taken his hat off.
     const both = (...names) => ['', '-far'].map((end) => join(names.map((name) => art[name + end])));
     set = { body: job === 'guest' ? both('pinch-body') : both('pinch-body', 'pinch-hat'), leg: both('pinch-leg'), arm: both('pinch-arm'), wide: 0.235 };
+  } else if (SPECIAL[job]) {
+    const { face, skin, eyes, hair: [style, hair], more, coat, legs } = SPECIAL[job];
+    const both = (list) => ['', '-far'].map((end) => join(list.map(([name, hex]) => piece(name, hex, end))));
+    set = {
+      body: both([[`face-${face}`, skin], [`eyes-${eyes}`], ['brows', hair], [`hair-${style}`, hair], ...more, ['trousers', legs], ['coat', coat]]),
+      leg: both([['leg', legs], ['boot']]), arm: both([['sleeve', coat], ['forearm', skin]]), wide: 0.255,
+    };
   } else {
     const k = n % LOOKS;
     const i = Math.floor(k / 2); // counts within each half of the names
@@ -317,6 +330,12 @@ export class Person extends THREE.Group {
     this.top = new THREE.Group();
     this.top.add(this.body, ...this.arms);
     this.add(this.top, ...this.legs);
+    if (SPECIAL[job]) {
+      const held = sculpture(art[`hold-${SPECIAL[job].hold}`], art[`hold-${SPECIAL[job].hold}-far`], 9);
+      held.position.set(0, -0.45, 0.035);
+      this.arms[1].add(held);
+      this.load = held;
+    }
     if (carried[job]) {
       const load = mesh(carried[job]());
       load.position.set(0, -0.62, 0.08);

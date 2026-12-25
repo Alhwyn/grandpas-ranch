@@ -453,6 +453,135 @@ def hat_band():
     return things
 
 
+# ---- The special helpers: a coat to tint, hats, goggles and what they hold ----
+
+def coat():
+    """A long coat, open below the belt, with two rows of buttons."""
+    def cloth(p):
+        x, y, z = p[..., 0], p[..., 1], p[..., 2]
+        t = np.clip((0.82 - y) / 0.42, 0, 1)
+        a = np.arctan2(z, x)
+        r = 0.205 + 0.105 * t ** 0.9 + 0.012 * t * np.cos(a * 7)
+        ring = np.sqrt(x * x + (z / 0.88) ** 2)
+        skirt = np.maximum(np.maximum((ring - r) * 0.9, 0.395 - y), y - 0.84)
+        skirt = np.maximum(skirt, -np.maximum((ring - r + 0.024) * 0.9, y - 0.70))
+        slit = np.maximum(np.abs(x) - 0.012 - t * 0.055, np.maximum(-z, y - 0.72))
+        skirt = np.maximum(skirt, -slit)
+        top = -soft(-(SHOULDERS(p) - 0.024), y - 0.80, 0.012)
+        return soft(top, skirt, 0.02) + 0.012 * np.exp(-((y - 0.83) / 0.02) ** 2)
+    color = lambda p, n: PALE * (0.95 + 0.10 * wobble(p, 10, 2) - 0.25 * (abs(p[1] - 0.415) < 0.012))
+    things = [finish(surface('coat', cloth, (-0.37, 0.37, -0.33), (0.37, 1.24, 0.33), 0.0095, 4200), color, 0.25, 0.4)]
+    grow = lambda p: SHOULDERS(p) - 0.026
+    for s in (-1, 1):
+        line = [(s * 0.016, 1.02, front(grow, 0.016, 1.02) + 0.008), (s * 0.055, 1.11, front(grow, 0.055, 1.11) + 0.010), (s * 0.105, 1.190, 0.075), (s * 0.110, 1.222, 0.0), (s * 0.075, 1.232, -0.080), (0, 1.234, -0.105)]
+        things.append(finish(surface('lapel', stroke(line, [0.012, 0.034, 0.034, 0.030, 0.028, 0.028]), (-0.16, 0.98, -0.15), (0.16, 1.29, 0.23), 0.007, 560), lambda p, n: PALE * 1.06, 0.25, 0.4))
+        for y in (0.98, 0.90):
+            things.append(ball((s * 0.055, y, front(grow, 0.055, y) + 0.010), 0.013, GOLD, 0.92, 10, (1, 1, 0.55)))
+        things.append(finish(surface('pocket', lambda p, s=s: np.maximum(np.abs(np.sqrt(p[..., 0] ** 2 + (p[..., 2] / 0.88) ** 2) - 0.262) - 0.012, np.maximum(np.abs(p[..., 0] - s * 0.15) - 0.055, np.maximum(np.abs(p[..., 1] - 0.655) - 0.022, -p[..., 2]))), (min(s * 0.08, s * 0.22), 0.61, 0.05), (max(s * 0.08, s * 0.22), 0.70, 0.29), 0.006, 320), lambda p, n: PALE * 1.08, 0.25, 0.3))
+    ring = [(0.226 * math.cos(a), 0.822, 0.004 + 0.198 * math.sin(a)) for a in np.linspace(0, TAU, 34, endpoint=False)]
+    things += [wire(ring, 0.017, lambda p, n: PALE * 0.80, 0.4, 8, True), slab((0.058, 0.050, 0.016), (0, 0.822, 0.216), GOLD, 0.9, 0.006)]
+    return things
+
+
+def wild_hair():
+    """White tufts that stand out over the ears, and a little one on top."""
+    locks = []
+    for s in (-1, 1):
+        for i in range(11):
+            a = 1.05 + i * 0.155
+            out = np.array((s * math.sin(a), 0, math.cos(a)))
+            up = 0.05 * math.sin(i * 2.1) + 0.05
+            y = 1.50 + 0.035 * math.sin(i * 1.7)
+            locks.append(strands([tuple(out * 0.215 + (0, y, -0.01)), tuple(out * 0.275 + (0, y + up * 0.4, -0.015)), tuple(out * (0.335 + 0.03 * math.sin(i * 3)) + (0, y + up, -0.02)), tuple(out * (0.375 + 0.03 * math.sin(i * 3)) + (0, y + up * 1.9, -0.02))], [0.040, 0.050, 0.034, 0.008]))
+        locks += [strands([tuple(np.array((s * math.sin(a), 0, math.cos(a))) * 0.23 + (0, 1.40, -0.01)), tuple(np.array((s * math.sin(a), 0, math.cos(a))) * 0.30 + (0, 1.375, -0.02)), tuple(np.array((s * math.sin(a), 0, math.cos(a))) * 0.345 + (0, 1.40, -0.02))], [0.036, 0.036, 0.008]) for a in (1.5, 2.0, 2.5)]
+    locks += [strands([(x, 1.69, 0.03), (x * 1.6 + 0.01, 1.755, 0.03), (x * 2.4 + 0.03, 1.80, 0.05)], [0.026, 0.024, 0.006]) for x in (-0.035, 0.0, 0.035)]
+    return [finish(surface('hair', blend(0.010, *locks), (-0.46, 1.28, -0.46), (0.46, 1.86, 0.26), 0.0095, 4200), lock, 0.4, 0.2)]
+
+
+def goggles():
+    """Brass goggles pushed up on the forehead."""
+    things = []
+    for s in (-1, 1):
+        cup = [lathe([(0.001, -0.02), (0.060, -0.02), (0.066, 0.0), (0.066, 0.030), (0.058, 0.036), (0.052, 0.030)], 26, GOLD, 0.95), lathe([(0.052, 0.026), (0.030, 0.034), (0.001, 0.037)], 22, '#58c4c8', 1.0)]
+        for thing in cup:
+            thing.data.transform(Matrix.Translation((s * 0.078, 1.622, 0.188)) @ Matrix.Rotation(s * 0.30, 4, 'Y') @ Matrix.Rotation(math.pi / 2 - 0.42, 4, 'X'))
+        things += cup
+    ring = [(0.243 * math.sin(a), 1.60 - 0.035 * (1 - math.cos(a)) / 2, -0.012 + 0.238 * math.cos(a)) for a in np.linspace(0.45, TAU - 0.45, 34)]
+    things.append(wire(ring, 0.017, '#6b3a1c', 0.5, 8))
+    things.append(wire([(-0.02, 1.625, 0.222), (0.02, 1.625, 0.222)], 0.012, GOLD, 0.9, 7))
+    return things
+
+
+def rain_hat():
+    """A yellow sou'wester, long behind."""
+    def brim(p):
+        a = math.atan2(p[2], p[0])
+        t = step(0.25, 0.42, math.hypot(p[0], p[2]))
+        back = max(0, -math.sin(a))
+        return np.array((p[0], p[1] - t * (0.02 + 0.10 * back) + t * 0.045 * max(0, math.sin(a)) ** 3, p[2] * (1 + 0.16 * back * t) - 0.012))
+    yellow = lambda p, n: linear('#f2b21f') * (0.95 + 0.08 * wobble(p, 6, 1))
+    rows = [(0.255, 1.585), (0.262, 1.62), (0.258, 1.69), (0.235, 1.755), (0.180, 1.808), (0.100, 1.838), (0.02, 1.845)]
+    rim = [(0.245, 1.600), (0.32, 1.596), (0.39, 1.588), (0.402, 1.580), (0.39, 1.574), (0.32, 1.582), (0.245, 1.586)]
+    things = [lathe(rows, 40, yellow, 0.85, bend=lambda p: np.array((p[0], p[1], p[2] * 1.03 - 0.012))), lathe(rim, 48, yellow, 0.85, bend=brim)]
+    for k in range(4):  # the seams
+        a = k * math.pi / 4
+        things.append(wire([(math.cos(a) * r * 1.01, y + 0.003, math.sin(a) * r * 1.04 - 0.012) for r, y in rows] + [(-math.cos(a) * r * 1.01, y + 0.003, -math.sin(a) * r * 1.04 - 0.012) for r, y in reversed(rows)], 0.006, '#c98a10', 0.6, 5))
+    return things
+
+
+def cook_hat():
+    def puff_(p):
+        a = math.atan2(p[2], p[0])
+        t = step(1.70, 1.80, p[1])
+        k = 1 + 0.055 * t * math.cos(a * 9)
+        return np.array((p[0] * k + 0.02 * t, p[1] + 0.012 * t * math.cos(a * 4 + 1), p[2] * k * 1.02 - 0.015))
+    white = lambda p, n: np.array((0.97, 0.95, 0.90)) * (0.94 + 0.08 * wobble(p, 7, 1))
+    return [lathe([(0.250, 1.575), (0.262, 1.58), (0.262, 1.70), (0.268, 1.715), (0.31, 1.77), (0.335, 1.84), (0.320, 1.91), (0.255, 1.955), (0.14, 1.965), (0.02, 1.955)], 54, white, 0.2, grain=0.3, bend=puff_), lathe([(0.255, 1.60), (0.271, 1.602), (0.271, 1.665), (0.255, 1.668)], 44, '#d2452f', 0.3, bend=lambda p: np.array((p[0], p[1], p[2] * 1.02 - 0.015)))]
+
+
+def tricorn():
+    navy = lambda p, n: linear('#2c3f6e') * (0.92 + 0.16 * wobble(p, 7, 2))
+
+    def fold(p):
+        a = math.atan2(p[2], p[0]) - math.pi / 2  # 0 in front, where a corner is
+        t = step(0.25, 0.44, math.hypot(p[0], p[2]))
+        up = (1 - math.cos(a * 3)) / 2
+        k = 1 - 0.30 * t * up
+        return np.array((p[0] * k, p[1] + 0.165 * t * up, p[2] * k * 1.02 - 0.010))
+    rows = [(0.252, 1.590), (0.258, 1.64), (0.252, 1.71), (0.225, 1.765), (0.150, 1.795), (0.02, 1.800)]
+    rim = [(0.245, 1.602), (0.33, 1.600), (0.42, 1.600), (0.452, 1.602), (0.452, 1.590), (0.42, 1.588), (0.33, 1.588), (0.245, 1.590)]
+    edge = [fold(np.array((math.cos(a) * 0.455, 1.597, math.sin(a) * 0.455))) for a in np.linspace(0, TAU, 72, endpoint=False)]
+    things = [lathe(rows, 40, navy, 0.35, grain=0.4, bend=lambda p: np.array((p[0], p[1], p[2] * 1.02 - 0.01))), lathe(rim, 72, navy, 0.35, grain=0.4, bend=fold), wire(edge, 0.011, GOLD, 0.85, 7, True)]
+    # A red feather at the side.
+    for t in np.linspace(0, 1, 13):
+        at = np.array((0.225 + 0.05 * math.sin(t * 3), 1.68 + 0.27 * t, 0.06 - 0.16 * t))
+        w = 0.055 * math.sin(math.pi * min(1, 0.15 + t * 0.85)) + 0.006
+        things.append(ball(at, 1.0, '#e0442c', 0.4, 8, (0.012, 0.024, w)))
+    return things
+
+
+def bell():
+    """Held in a hand at the origin, rung by swinging."""
+    brass = lambda p, n: linear('#e8b23c') * (0.92 + 0.12 * wobble(p, 18, 1))
+    return [lathe([(0.001, 0.10), (0.020, 0.095), (0.026, 0.06), (0.018, 0.02), (0.020, -0.03), (0.016, -0.045), (0.001, -0.046)], 16, '#7a3d20', 0.6),
+            lathe([(0.001, -0.040), (0.024, -0.045), (0.052, -0.070), (0.062, -0.115), (0.075, -0.165), (0.100, -0.195), (0.103, -0.206), (0.090, -0.205), (0.062, -0.165), (0.045, -0.09), (0.001, -0.07)], 28, brass, 0.95), ball((0, -0.195, 0), 0.022, '#55504c', 0.8, 10)]
+
+
+def spyglass():
+    along = lambda things: [t.data.transform(Matrix.Rotation(math.pi / 2, 4, 'X')) or t for t in things]
+    return along([lathe([(0.001, -0.14), (0.030, -0.14), (0.034, -0.13), (0.028, -0.12), (0.028, 0.0), (0.034, 0.004), (0.034, 0.02), (0.001, 0.02)], 20, GOLD, 0.95), lathe([(0.001, 0.0), (0.036, 0.0), (0.036, 0.15), (0.001, 0.15)], 20, '#7a3d20', 0.6), lathe([(0.036, 0.14), (0.048, 0.15), (0.050, 0.30), (0.055, 0.305), (0.055, 0.325), (0.046, 0.325), (0.044, 0.312)], 24, GOLD, 0.95), lathe([(0.044, 0.312), (0.02, 0.320), (0.001, 0.322)], 20, '#8fd4e0', 1.0)])
+
+
+def flask():
+    glass = lambda p, n: mix(linear('#9a4fd0'), linear('#e6a0ff'), step(-0.16, -0.05, p[1] + 0.02 * wobble(p, 20, 1))) if p[1] < -0.045 else linear('#cfeef0')
+    return [lathe([(0.001, -0.175), (0.075, -0.175), (0.090, -0.160), (0.088, -0.135), (0.030, -0.030), (0.024, 0.0), (0.024, 0.055), (0.032, 0.062), (0.030, 0.070), (0.001, 0.070)], 28, glass, 1.0), lathe([(0.001, 0.055), (0.021, 0.055), (0.026, 0.10), (0.001, 0.102)], 14, '#b98350', 0.3)] + [ball(at, r, '#fff0ff', 1.0, 8) for at, r in (((0.05, -0.13, 0.055), 0.012), ((0.03, -0.09, 0.045), 0.009), ((-0.04, -0.12, 0.062), 0.010))]
+
+
+def spoon():
+    wood = lambda p, n: linear('#b9783f') * (0.88 + 0.22 * wobble((p[0] * 5, p[1] * 0.6, p[2] * 5), 9, 1))
+    return [wire([(0, 0.26, 0), (0, 0.10, 0), (0, -0.12, 0), (0, -0.30, 0.01)], [0.018, 0.014, 0.014, 0.017], wood, 0.35, 9), finish(surface('bowl', carve(0.01, egg((0, -0.36, 0.012), (0.062, 0.082, 0.030)), egg((0, -0.36, 0.040), (0.048, 0.066, 0.030))), (-0.08, -0.46, -0.04), (0.08, -0.26, 0.06), 0.006, 700), wood, 0.35)]
+
+
 bpy.ops.wm.read_factory_settings(use_empty=True)
 pieces = {
     **{f'face-{k}': (lambda k=k: face(k), 0.12) for k in ('round', 'long', 'broad')},
@@ -462,6 +591,8 @@ pieces = {
     **{f'shirt-{k}': (lambda k=k: shirt(k), 0.10) for k in ('plain', 'plaid', 'striped')},
     'trousers': (trousers, 0.10), 'belt': (belt, 0.04), 'overalls': (overalls, 0.08), 'studs': (studs, 0.03), 'dress': (dress, 0.14), 'apron': (apron, 0.08),
     'sleeve': (sleeve, 0.08), 'forearm': (forearm, 0.07), 'leg': (leg, 0.10), 'leg-bare': (bare_leg, 0.10), 'boot': (boot, 0.08), 'shoe': (shoe, 0.08),
+    'coat': (coat, 0.12), 'hair-wild': (wild_hair, 0.10), 'goggles': (goggles, 0.03), 'hat-rain': (rain_hat, 0.12), 'hat-cook': (cook_hat, 0.10), 'hat-tricorn': (tricorn, 0.12),
+    'hold-bell': (bell, 0.05), 'hold-spyglass': (spyglass, 0.04), 'hold-flask': (flask, 0.04), 'hold-spoon': (spoon, 0.04),
     'hat-straw': (straw_hat, 0.14), 'hat-band': (hat_band, 0.05),
 }
 for name, (build, reach) in pieces.items():

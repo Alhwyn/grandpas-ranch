@@ -80,6 +80,23 @@ export const RUN = { each: 0.02, most: 0.5, time: 1.5 }; // more for every pick 
 export const FIELD_PRICES = [0, 300, 13000, 270000, 4000000, 52000000];
 export const STAND_PRICE = 150;
 
+// What the stand can grow into. Every step opens another till, so one more person is served at the same time.
+export const SHOPS = [
+  { name: 'Side stalls', about: 'A second till, roofs and flags. Two people are served at once, and more of them come.', price: 9000 },
+  { name: 'Umbrella stall', about: 'A third till. Shopkeepers get quicker too.', price: 550000 },
+  { name: 'Market hall', about: 'One big roof, four tills, and people coming from everywhere.', price: 21000000 },
+];
+export const tills = (game) => (game.stand ? 1 + game.shop : 0);
+export const bustle = (game) => [1, 1.35, 1.8, 2.4][game.shop]; // how much faster people come and are served
+
+// Special helpers with one gift each. They show up by themselves once `met`.
+export const FOLK = [
+  { id: 'crier', name: 'Barnaby, town crier', about: 'Rings his bell by the road. Crowds come twice as often.', price: 45000, met: (g) => g.known >= 30, hint: 'Comes once 30 neighbors know you' },
+  { id: 'bloom', name: 'Professor Bloom', about: 'Whispers to plants. Golden and rainbow crops turn up twice as often.', price: 900000, met: (g) => g.giants >= 4, hint: 'Comes once you have pulled up 4 giants' },
+  { id: 'gale', name: 'Captain Gale, storm chaser', about: 'Calls the weather. Rain, snow, storms and falling stars come twice as often.', price: 6000000, met: (g) => new Set(g.skies).size >= 4, hint: 'Comes once you have seen rain, snow, a storm and falling stars' },
+];
+export const has = (game, id) => game.folk.includes(id);
+
 export const JOBS = [
   { id: 'keeper', name: 'Shopkeeper', about: 'Serves people at the stand.', price: 1000, more: 20, most: 2, who: ['Marge', 'Otis'], look: [2, 9] },
   { id: 'waterer', name: 'Waterer', about: 'Waters everything that is growing.', price: 2500, more: 38, most: 3, who: ['Benny', 'Lou', 'Fern'], look: [5, 11, 12] },
@@ -123,7 +140,7 @@ export const VALLEY = 100; // people to get to know
 export const newGame = () => ({
   money: 20, earned: 0, time: 0, picked: 0, served: 0, lucky: 0, known: 0, visits: 0,
   seeds: 1, seed: 0, fields: 1, stand: false, jobs: { keeper: 0, waterer: 0, picker: 0, planter: 0 },
-  supplies: { boots: 0, reach: 0, soil: 0, tune: 0 }, barn: 0, robots: 0, machines: { sprinkler: 0, tractor: 0, harvester: 0 }, tractor: null, parts: 0,
+  supplies: { boots: 0, reach: 0, soil: 0, tune: 0 }, barn: 0, robots: 0, shop: 0, folk: [], machines: { sprinkler: 0, tractor: 0, harvester: 0 }, tractor: null, parts: 0,
   // Fruit seeds you hold, fruit you have picked before, and what the seed cart has.
   skies: [], // the kinds of weather that have come, the latest last
   bag: {}, grown: [], fruited: 0, plain: 0, cart: { left: 0, visits: 0, goods: [], missed: {} },
@@ -164,7 +181,13 @@ export function offers(game) {
     list.push({ page: 'help', id: job.id, name: n < job.most ? `${job.who[n]}, ${job.name.toLowerCase()}` : job.name, about: job.about, count: n, most: job.most,
       price: n < job.most ? job.price * job.more ** n : null, locked: !game.stand, why: 'Fix the stand first' });
   }
+  for (const one of FOLK) {
+    const here = one.met(game);
+    list.push({ page: 'help', id: one.id, name: one.name, about: here || game.folk.includes(one.id) ? one.about : one.hint, special: true, hidden: !here && !game.folk.includes(one.id), price: game.folk.includes(one.id) ? null : one.price, locked: !here, why: 'Not yet' });
+  }
   list.push({ page: 'ranch', id: 'stand', name: 'Roadside stand', about: `People pay ${STAND} times what the truck does.`, price: game.stand ? null : STAND_PRICE });
+  const shop = SHOPS[game.shop] ?? SHOPS.at(-1);
+  list.push({ page: 'ranch', id: 'shop', picture: `shop${Math.min(3, game.shop + 1)}`, name: shop.name, about: shop.about, count: game.shop, most: SHOPS.length, price: SHOPS[game.shop]?.price ?? null, locked: !game.stand, why: 'Fix the stand first' });
   list.push({ page: 'ranch', id: 'field', name: 'Clear a field', about: 'Room for 16 more plants.', count: game.fields, most: FIELD_PRICES.length, price: FIELD_PRICES[game.fields] ?? null });
   const barn = BARNS[game.barn] ?? BARNS[1];
   list.push({ page: 'machines', id: 'barn', picture: `barn${Math.min(2, game.barn + 1)}`, name: game.barn < 2 ? barn.name : 'The factory', about: barn.about, count: game.barn, most: 2, price: BARNS[game.barn]?.price ?? null, locked: !game.stand, why: 'Fix the stand first' });
@@ -194,6 +217,8 @@ export function buy(game, id) {
   } else if (id === 'barn') { game.barn++; game.robots = Math.max(1, game.robots); }
   else if (id === 'robot') game.robots++;
   else if (id in game.machines) game.machines[id]++;
+  else if (offer.special) game.folk.push(id);
+  else if (id === 'shop') game.shop++;
   else if (offer.page === 'help') game.jobs[id]++;
   else if (offer.page === 'balloon') game.parts++;
   else if (id === 'stand') { game.stand = true; game.known = 3; } else if (id === 'field') game.fields++;
@@ -227,18 +252,18 @@ export const known = (game) => CROPS.map((_, i) => i).filter((i) => (isFruit(i) 
 // One picked thing. `size` is 1 for an ordinary one.
 export function roll(game, rainbow) {
   if (++game.ripened === 24) return 1; // the first golden one is a promise
-  const lucky = tune.luck * supply(game, 'soil');
+  const lucky = tune.luck * supply(game, 'soil') * (has(game, 'bloom') ? 2 : 1);
   const pick = Math.random();
   const chance = (rainbow ? 0.06 : 0.002) * lucky;
   return pick < chance ? 2 : pick < chance + 0.015 * lucky ? 1 : 0;
 }
 export const rollSize = () => 0.85 + Math.random() * 0.35;
 // Rain can turn a waiting crop golden, and a rainbow can turn a golden one. The chance each second.
-export const touch = (game, luck, raining, rainbow) => tune.luck * Math.sqrt(supply(game, 'soil')) * (luck === 0 && raining ? 0.003 : luck === 1 && rainbow ? 0.007 : 0);
+export const touch = (game, luck, raining, rainbow) => tune.luck * Math.sqrt(supply(game, 'soil')) * (has(game, 'bloom') ? 2 : 1) * (luck === 0 && raining ? 0.003 : luck === 1 && rainbow ? 0.007 : 0);
 export const weathered = () => TOUCH;
 export const worth = (item) => Math.max(1, Math.round(CROPS[item.crop].pays * item.size * times(item) * (1 + (FULL - 1) * (item.grown ?? 0)) * (item.giant ? GIANT : 1) * (item.more ?? 1)));
 
-export const arrivalGap = (game) => Math.max(1.1, 9 / (1 + game.known / 7)) / tune.visitors;
+export const arrivalGap = (game) => Math.max(1.1, 9 / (1 + game.known / 7)) / tune.visitors / bustle(game);
 export const orderSize = (game) => 1 + Math.floor(Math.random() * (2.5 + game.known / 14));
 
 export function short(n) {

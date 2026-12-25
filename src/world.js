@@ -318,6 +318,7 @@ export class World {
     put(mailbox(), MAILBOX, -0.5);
     this.stand = put(stand(), STAND, Math.PI / 2);
     this.stand.updateMatrixWorld();
+    this.stalls = [5.6, -5.6].map((d) => ({ x: STAND.x + 1, z: STAND.z + d, r: 0 })); // in the way once they are built
     this.balloon = put(balloon(), HILL);
     this.valley = new Valley(this.scene, this.free.value);
     const board = document.createElement('canvas');
@@ -347,7 +348,7 @@ export class World {
 
     this.obstacles = [
       { ...HOUSE, r: 4.2 }, ...this.barn.blocks, { ...MILL, r: 1.6 }, { x: TRUCK.x, z: TRUCK.z + 1.1, r: 1.35 }, { x: TRUCK.x - 0.3, z: TRUCK.z - 1.1, r: 1.35 },
-      { ...MAILBOX, r: 0.5 }, ...[-4.4, -3.5, -2, -1, 0, 1, 2, 3.5, 4.4].map((d) => ({ x: STAND.x + 0.65, z: STAND.z + d, r: 0.95 })), { x: HILL.x, z: HILL.z, r: 1.5 },
+      { ...MAILBOX, r: 0.5 }, ...[-4.4, -3.5, -2, -1, 0, 1, 2, 3.5, 4.4].map((d) => ({ x: STAND.x + 0.65, z: STAND.z + d, r: 0.95 })), { x: HILL.x, z: HILL.z, r: 1.5 }, ...this.stalls,
       ...FARMS.flatMap((f) => [{ x: f.x + 3.5, z: f.z - 9.5, r: 4.2 }, { x: f.x - 8.6, z: f.z - 8.5, r: 3.4 }]),
     ];
   }

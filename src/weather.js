@@ -1,6 +1,6 @@
 // The weather: what comes when, what it does to the crops, and the things that fall out of the sky.
 import * as THREE from 'three';
-import { MARKS, WEATHER } from './economy.js';
+import { MARKS, WEATHER, has } from './economy.js';
 import { FIELDS, FIELD, HILL, plotX, plotZ } from './place.js';
 
 const BOLTS = 3;
@@ -75,7 +75,7 @@ export class Weather {
   #turn() {
     const { game } = this;
     if (this.kind === 'rain' || this.kind === 'storm') { this.set('bow', WEATHER.bow.time); this.on.change('bow'); return; }
-    if (this.kind !== 'sun') { this.set('sun', 80 + Math.random() * 60); return; }
+    if (this.kind !== 'sun') { this.set('sun', (80 + Math.random() * 60) * (has(game, 'gale') ? 0.4 : 1)); return; }
     const kinds = ['rain', 'snow', 'storm', 'stars'];
     const fresh = kinds.find((kind) => !game.skies.includes(kind));
     const pool = kinds.flatMap((kind) => (kind === game.skies.at(-1) ? [] : Array(WEATHER[kind].often).fill(kind)));
