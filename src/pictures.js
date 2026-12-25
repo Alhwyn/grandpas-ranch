@@ -13,14 +13,6 @@ import { stand, can, satchel, bootShape, balloon, Person } from './ranch.js';
 const SIZE = 256;
 
 export function takePictures(renderer) {
-  const scene = new THREE.Scene();
-  const light = new THREE.DirectionalLight('#ffe6c0', 3.2);
-  light.position.set(-0.6, 1.2, 1);
-  const back = new THREE.DirectionalLight('#fff', 1.2);
-  back.position.set(1, 1, -1);
-  scene.add(light, back, new THREE.HemisphereLight(LOOK.fillSky, LOOK.fillGround, 2.6));
-  const camera = new THREE.PerspectiveCamera(24, 1, 0.01, 500);
-
   const group = (...list) => { const g = new THREE.Group(); g.add(...list); return g; };
   const all = {};
   for (const { id } of CROPS) {
@@ -90,11 +82,23 @@ export function takePictures(renderer) {
     if (i < 3) whole.userData.pieces.forEach((piece, k) => { if (k !== i) piece.removeFromParent(); });
     all[id] = { model: whole, from: [0.4, i === 3 ? 0.05 : 0.3, 1], near: 3 };
   });
+  return shoot(renderer, all);
+}
+
+// Takes a picture of each { model, from, near, up }. It changes the size of the renderer.
+export function shoot(renderer, all, size = SIZE) {
+  const scene = new THREE.Scene();
+  const light = new THREE.DirectionalLight('#ffe6c0', 3.2);
+  light.position.set(-0.6, 1.2, 1);
+  const back = new THREE.DirectionalLight('#fff', 1.2);
+  back.position.set(1, 1, -1);
+  scene.add(light, back, new THREE.HemisphereLight(LOOK.fillSky, LOOK.fillGround, 2.6));
+  const camera = new THREE.PerspectiveCamera(24, 1, 0.01, 500);
 
   const shadows = renderer.shadowMap.enabled;
   renderer.shadowMap.enabled = false;
   renderer.setPixelRatio(1);
-  renderer.setSize(SIZE, SIZE, false);
+  renderer.setSize(size, size, false);
   renderer.setClearColor('#000000', 0);
   const pictures = {};
   const bounds = new THREE.Box3();
@@ -108,7 +112,7 @@ export function takePictures(renderer) {
     renderer.clear();
     renderer.render(scene, camera);
     const picture = document.createElement('canvas');
-    picture.width = picture.height = SIZE;
+    picture.width = picture.height = size;
     picture.getContext('2d').drawImage(renderer.domElement, 0, 0);
     pictures[id] = picture;
     scene.remove(model);

@@ -62,6 +62,33 @@ export const times = (item) => LUCK[item.luck].worth * marksWorth(item.marks);
 // How it is drawn: one number for the shader in produce.js.
 export const look = ({ luck, marks = 0 }) => luck + marks * 4;
 
+// The collection book has one stamp for every version of every crop, and one for every dish.
+export const STAMPS = [
+  { bit: 1, id: 'grown', name: 'Picked', how: 'Grow one' },
+  { bit: 2, id: 'full', name: 'Full grown', how: 'Leave a ripe one be' },
+  { bit: 4, id: 'golden', name: 'Golden', how: 'Luck, or rain' },
+  { bit: 8, id: 'rainbow', name: 'Rainbow', how: 'Golden, under a rainbow' },
+  { bit: 16, id: 'wet', name: 'Wet', how: 'Ripe in the rain' },
+  { bit: 32, id: 'chilled', name: 'Chilled', how: 'Ripe in the snow' },
+  { bit: 64, id: 'frozen', name: 'Frozen', how: 'Rain and snow' },
+  { bit: 128, id: 'shocked', name: 'Shocked', how: 'Struck by lightning' },
+  { bit: 256, id: 'starlit', name: 'Starlit', how: 'A falling star' },
+  { bit: 512, id: 'giant', name: 'Giant', how: 'Four full grown, one golden' },
+];
+export const fame = { more: 1 }; // times more for everything, thanks to the book
+export const stamps = (game) => Object.values(game.book).reduce((sum, bits) => sum + STAMPS.filter(({ bit }) => bits & bit).length, 0) + Object.keys(game.cooked).length;
+export const count = (game) => { fame.more = 1 + stamps(game) * 0.01; };
+// Puts a picked thing in the book. Returns the stamps that are new.
+export function note(game, item) {
+  const { id } = CROPS[item.crop];
+  const had = game.book[id] ?? 0;
+  const now = had | 1 | (item.grown >= 1 ? 2 : 0) | [0, 4, 8][item.luck] | item.marks << 4 | (item.giant ? 512 : 0);
+  if (now === had) return [];
+  game.book[id] = now;
+  count(game);
+  return STAMPS.filter(({ bit }) => now & ~had & bit);
+}
+
 // time: seconds it lasts. often: how likely against the others.
 export const WEATHER = {
   rain: { time: 26, often: 4 }, bow: { time: 40 }, snow: { time: 32, often: 3 }, storm: { time: 32, often: 3 }, stars: { time: 32, often: 2 },
@@ -181,7 +208,9 @@ export const newGame = () => ({
   seeds: 1, seed: 0, fields: 1, stand: false, jobs: { keeper: 0, waterer: 0, picker: 0, planter: 0 },
   supplies: { boots: 0, reach: 0, soil: 0, tune: 0 }, barn: 0, robots: 0, shop: 0, folk: [],
   // Dishes on their way, dishes on the table, how many of each were ever made, and the dish of the day.
-  pot: [], dishes: [], cooked: {}, today: 'pie', fancy: 0, machines: { sprinkler: 0, tractor: 0, harvester: 0 }, tractor: null, parts: 0,
+  pot: [], dishes: [], cooked: {}, today: 'pie', fancy: 0,
+  book: {}, // crop: the bits of its STAMPS
+  machines: { sprinkler: 0, tractor: 0, harvester: 0 }, tractor: null, parts: 0,
   // Fruit seeds you hold, fruit you have picked before, and what the seed cart has.
   skies: [], // the kinds of weather that have come, the latest last
   bag: {}, grown: [], fruited: 0, plain: 0, cart: { left: 0, visits: 0, goods: [], missed: {} },
@@ -302,7 +331,7 @@ export const rollSize = () => 0.85 + Math.random() * 0.35;
 // Rain can turn a waiting crop golden, and a rainbow can turn a golden one. The chance each second.
 export const touch = (game, luck, raining, rainbow) => tune.luck * Math.sqrt(supply(game, 'soil')) * (has(game, 'bloom') ? 2 : 1) * (luck === 0 && raining ? 0.003 : luck === 1 && rainbow ? 0.007 : 0);
 export const weathered = () => TOUCH;
-export const worth = (item) => Math.max(1, Math.round(CROPS[item.crop].pays * item.size * times(item) * (1 + (FULL - 1) * (item.grown ?? 0)) * (item.giant ? GIANT : 1) * (item.more ?? 1)));
+export const worth = (item) => Math.max(1, Math.round(CROPS[item.crop].pays * item.size * times(item) * (1 + (FULL - 1) * (item.grown ?? 0)) * (item.giant ? GIANT : 1) * fame.more * (item.more ?? 1)));
 
 export const arrivalGap = (game) => Math.max(1.1, 9 / (1 + game.known / 7)) / tune.visitors / bustle(game);
 export const orderSize = (game) => 1 + Math.floor(Math.random() * (2.5 + game.known / 14));

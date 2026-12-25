@@ -3,7 +3,7 @@ import '@fontsource-variable/nunito';
 import './style.css';
 import * as THREE from 'three';
 import { STAND, TRUCK, MAILBOX, HILL, CART, FIELDS, FARMS, GATE, plotX, plotZ, height } from './place.js';
-import { CROPS, BASIC, RARITY, isFruit, bears, choices, JOBS, PARTS, ROBOTS, FOLK, SHOPS, DISHES, TODAY, STAND as MARKUP, fill, brew, nextToday, has, VALLEY, LUCK, RUN, newGame, supply, crew as hasCrew, ready, pace, freed, owed, owedInAll, NOTES, offers, buy, worth, short, times, special, look as looks, MARKS, RARE_MARKS } from './economy.js';
+import { CROPS, BASIC, RARITY, isFruit, bears, choices, JOBS, PARTS, ROBOTS, FOLK, SHOPS, DISHES, TODAY, STAND as MARKUP, fill, brew, nextToday, note, count, stamps, has, VALLEY, LUCK, RUN, newGame, supply, crew as hasCrew, ready, pace, freed, owed, owedInAll, NOTES, offers, buy, worth, short, times, special, look as looks, MARKS, RARE_MARKS } from './economy.js';
 import { TaxMan, HOME, started as called } from './taxman.js';
 import { LETTERS, SKY, SKY_BOTH, mail, goal } from './story.js';
 import { Garden, EMPTY, GROWING, RIPE } from './garden.js';
@@ -14,6 +14,7 @@ import { Sprinklers, Tractor } from './machines.js';
 import { Weather } from './weather.js';
 import { Robot, Robots } from './robot.js';
 import { fromBarn, KETTLE } from './barn.js';
+import { Book } from './book.js';
 import { Kitchen } from './kitchen.js';
 import { newWish, fits, wishText, wishStory } from './wishes.js';
 import { items, light, cropMesh, cropMaterial } from './produce.js';
@@ -356,6 +357,7 @@ const kitchen = new Kitchen(scene, game, world.stand, {
   steam: ({ x, y, z }) => puffs.burst(x, y, z, 1, { color: colors.smoke, size: 0.26, speed: 0.8, lift: 2.2, float: 1.02, span: 1.8, spread: 0.5 }),
   done(dish) {
     const { name } = DISHES.find((d) => d.id === dish.id);
+    count(game);
     if (game.cooked[dish.id] === 1) toast(`New dish: ${name}! The drone is taking it to the stand`, 'gold', 6);
     near(POT, 16, () => sound.till());
     puffs.burst(POT.x, POT.y + 1.6, POT.z, 5, { color: colors.smoke, size: 0.4, speed: 2, lift: 1.4, float: 0.95, span: 1 });
@@ -434,6 +436,12 @@ function say(text) {
 }
 
 // Picks a plot, and remembers what fruit has ever come off this ranch.
+// Something new for the collection book. The very first ones only fill it quietly.
+function stamped(item, fresh) {
+  const best = fresh.at(-1);
+  if (stamps(game) === 3) toast(`Your collection book has its first stamps. ${{ keyboard: 'B', pad: 'View', touch: 'Shop, then Book' }[input.device]} opens it.`, 'gold', 8);
+  else if (best.bit > 2) { toast(`New in the book: ${best.name.toLowerCase()} ${CROPS[item.crop].name.toLowerCase()}. All you sell is worth 1% more`, 'friend', 4); sound.ice(); }
+}
 function gather(i) {
   const item = garden.pick(i);
   const { id } = CROPS[item.crop];
@@ -442,6 +450,8 @@ function gather(i) {
     toast(`Your first ${CROPS[item.crop].name.toLowerCase()}! People will start asking for them`, 'gold', 6);
   }
   game.picked++;
+  const fresh = note(game, item);
+  if (fresh.length) stamped(item, fresh);
   return item;
 }
 
@@ -1098,7 +1108,7 @@ function stop() {
 function play() {
   const first = !started;
   playing = started = true;
-  for (const screen of [menu, shop, sheet]) screen.hide();
+  for (const screen of [menu, shop, sheet, album]) screen.hide();
   sound.resume();
   if (first && fresh()) { letter(0); return; }
   input.reset();
@@ -1115,6 +1125,20 @@ function pause() {
   sound.suspend();
   showMenu();
 }
+
+const album = new Menu($('#album'));
+const book = new Book($('#album'), game, renderer, pictureURL, () => { renderer.setClearColor('#d3e6ef', 1); smoothness.go(smoothness.step); resize(); draw(); });
+function openBook() {
+  if (flight || !started) return;
+  if (playing) stop();
+  shop.hide();
+  sound.page();
+  if (game.picked) for (const [i, { id }] of CROPS.entries()) if (game.book[id] && !game.book[CROPS[book.open]?.id]) book.open = i;
+  book.fill(() => { sound.page(); album.refocus(); });
+  album.show();
+}
+$('#open-book').addEventListener('click', openBook);
+$('#close-album').addEventListener('click', play);
 
 let page = 'seeds';
 function openShop(to = page) {
@@ -1160,6 +1184,7 @@ function cartText() {
 }
 function fillShop() {
   $('#shop-money').textContent = number(game.money);
+  $('#open-book').textContent = `Collection book, ${stamps(game)}`;
   $('#tabs').replaceChildren(...pages().map((id) => {
     const [name] = PAGES[id];
     const tab = document.createElement('button');
@@ -1246,6 +1271,7 @@ function restart() {
   robots.clear();
   folk.clear();
   kitchen.clear();
+  count(game);
   world.barn.show(0);
   visitors.clear();
   taxman.clear();
@@ -1289,9 +1315,9 @@ for (const name of ['volume', 'music', 'sensitivity']) {
 
 addEventListener('keydown', (e) => {
   if (e.repeat) return;
-  if (e.code === 'KeyQ' && shop.open) play();
+  if ((e.code === 'KeyQ' && shop.open) || (e.code === 'KeyB' && album.open)) play();
   else if (['KeyE', 'Enter'].includes(e.code) && sheet.open && performance.now() - pausedAt > 400 && document.activeElement?.tagName !== 'BUTTON') $('#paper .primary').click();
-  if (e.code === 'KeyT' && !shop.open && !sheet.open) toggleTuning();
+  if (e.code === 'KeyT' && !album.open && !shop.open && !sheet.open) toggleTuning();
   if (e.code !== 'Escape') return;
   if (playing) pause();
   else if (started && !sheet.open && performance.now() - pausedAt > 250) play();
@@ -1519,14 +1545,15 @@ function build(dt) {
 
 function tick(dt) {
   input.poll(dt);
-  const open = [menu, shop, sheet].find((screen) => screen.open);
+  const open = [menu, shop, sheet, album].find((screen) => screen.open);
   if (open) {
-    if (started && open !== sheet && (input.pressed('pad9') || input.pressed('pad1') || (open === shop && input.pressed('pad3')))) play();
+    if (started && open !== sheet && (input.pressed('pad9') || input.pressed('pad1') || (open === shop && input.pressed('pad3')) || (open === album && input.pressed('pad8')))) play();
     else open.update(input);
     showKeys($('#menu .controls'), CONTROLS[input.device]);
   } else {
     if (input.pressed('pause')) pause();
     if (input.pressed('shop')) openShop();
+    if (input.pressed('book')) openBook();
   }
 
   if (playing) {
@@ -1625,6 +1652,8 @@ if (saved) {
   const ripened = garden.skip(Math.max(0, (Date.now() - saved.at) / 1000));
   if (ripened > 3) toast(`${ripened} crops ripened while you were away`, 'friend');
 }
+if (!Object.keys(game.book).length) for (const id of game.grown) game.book[id] = 1; // ranches from before the book
+count(game);
 shownMoney = game.money;
 if (game.parts === PARTS.length) inflated = 1;
 team.sync();
@@ -1659,7 +1688,7 @@ renderer.setAnimationLoop((now) => {
 if (import.meta.env.DEV) {
   window.__game = {
     game, seen, player, garden, input, renderer, camera, world, visitors, team, crowd, folk, speak, kitchen, cook, basket, stock, tick, play, letter, takeOff, land, offers, pictures, scene, THREE,
-    buy: shopFor, openShop, look, choose, drawStock, hasCrew, ready,
+    openBook, buy: shopFor, openShop, look, choose, drawStock, hasCrew, ready,
     get playing() { return playing; },
     get flight() { return flight; },
     worth, taxman, cart, tractor, sprinklers, climb, hop,
