@@ -11,7 +11,8 @@ const SELLER = 38; // which of the fifty looks
 const SHELVES = [[0.98, 0.3], [1.24, -0.02], [1.5, -0.34]]; // height and depth, as in art/machines.py
 const EACH = 4; // fruit to a basket
 // How big one of each looks in a basket.
-export const SHOWN = { blueberry: 0.62, lemon: 0.62, apple: 0.6, banana: 0.52, pineapple: 0.42, grapes: 0.5, mango: 0.55, dragonfruit: 0.5, starfruit: 0.52 };
+export const SHOWN = { blueberry: 0.62, lemon: 0.62, apple: 0.6, banana: 0.52, pineapple: 0.42, grapes: 0.5, mango: 0.55, dragonfruit: 0.5, starfruit: 0.52,
+  raspberry: 0.5, orange: 0.58, pear: 0.5, cherry: 0.52, peach: 0.56, kiwi: 0.5, coconut: 0.48, papaya: 0.44, pomegranate: 0.52 };
 
 export class SeedCart {
   #dummy = new THREE.Object3D();

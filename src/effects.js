@@ -104,7 +104,7 @@ export class Pickups {
       this.meshes[item.kind].setMatrixAt(counts[item.kind]++, dummy.matrix);
       return true;
     });
-    this.meshes.forEach((mesh, i) => { mesh.count = counts[i]; mesh.instanceMatrix.needsUpdate = true; });
+    this.meshes.forEach((mesh, i) => { mesh.count = counts[i]; mesh.visible = counts[i] > 0; mesh.instanceMatrix.needsUpdate = counts[i] > 0; });
   }
 }
 

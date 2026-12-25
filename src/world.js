@@ -248,7 +248,7 @@ export class World {
 
     this.obstacles = [
       { ...HOUSE, r: 4.2 }, { x: BARN.x, z: BARN.z, r: 5 }, { x: BARN.x + 3, z: BARN.z, r: 4 }, { ...MILL, r: 1.6 }, { x: TRUCK.x, z: TRUCK.z + 1.1, r: 1.35 }, { x: TRUCK.x - 0.3, z: TRUCK.z - 1.1, r: 1.35 },
-      { ...MAILBOX, r: 0.5 }, ...[-2, -1, 0, 1, 2].map((d) => ({ x: STAND.x + 0.65, z: STAND.z + d, r: 0.95 })), { x: HILL.x, z: HILL.z, r: 1.5 },
+      { ...MAILBOX, r: 0.5 }, ...[-4.4, -3.5, -2, -1, 0, 1, 2, 3.5, 4.4].map((d) => ({ x: STAND.x + 0.65, z: STAND.z + d, r: 0.95 })), { x: HILL.x, z: HILL.z, r: 1.5 },
       ...FARMS.flatMap((f) => [{ x: f.x + 3.5, z: f.z - 9.5, r: 4.2 }, { x: f.x - 8.6, z: f.z - 8.5, r: 3.4 }]),
     ];
   }

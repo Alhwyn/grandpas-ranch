@@ -615,7 +615,7 @@ def save(name, build, reach=0.12, floor=None, strength=0.85):
     things = build()
     shade(things, reach, floor, strength)
     # What stands in a field also gets a light version for further off.
-    write(OUT, name, things, 0.45 if name == 'grapes-plant' else 0.22 if name.endswith('-plant') else 0.3 if name.endswith('-small') or name == 'pumpkin' else None)
+    write(OUT, name, things, 0.45 if name in ('grapes-plant', 'papaya-plant') else 0.22 if name.endswith('-plant') else 0.3 if name.endswith('-small') or name == 'pumpkin' else None)
 
 
 if __name__ == '__main__':

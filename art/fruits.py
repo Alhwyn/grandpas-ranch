@@ -6,6 +6,7 @@ import math
 
 import bpy
 import numpy as np
+from mathutils import Matrix
 
 from crops import GOLDEN, blade, calyx, dot, pumpkin_leaf, round_thing, save, shoot, tube
 from kit import TAU, finish, linear, loft, make, mix, step, wobble
@@ -430,6 +431,295 @@ def dragonfruit_plant():
     return things
 
 
+# ---- Orange ----
+
+def orange(small):
+    def point(t, a):
+        q = t * math.pi
+        r = math.sin(q) ** 0.96 * 0.108
+        y = 0.106 + math.cos(q) * 0.103 - 0.008 * math.exp(-(r / 0.020) ** 2) * (1 if t < 0.5 else -1)
+        p = np.array((math.cos(a) * r, y, math.sin(a) * r))
+        if small: return p
+        c = np.array((0, 0.106, 0))
+        return c + (p - c) * (1 - 0.020 * max(0, wobble(p, 100, 3)) + 0.012 * wobble(p, 12, 6))
+    ripe, deep, green = linear('#ff8c0a'), linear('#e56400'), linear('#7f9a2e')
+
+    def color(p, n):
+        c = mix(ripe, deep, 0.30 * step(0.10, 0.0, p[1]) + 0.55 * max(0, wobble(p, 100, 3)) + 0.18 * wobble(p, 11, 1))
+        near = math.hypot(p[0], p[2])
+        return mix(c, green, step(0.030, 0.008, near) * step(0.15, 0.2, p[1]) * 0.7)
+    things = [round_thing(12 if small else 44, 16 if small else 48, point, color, 0.82, 0.3, 0.2), dot((0, 0.202, 0), 0.010, '#6f7a2c', 0.3, 6, (1, 0.5, 1))]
+    things += calyx(5, 0.018, 0.009, 0.204, 0.003, 0.15, 0.6, rows=3)
+    things.append(twig((0, 0.206, 0), 0.030, 0.010, 0.0060, sides=4 if small else 8))
+    things.append(leaf_on((0.006, 0.225, 0), 0.135, 0.042, 0.5, small=small, seed=1))
+    if not small: things.append(leaf_on((0.002, 0.222, 0), 0.110, 0.036, 2.9, seed=2))
+    return things
+
+
+# ---- Cherries ----
+
+def cherry(small):
+    dark, red = linear('#7a0616'), linear('#d3122a')
+    things = []
+    for i, (x, y, z, r) in enumerate(((-0.066, 0.066, 0.0, 0.066), (0.070, 0.058, 0.022, 0.062))):
+        def point(t, a, x=x, y=y, z=z, r=r):
+            q = t * math.pi
+            s = math.sin(q) ** 0.94 * (1 - 0.05 * math.exp(-((a - 1.2) / 0.22) ** 2))
+            return (x + math.cos(a) * s * r, y + math.cos(q) * r * 0.94 - 0.30 * r * math.exp(-(s / 0.24) ** 2) * (t < 0.5), z + math.sin(a) * s * r)
+        things.append(round_thing(10 if small else 28, 13 if small else 34, point, lambda p, n, i=i: mix(dark, red, step(-0.6, 0.9, n[1] + 0.6 * wobble(p, 9, i))), 1.0, 0.0, 0.3))
+        things.append(shoot([(x, y + r * 0.60, z), (x * 0.92, y + 0.13, z * 0.8), (x * 0.45 + 0.004, 0.265, z * 0.4), (0.010, 0.330, 0)], 0.0055, 0.0050, ('#6f8a30', '#a9b552'), 4 if small else 8))
+    things.append(dot((0.010, 0.332, 0), 0.013, '#7a5a30', 0.2, 6, (1.2, 0.8, 1)))
+    things.append(leaf_on((0.012, 0.330, 0), 0.150, 0.046, 0.35, small=small, seed=1, teeth=0.05))
+    if not small: things.append(leaf_on((0.008, 0.330, 0), 0.115, 0.038, 2.7, seed=2, teeth=0.05))
+    return things
+
+
+# ---- Peach ----
+
+def peach(small):
+    def point(t, a):
+        q = t * math.pi
+        cleft = math.exp(-(((a + math.pi) % TAU - math.pi) / 0.20) ** 2)
+        r = math.sin(q) ** 0.90 * 0.114 * (1 - 0.105 * cleft * math.sin(q) ** 0.4)
+        h = 0.106 + math.cos(q) * 0.104 - 0.034 * math.exp(-(r / 0.030) ** 2) * (t < 0.5) - 0.010 * math.exp(-((1 - t) / 0.06) ** 2)
+        return (math.cos(a) * r, h, math.sin(a) * r)
+    cream, coral, rose = linear('#ffc46b'), linear('#f9863f'), linear('#d43a3c')
+
+    def color(p, n):
+        a = math.atan2(p[2], p[0])
+        lit = 0.55 * math.cos(a - 1.1) + 3.0 * (p[1] - 0.10) + 0.5 * wobble(p, 9, 4) + 0.20 * wobble((p[0] * 3, p[1] * 0.6, p[2] * 3), 16, 2)
+        c = mix(cream, coral, step(-0.6, 0.15, lit))
+        c = mix(c, rose, step(0.0, 0.75, lit) * 0.85)
+        # Down on the skin catches the light round the edge.
+        return mix(c, linear('#ffe2b8'), 0.14 + 0.10 * wobble(p, 90, 5))
+    things = [round_thing(12 if small else 36, 18 if small else 52, point, color, 0.22, 0.75, 0.35)]
+    things.append(twig((0, 0.180, 0), 0.042, 0.010, 0.0070, ('#5b3d24', '#8a6236'), 4 if small else 8))
+    things.append(leaf_on((0.004, 0.205, 0), 0.190, 0.034, 0.5, small=small, seed=1))
+    if not small: things.append(leaf_on((0, 0.200, 0), 0.150, 0.030, 2.8, seed=2))
+    return things
+
+
+# ---- Pear ----
+
+def pear(small):
+    def point(t, a):
+        q = t * math.pi
+        y = math.cos(q)
+        r = math.sin(q) ** 0.85 * (0.108 - 0.050 * step(-0.15, 0.95, y)) * (1 + 0.025 * math.cos(a * 3 + 1))
+        h = 0.148 + y * (0.146 if y > 0 else 0.140) + 0.012 * math.exp(-((1 - t) / 0.05) ** 2) - 0.010 * math.exp(-(t / 0.05) ** 2)
+        return (math.cos(a) * r + 0.012 * max(0, y) ** 2, h, math.sin(a) * r)
+    green, gold, blush = linear('#a9bf2e'), linear('#e3cf3c'), linear('#d9743a')
+
+    def color(p, n):
+        a = math.atan2(p[2], p[0])
+        c = mix(green, gold, step(0.02, 0.24, p[1]) * 0.55 + 0.35 * wobble(p, 9, 2))
+        c = mix(c, blush, 0.60 * step(0.45, 1.0, math.cos(a - 0.9) + 0.4 * wobble(p, 12, 6)))
+        c = mix(c, linear('#8a6a2a'), 0.55 * step(0.36, 0.5, wobble(p, 125, 9)))
+        return mix(c, linear('#7d6a30'), step(0.030, 0.008, math.hypot(p[0] - 0.012, p[2])) * step(0.26, 0.29, p[1]) * 0.6)
+    things = [round_thing(14 if small else 40, 14 if small else 42, point, color, 0.72, 0.18, 0.15)]
+    things.append(twig((0.012, 0.282, 0), 0.062, 0.024, 0.0068, ('#4a2f1a', '#8a6236'), 4 if small else 8))
+    things.append(leaf_on((0.018, 0.312, 0), 0.115, 0.040, 0.3, small=small, seed=1))
+    return things
+
+
+# ---- Kiwi ----
+
+def kiwi(small):
+    """One whole, and one cut across to show the green."""
+    fuzz, dark = linear('#8f6a35'), linear('#5f421f')
+    body = lambda t, a, at, r, tall: np.array(at) + (math.cos(a) * math.sin(t * math.pi) ** 0.9 * r, math.cos(t * math.pi) * tall, math.sin(a) * math.sin(t * math.pi) ** 0.9 * r)
+    bristle = lambda p, n: mix(dark, fuzz, 0.55 + 0.75 * wobble((p[0], p[1] * 0.25, p[2]), 70, 3) + 0.25 * wobble(p, 12, 1))
+    x = 0.0 if small else -0.085
+    things = [round_thing(12 if small else 30, 13 if small else 36, lambda t, a: body(t, a, (x, 0.116, 0), 0.086, 0.114), bristle, 0.12, 1.0)]
+    things += [dot((x, 0.230, 0), 0.013, '#4a3216', 0.1, 6, (1, 0.6, 1)), dot((x, 0.003, 0), 0.010, '#4a3216', 0.1, 6, (1, 0.6, 1))]
+    if small: return things + [twig((0, 0.230, 0), 0.045, 0.008, 0.0055, sides=4)]
+    # The half leans on the whole one, its cut face to the front.
+    around, out = 48, 12
+    rim, tall = 0.086, 0.098
+    rings = [[(math.cos(k / around * TAU) * math.sin(u * math.pi / 2) ** 0.9 * rim, -math.cos(u * math.pi / 2) * tall, math.sin(k / around * TAU) * math.sin(u * math.pi / 2) ** 0.9 * rim) for k in range(around)] for u in np.linspace(0.04, 1, 14)]
+    half = finish(make('half', *loft(rings)), bristle, 0.12, 1.0)
+    face = [[(math.cos(k / around * TAU) * r, 0.0016 + 0.0022 * (1 - (r / rim) ** 2), math.sin(k / around * TAU) * r) for k in range(around)] for r in np.linspace(rim * 0.985, 0.001, out * 2)]
+
+    def flesh(p, n):
+        r = math.hypot(p[0], p[2]) / rim
+        a = math.atan2(p[2], p[0])
+        ray = 0.5 + 0.5 * math.cos(a * 24)
+        c = mix(linear('#8fc42a'), linear('#5c9a14'), step(0.35, 0.9, r) * (0.55 + 0.45 * ray))
+        c = mix(c, linear('#f2f0c4'), step(0.30, 0.20, r))
+        return mix(c, linear('#b9d25a'), step(0.93, 0.98, r))
+    cut = finish(make('cut', *loft(face)), flesh, 0.95, 0.1, 0.5)
+    pieces = [half, cut]
+    for i in range(24):
+        a = (i + 0.5) / 24 * TAU
+        for r in (0.40, 0.52) if i % 2 else (0.46,):
+            pieces.append(dot((math.cos(a) * r * rim, 0.004, math.sin(a) * r * rim), 0.0050, '#17120c', 0.9, 6, (0.75, 0.6, 0.75)))
+    lean = Matrix.Translation((0.086, 0.083, 0.030)) @ Matrix.Rotation(-0.35, 4, 'Z') @ Matrix.Rotation(1.12, 4, 'X')
+    for thing in pieces: thing.data.transform(lean)
+    return things + pieces
+
+
+# ---- Coconut ----
+
+def coconut(small):
+    def point(t, a):
+        q = t * math.pi
+        r = math.sin(q) ** 0.92 * 0.142 * (1 + 0.030 * math.cos(a * 3))
+        p = np.array((math.cos(a) * r, 0.142 + math.cos(q) * 0.146, math.sin(a) * r))
+        if small: return p
+        c = np.array((0, 0.142, 0))
+        strand = wobble((math.cos(a) * 2, p[1] * 1.6, math.sin(a) * 2), 9, 2) + 0.6 * wobble((math.cos(a) * 5, p[1] * 2, math.sin(a) * 5), 11, 4)
+        return c + (p - c) * (1 + 0.035 * strand)
+    husk, dark, pale = linear('#8a5a2c'), linear('#4d2c14'), linear('#c49a5c')
+
+    def color(p, n):
+        a = math.atan2(p[2], p[0])
+        strand = wobble((math.cos(a) * 5, p[1] * 2, math.sin(a) * 5), 11, 4)
+        return mix(mix(dark, husk, 0.60 + 0.9 * strand), pale, step(0.25, 0.6, strand + 0.3 * wobble(p, 60, 1)) * 0.65)
+    things = [round_thing(12 if small else 36, 15 if small else 54, point, color, 0.14, 1.0)]
+    if not small:
+        for i in range(3):  # its face
+            a = 1.57 + (i - 1) * 0.42
+            y = 0.226 if i != 1 else 0.186
+            r = 0.105 if i != 1 else 0.134
+            things.append(dot((math.cos(a) * r, y, math.sin(a) * r), 0.019, '#24130a', 0.3, 12, (1, 1, 0.5)))
+        rng = np.random.default_rng(3)
+        for i in range(70):  # loose hairs
+            t, a = rng.uniform(0.10, 0.9), rng.uniform(0, TAU)
+            p, q = np.array(point(t, a)), np.array(point(min(0.97, t + 0.10), a + rng.uniform(-0.25, 0.25)))
+            out = np.array((math.cos(a), 0.1, math.sin(a)))
+            things.append(shoot([p, (p + q) / 2 + out * 0.012, q + out * rng.uniform(0.0, 0.016)], 0.0017, 0.0007, ('#8a5a2c', '#d2a868'), 3))
+    return things
+
+
+def coconut_plant():
+    """A young palm that leans a little."""
+    bark = ('#7a5c3a', '#bd9a68')
+    line = lambda t: np.array((0.10 * math.sin(t * 1.7), 1.48 * t - 0.03, 0.03 * math.sin(t * 3)))
+    rings = []
+    rows = 30
+    for i in range(rows + 1):
+        t = i / rows
+        p, r = line(t), (0.085 - 0.034 * t + 0.045 * math.exp(-t / 0.05)) * (1.07 if i % 2 else 0.95)
+        rings.append([(p[0] + math.cos(k / 12 * TAU) * r, p[1], p[2] + math.sin(k / 12 * TAU) * r) for k in range(12)])
+    low, high = linear(bark[0]), linear(bark[1])
+    things = [finish(make('palm', *loft(rings)), lambda p, n: mix(low, high, 0.45 + 0.5 * wobble(p, 14, 1) + 0.3 * n[1]), 0.12, 1.0)]
+    top = line(1)
+    tones = ('#2c7a34', '#78b944', '#d2e08a')
+    for i in range(11):
+        a = i * GOLDEN
+        long_, rise, droop = 0.86 - 0.02 * (i % 4), 1.15 - 0.085 * i, 1.45
+        spine = lambda t, a=a, long_=long_, rise=rise: (top[0] + math.cos(a) * long_ * t * (1 - 0.12 * t), top[1] + long_ * (rise * t - droop * t * t * 0.7), top[2] - math.sin(a) * long_ * t * (1 - 0.12 * t))
+        things.append(shoot([spine(t) for t in (0, 0.33, 0.66, 1)], 0.014, 0.004, ('#8a9a3c', '#c0c860'), 4))
+        for k in range(15):
+            t = 0.16 + 0.82 * k / 14
+            s = 0.27 * math.sin(math.pi * (0.20 + 0.70 * k / 14)) ** 0.7
+            for side in (-1, 1):
+                things.append(blade(s, 0.021, spine(t), a + side * (1.12 - 0.45 * t), 0.10, 1.0, 0.4, 3, 2, 0.35, veins=1, tones=tones, seed=i + k, gloss=0.5))
+    for i in range(3):  # dry stubs of old leaves
+        a = i * 2.1 + 0.5
+        things.append(blade(0.24, 0.035, tuple(top + (0, -0.05, 0)), a, 0.1, 1.5, -0.4, 5, 2, 0.3, veins=1, tones=('#8a6a3a', '#c9a86a', '#e0c890'), seed=i, thin=0.3))
+    return things
+
+
+# ---- Papaya ----
+
+def papaya(small):
+    def point(t, a):
+        q = t * math.pi
+        y = math.cos(q)
+        r = math.sin(q) ** 0.82 * (0.098 - 0.030 * step(-0.2, 1.0, y)) * (1 + 0.035 * math.cos(a * 5))
+        return (math.cos(a) * r, 0.186 + y * 0.182 - 0.010 * math.exp(-((1 - t) / 0.05) ** 2), math.sin(a) * r)
+    amber, gold, green = linear('#f58a16'), linear('#ffc02e'), linear('#5f9a34')
+
+    def color(p, n):
+        lit = p[1] / 0.37 + 0.30 * wobble(p, 7, 3) + 0.16 * math.cos(math.atan2(p[2], p[0]) - 0.6)
+        c = mix(amber, gold, step(0.05, 0.50, lit))
+        c = mix(c, green, step(0.50, 1.0, lit) * 0.95)
+        return mix(c, linear('#ffe39a'), 0.3 * step(0.42, 0.55, wobble(p, 120, 5)))
+    things = [round_thing(14 if small else 40, 15 if small else 46, point, color, 0.74, 0.12, 0.15)]
+    things.append(shoot([(0, 0.360, 0), (0.002, 0.385, 0), (0.010, 0.415, 0.003)], 0.015, 0.011, ('#6f8a35', '#b0b862'), 5 if small else 10))
+    return things
+
+
+def papaya_plant():
+    things = [shoot([(0, -0.03, 0), (0.015, 0.45, 0.01), (-0.01, 0.95, 0), (0, 1.40, 0)], 0.072, 0.040, ('#8a8a5a', '#b8b884'), 12, 0.2, 0.8)]
+    for i in range(16):  # scars where leaves have been
+        a, y = i * GOLDEN, 0.14 + i * 0.052
+        r = 0.066 - 0.018 * y
+        things.append(dot((math.cos(a) * r, y, math.sin(a) * r), 0.016, '#6a6a44', 0.1, 6, (1, 0.7, 1)))
+    for i in range(12):
+        a, rise = i * GOLDEN + 0.4, 0.10 + 0.045 * i
+        reach = 0.50 - 0.018 * i
+        end = (math.cos(a) * reach, 1.18 + rise + 0.014 * i, math.sin(a) * reach)
+        things.append(shoot([(math.cos(a) * 0.03, 1.16 + 0.018 * i, math.sin(a) * 0.03), (end[0] * 0.55, end[1] + 0.02, end[2] * 0.55), end], 0.013, 0.008, ('#7a9a40', '#c0cf78'), 5))
+        things.append(pumpkin_leaf(0.31, end, -a, i * 1.7, 0.30, 0.16, ('#2a6b2a', '#3f8a34', '#62ab40', '#8cc452'), (30, 4)))
+    return things
+
+
+# ---- Pomegranate ----
+
+def pomegranate(small):
+    def point(t, a):
+        q = t * math.pi
+        r = math.sin(q) ** 0.86 * 0.126 * (1 + 0.030 * math.cos(a * 6 + 0.4))
+        return (math.cos(a) * r, 0.118 + math.cos(q) * 0.114, math.sin(a) * r)
+    red, wine, gold = linear('#cf2032'), linear('#8c0c26'), linear('#f0a24a')
+
+    def color(p, n):
+        a = math.atan2(p[2], p[0])
+        c = mix(red, wine, 0.35 + 0.5 * wobble(p, 8, 3) + 0.25 * math.cos(a * 6 + 0.4) * -0.5)
+        c = mix(c, gold, 0.55 * step(0.25, 0.9, math.cos(a - 1.0) + 0.6 * wobble(p, 10, 6) - 0.25))
+        return mix(c, linear('#f6c890'), 0.35 * step(0.40, 0.55, wobble(p, 100, 9)))
+    things = [round_thing(12 if small else 36, 16 if small else 48, point, color, 0.80, 0.14, 0.1)]
+    for i in range(6):  # the crown it wears
+        a = i / 6 * TAU
+        things.append(blade(0.050, 0.021, (math.cos(a) * 0.026, 0.222, -math.sin(a) * 0.026), a, 1.7, 0.3, 0.5, 4 if small else 9, 2 if small else 4, 0.34, veins=1, tones=('#a8142a', '#e2543a', '#f3b06a'), seed=i, gloss=0.6, thin=0.3))
+    if not small:
+        things.append(dot((0, 0.232, 0), 0.022, '#e0a044', 0.2, 10, (1, 0.5, 1)))
+        for i in range(14):
+            a, r = i * GOLDEN, 0.017 * math.sqrt((i + 0.5) / 14)
+            things.append(shoot([(math.cos(a) * r, 0.235, math.sin(a) * r), (math.cos(a) * r * 1.2, 0.250, math.sin(a) * r * 1.2), (math.cos(a) * r * 1.5, 0.262, math.sin(a) * r * 1.5)], 0.0018, 0.0026, ('#e0a044', '#ffd98a'), 4))
+    return things
+
+
+# ---- Raspberries ----
+
+def raspberry(small):
+    """Three together, each built of little drops."""
+    things = []
+    for j, (x, z, s, lean) in enumerate(((0, 0, 1.0, 0.0),) if small else ((-0.070, 0.0, 1.0, 0.10), (0.066, 0.034, 0.94, -0.12), (0.022, -0.080, 0.90, 0.0))):
+        count = 20 if small else 44
+        for i in range(count):
+            t = (i + 0.5) / count
+            y = 0.128 - 0.122 * t
+            r = 0.058 * math.sqrt(max(0.02, 1 - (1 - t) ** 2.6 * 0.62)) * (1 - t ** 3.2 * 0.92)
+            a = i * GOLDEN
+            tone = mix(linear('#c60f3a'), linear('#f0385a'), 0.5 + 0.5 * math.sin(i * 2.7 + j))
+            at = (x + (math.cos(a) * r + lean * y) * s, y * s, z + math.sin(a) * r * s)
+            things.append(dot(at, (0.0210 if small else 0.0152) * s, lambda p, n, tone=tone: mix(tone, linear('#ffb0b8'), step(0.3, 1.0, n[1]) * 0.35), 0.85, 6 if small else 10, thin=0.6))
+        things.append(round_thing(6, 8, lambda t, a: (x + (math.sin(t * math.pi) * 0.050 * math.cos(a) + lean * 0.07) * s, (0.122 - 0.10 * t) * s, z + math.sin(t * math.pi) * 0.050 * math.sin(a) * s), '#8c0a28', 0.4))
+        top = (x + lean * 0.13 * s, 0.132 * s, z)
+        for i in range(5):
+            a = i / 5 * TAU + j
+            things.append(blade(0.060, 0.013, top, a, 0.45, 1.1, 0.3, 3 if small else 6, 2, 0.4, tones=('#4f7f3a', '#9fc26a', '#d5e6b0'), seed=i))
+        things.append(shoot([top, (top[0], top[1] + 0.022, top[2]), (top[0] * 0.7, top[1] + 0.050, top[2] * 0.7)], 0.0042, 0.0036, ('#7f9a45', '#b5c878'), 4 if small else 6))
+    return things
+
+
+def raspberry_plant():
+    things = []
+    for i in range(9):  # arching canes
+        a, reach, high = i * GOLDEN, 0.30 + 0.05 * (i % 3), 0.98 - 0.09 * (i % 5)
+        line = lambda t, a=a, reach=reach, high=high: np.array((math.cos(a) * reach * t ** 1.5, high * (1.28 * t - 0.42 * t ** 3), -math.sin(a) * reach * t ** 1.5))
+        things.append(shoot([line(t) for t in (0, 0.35, 0.7, 1.0)], 0.012, 0.005, ('#8a5a3a', '#a8a858'), 5))
+        for k in range(7):
+            t, h = 0.30 + 0.70 * k / 6, a + k * GOLDEN
+            at = line(t)
+            for side in (-1, 0, 1):
+                things.append(blade(0.150 if side == 0 else 0.118, 0.052, tuple(at), h + side * 0.95, 0.40, 0.95, 0.28, 6, 2, 0.45, 0.13, tones=('#2f6f35', '#6fae4a', '#c8e0a0'), seed=i + k + side))
+    return things
+
+
 if __name__ == '__main__':
     bpy.ops.wm.read_factory_settings(use_empty=True)
     citrus = ('#1f6428', '#57a338', '#b9dc80')
@@ -444,7 +734,10 @@ if __name__ == '__main__':
         ('mango', mango, lambda: tree(9, 0.310, 0.054, glossy, leaves=300, wide=0.54)),
         ('dragonfruit', dragonfruit, dragonfruit_plant),
         ('starfruit', starfruit, lambda: tree(14, 0.195, 0.066, ('#2c6a3a', '#7ab14a', '#d2e694'), wide=0.55, bloom=('#e58ac0', 16))),
+        # These share a tree with one above; see `shares` in src/produce.js.
+        ('orange', orange, None), ('cherry', cherry, None), ('peach', peach, None), ('pear', pear, None), ('kiwi', kiwi, None), ('pomegranate', pomegranate, None),
+        ('coconut', coconut, coconut_plant), ('papaya', papaya, papaya_plant), ('raspberry', raspberry, raspberry_plant),
     ):
         save(name, lambda: item(False), 0.06)
         save(name + '-small', lambda: item(True), 0.06)
-        save(name + '-plant', plant, 0.22, -0.02, 0.85)
+        if plant: save(name + '-plant', plant, 0.22, -0.02, 0.85)

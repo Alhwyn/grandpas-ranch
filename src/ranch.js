@@ -83,9 +83,10 @@ export const mailbox = () => mesh(join(
 
 // The roadside stand. People come to its front, +z, and whoever serves stands behind it.
 export const CRATES = Array.from({ length: 8 }, (_, i) => [-1.96 + i * 0.56, 1.05, 0.62]);
-// The fruit table stands at the end of the stand, three steps of three baskets; see art/machines.py.
-const TABLE = [-3.95, 0, 0.42];
-for (const [y, z] of [[0.62, 0.5], [0.9, 0.1], [1.18, -0.3]]) for (const x of [-0.6, 0, 0.6]) CRATES.push([TABLE[0] + x, y + 0.02, TABLE[2] + z]);
+// A fruit table stands at each end of the stand, three steps of three baskets; see art/machines.py.
+export const TABLES = [-3.95, 3.95];
+const DEEP = 0.42;
+for (const at of TABLES) for (const [y, z] of [[0.62, 0.5], [0.9, 0.1], [1.18, -0.3]]) for (const x of [-0.6, 0, 0.6]) CRATES.push([at + x, y + 0.02, DEEP + z]);
 // Loose leaves come out pale, to be tinted by the trees. Here they get their green directly.
 function green(leaves) {
   const tint = new THREE.Color(LOOK.leaf[1]);
@@ -108,9 +109,8 @@ export function stand() {
     part(box(0.42, 0.26, 0.4, 0.05), LOOK.gold, { at: [2.3, 1.2, 0.5] }), part(box(0.34, 0.2, 0.1, 0.03), LOOK.dark, { at: [2.3, 1.42, 0.62], turn: [-0.4, 0, 0] }),
     ...[-2.7, 2.75].map((x, i) => [part(cylinder(0.3, 0.22, 0.42, 16), ['#a3563a', '#d58a5e'], { at: [x, 0.21, 1.5] }), part(puff(0.34, 1, i), LOOK.leaf, { at: [x, 0.6, 1.5] }), ...each(7, (k, a) => part(ball(0.06, 1), k % 2 ? LOOK.berry : LOOK.cream, { at: [x + cos(a) * 0.28, 0.68 + (k % 3) * 0.08, 1.5 + sin(a) * 0.28] }))]),
   )));
-  const table = sculpture(art.table);
-  table.position.set(...TABLE);
-  fixed.add(table);
+  const tables = TABLES.map((x) => { const table = sculpture(art.table); table.position.set(x, 0, DEEP); return table; });
+  fixed.add(...tables);
   const broken = mesh(join(
     ...[-2.5, 2.5].map((x) => part(box(0.16, 2.4, 0.16, 0.04), LOOK.wood, { at: [x, 1.1, 1.1], turn: [0.1, 0, x * 0.06] })),
     part(box(0.16, 2.8, 0.16, 0.04), LOOK.wood, { at: [-2.5, 1.35, -1], turn: [-0.1, 0, 0.08] }),
@@ -121,7 +121,7 @@ export function stand() {
   ));
   const group = new THREE.Group();
   group.add(fixed, broken);
-  group.userData = { fixed, broken, table };
+  group.userData = { fixed, broken, tables };
   return group;
 }
 

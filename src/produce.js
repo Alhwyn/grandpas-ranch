@@ -63,9 +63,10 @@ const hanging = (n, long, s = 1, high = 1.18, wide = 0.56, deep = 0.5) => Array.
 
 // `tall` is where the fruit sits, for the sparkle and the pick.
 // Each comes as [near, far]: the far ones have about a quarter of the triangles.
-const grown = (id, tall, list) => {
+// `shares` names the crop whose plant it grows on.
+const grown = (id, tall, list, shares = id) => {
   const small = art[`${id}-small`] ? `${id}-small` : id;
-  return { plant: [art[`${id}-plant`], art[`${id}-plant-far`]], fruit: [art[small], art[`${small}-far`]].map((g) => bear(g, list)), tall };
+  return { plant: [art[`${shares}-plant`], art[`${shares}-plant-far`]], fruit: [art[small], art[`${small}-far`]].map((g) => bear(g, list)), tall };
 };
 export const plants = {
   carrot: grown('carrot', 0.35, [{ at: [0, -0.23, 0], s: 1.25 }]),
@@ -85,6 +86,15 @@ export const plants = {
   mango: grown('mango', 1, hanging(8, 0.3, 1.05, 1.18, 0.54)),
   dragonfruit: grown('dragonfruit', 0.95, around(7, 0.45, (i) => 0.86 + (i % 3) * 0.1, { s: 0.95 })),
   starfruit: grown('starfruit', 1, hanging(9, 0.3, 0.95, 1.18, 0.55)),
+  raspberry: grown('raspberry', 0.6, Array.from({ length: 13 }, (_, i) => { const k = i % 5; const r = 0.36 - k * 0.04; return { at: [cos(i * TURN) * r, 0.3 + k * 0.13, sin(i * TURN) * r], turn: [0.3 * sin(i * 3), i * 2, 0.3 * cos(i * 5)], s: 0.95 }; })),
+  orange: grown('orange', 1, hanging(10, 0.2, 1), 'lemon'),
+  pear: grown('pear', 1, hanging(9, 0.3, 0.92), 'apple'),
+  cherry: grown('cherry', 1, hanging(12, 0.32, 0.85, 1.18, 0.56), 'starfruit'),
+  peach: grown('peach', 1, hanging(9, 0.2, 1, 1.18, 0.56), 'mango'),
+  kiwi: grown('kiwi', 0.95, Array.from({ length: 14 }, (_, i) => ({ at: [-0.5 + (i % 7) * 0.165, (i < 7 ? 0.66 : 1.08) - (i * 5 % 3) * 0.05, (i % 2 ? 0.1 : -0.1)], turn: [0, i, 0], s: 0.95 })), 'grapes'),
+  coconut: grown('coconut', 1.2, Array.from({ length: 6 }, (_, i) => ({ at: [0.1 + cos(i * TURN) * 0.19, 1.02 - (i % 3) * 0.1, 0.01 + sin(i * TURN) * 0.19], turn: [0, i, 0], s: 0.82 }))),
+  papaya: grown('papaya', 1, Array.from({ length: 8 }, (_, i) => ({ at: [cos(i * TURN) * 0.125, 0.78 - Math.floor(i / 3) * 0.17, sin(i * TURN) * 0.125], turn: [0.12 * sin(i * TURN), i, -0.12 * cos(i * TURN)], s: 0.85 }))),
+  pomegranate: grown('pomegranate', 1, hanging(8, 0.05, 1, 1.0), 'apple'),
 };
 
 export const { soil } = art;
@@ -136,6 +146,8 @@ export function cropMesh(geometry, count, material) {
   mesh.setLuck = (i, value) => own.attributes.luck.setX(i, value);
   mesh.done = (n) => {
     mesh.count = n;
+    mesh.visible = n > 0;
+    if (!n) return;
     mesh.instanceMatrix.needsUpdate = own.attributes.luck.needsUpdate = true;
   };
   return mesh;

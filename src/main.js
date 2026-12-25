@@ -1114,7 +1114,9 @@ $('#seeds').append(...CROPS.map((crop, i) => {
   image.alt = crop.name;
   slot.append(Object.assign(document.createElement('kbd'), { textContent: isFruit(i) ? '' : i + 1, hidden: isFruit(i) }), image, Object.assign(document.createElement('small'), { textContent: isFruit(i) ? '' : crop.seed ? `$${short(crop.seed)}` : 'free' }));
   slot.classList.toggle('fruit', isFruit(i));
-  slot.addEventListener('pointerdown', (e) => { e.preventDefault(); choose(i); });
+  // A finger may be sliding the row, so it only chooses when it lifts.
+  slot.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') return; e.preventDefault(); choose(i); });
+  slot.addEventListener('click', () => choose(i));
   return slot;
 }));
 
@@ -1124,6 +1126,7 @@ marker.castShadow = false;
 scene.add(marker);
 const PLACES = { field: [FIELDS[0][0], 2.6, FIELDS[0][1]], truck: [TRUCK.x, 3, TRUCK.z], stand: [STAND.x, 4, STAND.z], hill: [HILL.x, hillTop + 3.6, HILL.z], gate: [GATE.x, 2.9, GATE.z], cart: [CART.x, 3.4, CART.z] };
 
+let centered = null; // the seed that the row of seeds has slid to
 function hud(dt) {
   shownMoney += (game.money - shownMoney) * Math.min(1, dt * 10);
   if (Math.abs(shownMoney - game.money) < 1) shownMoney = game.money;
@@ -1155,6 +1158,13 @@ function hud(dt) {
     slot.classList.toggle('poor', CROPS[i].seed > game.money);
   });
   $('#seeds').hidden = Boolean(flight);
+  $('#seeds').classList.toggle('many', choices(game).length > 12);
+  $('#seeds').classList.toggle('thumb', input.device === 'touch');
+  if (centered !== game.seed) {
+    centered = game.seed;
+    const [row, slot] = [$('#seeds'), $('#seeds').children[game.seed]];
+    row.scrollTo({ left: slot.offsetLeft - (row.clientWidth - slot.offsetWidth) / 2, behavior: 'smooth' });
+  }
   const open = !flight && offers(game).filter((o) => o.price !== null && !o.locked && o.price <= game.money && o.id !== 'stand' && o.page !== 'cart').length;
   $('#can').hidden = !open;
   const owing = called(game) && !freed(game);

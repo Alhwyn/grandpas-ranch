@@ -24,10 +24,20 @@ export const CROPS = [
   { id: 'mango', name: 'Mango', many: 'mangoes', rare: 2, from: 6, price: 70000, lots: [3, 5], pays: 15000, time: 46, again: 14, times: 10 },
   { id: 'dragonfruit', name: 'Dragon fruit', many: 'dragon fruit', rare: 3, from: 7, price: 700000, lots: [2, 4], pays: 130000, time: 50, again: 16, times: 10 },
   { id: 'starfruit', name: 'Star fruit', many: 'star fruit', rare: 4, from: 8, price: 7000000, lots: [2, 4], pays: 1500000, time: 58, again: 18, times: 10 },
+  { id: 'raspberry', name: 'Raspberry', many: 'raspberries', rare: 1, from: 3, price: 400, lots: [3, 6], pays: 95, time: 26, again: 9, times: 9 },
+  { id: 'orange', name: 'Orange', many: 'oranges', rare: 0, from: 3, price: 500, lots: [3, 6], pays: 120, time: 32, again: 13, times: 10 },
+  { id: 'pear', name: 'Pear', many: 'pears', rare: 0, from: 4, price: 1600, lots: [3, 6], pays: 330, time: 35, again: 13, times: 10 },
+  { id: 'cherry', name: 'Cherries', many: 'cherries', rare: 1, from: 4, price: 2600, lots: [2, 5], pays: 490, time: 36, again: 13, times: 10 },
+  { id: 'peach', name: 'Peach', many: 'peaches', rare: 1, from: 5, price: 12000, lots: [3, 5], pays: 2300, time: 40, again: 14, times: 10 },
+  { id: 'kiwi', name: 'Kiwi', many: 'kiwis', rare: 1, from: 6, price: 45000, lots: [3, 5], pays: 9500, time: 42, again: 13, times: 10 },
+  { id: 'coconut', name: 'Coconut', many: 'coconuts', rare: 2, from: 6, price: 95000, lots: [2, 4], pays: 24000, time: 50, again: 18, times: 10 },
+  { id: 'papaya', name: 'Papaya', many: 'papayas', rare: 2, from: 7, price: 450000, lots: [2, 4], pays: 85000, time: 46, again: 15, times: 10 },
+  { id: 'pomegranate', name: 'Pomegranate', many: 'pomegranates', rare: 3, from: 8, price: 4500000, lots: [2, 4], pays: 900000, time: 54, again: 17, times: 10 },
 ];
 export const BASIC = CROPS.findIndex((crop) => crop.price); // the kinds before this one are in the catalogue for good
 export const isFruit = (crop) => crop >= BASIC;
 export const RARITY = [{ name: 'Common', chance: 0.85 }, { name: 'Uncommon', chance: 0.6 }, { name: 'Rare', chance: 0.36 }, { name: 'Very rare', chance: 0.2 }, { name: 'Once in a while', chance: 0.12 }];
+export const SHELF = 9; // kinds the seed cart has room for
 export const RESTOCK = 150; // seconds between visits to the seed cart's store room
 export const TIMES = 5;
 export const bears = (crop) => CROPS[crop].times ?? (CROPS[crop].again ? TIMES : 1);
@@ -106,7 +116,9 @@ export function offers(game) {
     if (i > 0 && !isFruit(i)) list.push({ page: 'seeds', id: crop.id, name: crop.name, price: i < game.seeds ? null : crop.packet, hidden: i > game.seeds + 1, locked: i > game.seeds,
       about: `${crop.again ? `Pick it ${TIMES} times. ` : ''}Seed $${short(crop.seed)}, sells for $${short(crop.pays)}.` });
   });
-  for (const crop of CROPS.slice(BASIC)) {
+  // What the cart has today comes first, then what it may bring, then what is still to come.
+  const order = (crop) => (game.seeds < crop.from ? 200 : game.cart.goods.some((g) => g.id === crop.id && g.left > 0) ? 0 : 100) + crop.from + crop.rare / 10;
+  for (const crop of CROPS.slice(BASIC).sort((a, b) => order(a) - order(b))) {
     const { id } = crop;
     const goods = game.cart.goods.find((g) => g.id === id);
     const early = game.seeds < crop.from;
@@ -155,11 +167,11 @@ export function restock(game) {
   cart.visits++;
   cart.goods = [];
   const could = CROPS.filter((crop) => crop.price && crop.from <= game.seeds);
+  // Something you have never been offered is sure to be there. The rest is up to chance, and the likeliest get the shelf.
+  const score = (crop) => (cart.missed[crop.id] === undefined ? 9 : RARITY[crop.rare].chance * (1 + cart.missed[crop.id] * 0.5) - Math.random());
+  const come = could.map((crop) => [crop, score(crop)]).filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1]).slice(0, SHELF).map(([crop]) => crop);
   for (const crop of could) {
-    const missed = cart.missed[crop.id] ?? 0;
-    // Something you have never had is sure to be there the first time you can grow it.
-    const sure = cart.missed[crop.id] === undefined;
-    if (!sure && Math.random() > RARITY[crop.rare].chance * (1 + missed * 0.5)) { cart.missed[crop.id] = missed + 1; continue; }
+    if (!come.includes(crop)) { if (cart.missed[crop.id] !== undefined) cart.missed[crop.id]++; continue; }
     cart.missed[crop.id] = 0;
     const [least, most] = crop.lots;
     cart.goods.push({ id: crop.id, left: least + Math.floor(Math.random() * (most - least + 1)) });

@@ -59,6 +59,7 @@ h1, b { font-family: var(--display); font-variation-settings: 'SOFT' 100, 'WONK'
 #seeds kbd { position: absolute; left: -5px; top: -7px; margin: 0; min-width: 21px; font-size: 12px; padding: 0 5px 1px; }
 #seeds .fruit { background: #4a5a2ccc; } #seeds [hidden] { display: none; }
 #seeds .now { border-color: var(--gold); background: #6b4633ee; transform: translateY(-5px); }
+#seeds.many { gap: 4px; } #seeds.many button { width: 48px; height: 60px; border-radius: 12px; } #seeds.many img { width: 38px; height: 38px; }
 #seeds .poor small { color: #ffab8f; }
 #crosshair { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 2px #3d273466; transition: transform .12s; }
 #crosshair.on { transform: scale(1.9); background: var(--gold); }
@@ -163,3 +164,8 @@ input[type=range] { width: 52%; accent-color: var(--red); touch-action: none; }
 #tuning button { flex: 1; min-height: 40px; border: 0; border-radius: 12px; background: var(--page); cursor: pointer; }
 #tuning button:first-child { background: var(--red); color: var(--paper); }
 #tuning textarea { width: 100%; height: 70px; margin-top: 8px; user-select: text; -webkit-user-select: text; }
+/* A long row of seeds slides sideways, and keeps the chosen one in view. */
+#seeds.many { flex-wrap: nowrap; max-width: calc(100vw - 24px); padding-top: 9px; overflow-x: auto; scrollbar-width: none; pointer-events: auto; touch-action: pan-x; }
+#seeds.many button { flex: none; touch-action: pan-x; }
+#seeds.many.thumb { max-width: calc(100vw - 270px); }
+@media (max-width: 600px) { #seeds.many, #seeds.many.thumb { max-width: 62vw; } }

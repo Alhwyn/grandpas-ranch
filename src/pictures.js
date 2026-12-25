@@ -36,7 +36,7 @@ export function takePictures(renderer) {
   all.taxman = { model: taxman, from: [0.35, 0.05, 1], near: 1.35, up: 0.52 };
   const shop = stand();
   shop.userData.broken.visible = false;
-  shop.userData.table.removeFromParent();
+  shop.userData.tables.forEach((table) => table.removeFromParent());
   all.stand = { model: shop, from: [0.4, 0.25, 1], near: 3 };
   all.field = { model: mesh(weed), from: [0.4, 0.4, 1] };
   all.boots = { model: mesh(bootShape), from: [0.5, 0.35, 1] };
