@@ -241,10 +241,10 @@ function piece(name, hex, end = '') {
 }
 
 // One geometry, or a [near, far] pair that changes with the distance.
-function figure(geometry) {
+export function figure(geometry, far = 7.5) {
   if (!Array.isArray(geometry)) return sculpture(geometry);
   const lod = new THREE.LOD();
-  geometry.forEach((g, i) => lod.addLevel(sculpture(g), i * 7.5, 0.1));
+  geometry.forEach((g, i) => lod.addLevel(sculpture(g), i * far, 0.1));
   return lod;
 }
 

@@ -3,7 +3,7 @@ import '@fontsource-variable/nunito';
 import './style.css';
 import * as THREE from 'three';
 import { STAND, TRUCK, MAILBOX, HILL, CART, FIELDS, FARMS, GATE, plotX, plotZ, height } from './place.js';
-import { CROPS, BASIC, RARITY, isFruit, bears, choices, JOBS, PARTS, VALLEY, LUCK, RUN, newGame, supply, crew as hasCrew, ready, pace, freed, owed, owedInAll, NOTES, offers, buy, worth, short, times, special, look as looks, MARKS, RARE_MARKS } from './economy.js';
+import { CROPS, BASIC, RARITY, isFruit, bears, choices, JOBS, PARTS, ROBOTS, VALLEY, LUCK, RUN, newGame, supply, crew as hasCrew, ready, pace, freed, owed, owedInAll, NOTES, offers, buy, worth, short, times, special, look as looks, MARKS, RARE_MARKS } from './economy.js';
 import { TaxMan, HOME, started as called } from './taxman.js';
 import { LETTERS, SKY, SKY_BOTH, mail, goal } from './story.js';
 import { Garden, EMPTY, GROWING, RIPE } from './garden.js';
@@ -11,6 +11,8 @@ import { Visitors, Crew, Crowd, nameOf } from './people.js';
 import { SeedCart, SHOWN } from './cart.js';
 import { Sprinklers, Tractor } from './machines.js';
 import { Weather } from './weather.js';
+import { Robot, Robots } from './robot.js';
+import { fromBarn } from './barn.js';
 import { newWish, fits, wishText, wishStory } from './wishes.js';
 import { items, light, cropMesh, cropMaterial } from './produce.js';
 import { Pace } from './pace.js';
@@ -27,6 +29,7 @@ import { Menu } from './menu.js';
 import { settings, saveSettings } from './settings.js';
 import * as store from './save.js';
 
+const DOOR = fromBarn(0, 0, 6.6);
 const REACH = 4.6; // metres to a plant you can tend
 const ROOM = 60; // of each crop the stand can hold
 
@@ -286,6 +289,7 @@ const team = new Crew(scene, game, garden, {
     drawStock();
   },
 });
+const robots = new Robots(scene, game, garden, team.on);
 const crowd = new Crowd(scene);
 const cart = new SeedCart(scene, game, firm, {
   fresh(kinds) {
@@ -380,6 +384,10 @@ function look() {
     if (taxman.waiting) return { kind: 'talk', text: `${KEY()}: talk to ${game.debt.heard ? 'Mr. Pinch' : 'the man with the desk'}` };
     if (taxman.collecting) return game.money >= 1 ? { kind: 'pay', text: `${HOLD()}: pay Mr. Pinch. $${number(owed(game))} left for ${FARMS[game.debt.won].name}'s farm` } : { kind: 'none', text: 'Mr. Pinch looks at your empty pocket and writes something down' };
   }
+  if (Math.hypot(x - DOOR.x, z - DOOR.z) < 4.2) {
+    if (game.barn) return { kind: 'workshop', text: `${KEY()}: look around the ${game.barn > 1 ? 'factory' : 'workshop'}` };
+    if (game.stand) return { kind: 'workshop', text: `${KEY()}: see what the barn could be` };
+  }
   if (cart.open && Math.hypot(x - CART.x, z - CART.z) < 3.6) return { kind: 'cart', text: `${KEY()}: look through the seed cart` };
   if (Math.hypot(x - STAND.x, z - STAND.z) < 4.6) {
     if (!game.stand) return { kind: 'fix', text: game.money >= 150 ? `${KEY()}: fix the stand for $150` : 'Fixing the stand takes $150' };
@@ -430,7 +438,7 @@ function use(dt) {
     else if (!sweeps(aimed.index)) return;
   } else if (input.pressed('use')) sweepAll = false;
   if (aimed.kind !== 'none') wait = tending ? tune.repeat : 0.35;
-  const act = { plant: plantAt, water: waterAt, pick: pickAt, fix: () => shopFor('stand'), serve, sell, mail: readMail, talk, pay, fly: board, balloon: () => openShop('balloon'), burner, cart: () => openShop('cart'), climb, hop }[aimed.kind];
+  const act = { plant: plantAt, water: waterAt, pick: pickAt, fix: () => shopFor('stand'), serve, sell, mail: readMail, talk, pay, fly: board, balloon: () => openShop('balloon'), burner, cart: () => openShop('cart'), workshop: () => openShop('machines'), climb, hop }[aimed.kind];
   act?.(aimed.index);
 }
 
@@ -677,6 +685,8 @@ function shopFor(id) {
     for (let i = 0; i < 8; i++) puffs.burst(x + Math.cos(i) * 1.2, 0.4, z + Math.sin(i) * 1.2, 2, { color: colors.dust, size: 0.55, speed: 3, lift: 0.8, float: 0.93, span: 1.2 });
     toast('Your tractor is by the path. Climb on and drive over the fields', 'gold', 7);
   }
+  if (id === 'barn') { shot = { time: 0, barn: game.barn }; if (!playing) play(); }
+  if (id === 'robot') { robots.sync(); toast(`${ROBOTS.who[game.robots - 1]} is rolling out of the ${game.barn > 1 ? 'factory' : 'workshop'}`, 'gold', 6); }
   if (id === 'sprinkler') toast(`A sprinkler looks after field ${game.machines.sprinkler} now`, 'friend');
   if (id === 'field') {
     const [x, z] = FIELDS[game.fields - 1];
@@ -1001,7 +1011,7 @@ function openShop(to = page) {
   shop.focus(Object.keys(PAGES).indexOf(page));
 }
 
-const PAGES = { seeds: ['Seeds', 'New things to grow. You keep each kind for good.'], cart: ['Seed cart', ''], machines: ['Machines', 'For when your hands are full.'], help: ['Help', 'People who would love to work here. They stay for good.'], ranch: ['Ranch', 'More room and better tools.'], balloon: ['Balloon', 'What grandpa started. Finish it, hire one person for every job, and go.'] };
+const PAGES = { seeds: ['Seeds', 'New things to grow. You keep each kind for good.'], cart: ['Seed cart', ''], machines: ['Barn', 'Machines and robots, for when your hands are full.'], help: ['Help', 'People who would love to work here. They stay for good.'], ranch: ['Ranch', 'More room and better tools.'], balloon: ['Balloon', 'What grandpa started. Finish it, hire one person for every job, and go.'] };
 function cartText() {
   if (!cart.open) return 'The seed cart comes by once you grow a second kind of seed.';
   const s = Math.ceil(Math.max(0, game.cart.left));
@@ -1026,7 +1036,7 @@ function fillShop() {
     const fruit = offer.page === 'cart';
     button.className = `offer item ${have ? 'have' : can ? 'can' : 'poor'} ${offer.hidden ? 'secret' : ''} ${fruit && offer.locked ? 'away' : ''}`;
     const image = new Image();
-    image.src = pictureURL[offer.id];
+    image.src = pictureURL[offer.picture ?? offer.id];
     image.alt = '';
     const words = document.createElement('span');
     const name = document.createElement('strong');
@@ -1051,7 +1061,7 @@ function fillShop() {
     button.append(image, words, price);
     button.addEventListener('click', () => {
       if (have) return;
-      if (!shopFor(offer.id)) return;
+      if (!shopFor(offer.id) || playing) return;
       if (offer.page === 'balloon') { shop.hide(); letter(2 + game.parts); return; }
       fillShop();
       shop.refocus();
@@ -1090,6 +1100,8 @@ function restart() {
   garden.plots.forEach((plot) => Object.assign(plot, { crop: -1, age: 0, over: 0, part: -1, busy: null, luck: 0, marks: 0 }));
   garden.shown = 1;
   team.clear();
+  robots.clear();
+  world.barn.show(0);
   visitors.clear();
   taxman.clear();
   shot = null;
@@ -1105,7 +1117,7 @@ function restart() {
   drawLoad();
   started = false;
 }
-const LOOKS = { auto: 'Picture: adjusts itself', sharp: 'Picture: always sharp', fast: 'Picture: always fast' };
+const LOOKS = { auto: 'Picture: adjusts itself', low: 'Picture: low', medium: 'Picture: medium', high: 'Picture: high', ultra: 'Picture: ultra' };
 function showLooks() {
   $('#looks').textContent = LOOKS[settings.looks];
   $('#show-speed').textContent = settings.speed ? 'Hide frames per second' : 'Show frames per second';
@@ -1307,6 +1319,8 @@ function simulate(dt) {
   world.turning += ((taxman.calm ? 1 : 0) - world.turning) * Math.min(1, dt);
   world.valley.update(dt, game.debt.won, world.frustum);
   team.update(dt);
+  robots.update(dt, player.position);
+  world.barn.update(dt);
   changeWeather(dt);
   if (!game.flown) game.time += dt;
 }
@@ -1314,6 +1328,7 @@ function simulate(dt) {
 // Looks over a farm while its color comes back.
 function watch(dt) {
   shot.time += dt;
+  if (shot.barn) { build(dt); return; }
   const farm = FARMS[shot.farm];
   const a = Math.atan2(-farm.x, 4 - farm.z) + 0.35 - shot.time * 0.045;
   const r = 27 - shot.time * 0.6;
@@ -1322,6 +1337,35 @@ function watch(dt) {
   camera.lookAt(farm.x, base + 1, farm.z - 3);
   aimed = null;
   if (shot.time > 7 || (shot.time > 1.5 && input.pressed('use'))) { shot = null; wait = 0.4; $('#sky').classList.remove('on'); toast(`${FARMS[game.debt.won - 1].name} shares some seed: everything grows a little faster`, 'gold', 6); }
+}
+
+// The barn changes in a cloud of dust while you look on, and the first robot rolls out.
+function build(dt) {
+  const before = shot.time - dt;
+  const t = shot.time;
+  const a = 0.32 - t * 0.05;
+  const r = shot.barn > 1 ? 13.5 : 9.5 - t * 0.2;
+  fromBarn((shot.barn > 1 ? 3 : 0) + Math.sin(a) * r, 2.6, 4 + Math.cos(a) * r, camera.position);
+  camera.lookAt(fromBarn(shot.barn > 1 ? 3 : 0, 2.3, 4, spot));
+  aimed = null;
+  if (t < 1.6 && Math.floor(t * 9) !== Math.floor(before * 9)) {
+    for (let i = 0; i < 4; i++) { fromBarn((Math.random() - 0.5) * (shot.barn > 1 ? 14 : 8) + (shot.barn > 1 ? 3 : 0), Math.random() * 3.5, 5.2 + Math.random(), spot); puffs.burst(spot.x, spot.y, spot.z, 2, { color: colors.dust, size: 1.1, speed: 2.4, lift: 0.7, float: 0.93, span: 1.5 }); }
+    sound.tug();
+  }
+  if (before < 1.2 && t >= 1.2) {
+    world.barn.show(game.barn);
+    robots.sync();
+    fromBarn(0, 4, 5.4, spot);
+    bits.burst(spot.x, spot.y, spot.z, 40, { color: colors.gold, size: 0.08, speed: 6, lift: 1.4, float: 0.4, span: 1.6, spread: 2 });
+    sound.home();
+    say(shot.barn > 1 ? 'Grandpa would not believe it.' : 'Built from an old milk churn. Meet Rusty.');
+  }
+  if (t > (shot.barn > 1 ? 5.5 : 7.5) || (t > 2 && input.pressed('use'))) {
+    shot = null;
+    wait = 0.4;
+    $('#sky').classList.remove('on');
+    save();
+  }
 }
 
 function tick(dt) {
@@ -1381,7 +1425,7 @@ function tick(dt) {
     world.look(camera);
     const off = Number(Math.hypot(camera.position.x - STAND.x, camera.position.z - STAND.z) > 11);
     for (const pair of shelves) pair.forEach((m, i) => { m.visible = m.all > 0 && i === off; });
-    const focus = shot ? spot.set(FARMS[shot.farm].x, 0, FARMS[shot.farm].z) : started ? player.position : spot.set(0, 0, 2);
+    const focus = shot?.barn ? fromBarn(0, 0, 6, spot) : shot ? spot.set(FARMS[shot.farm].x, 0, FARMS[shot.farm].z) : started ? player.position : spot.set(0, 0, 2);
     const at = { x: focus.x, z: focus.z };
     camera.updateMatrixWorld();
     if (tractor.riding) eye.copy(player.position).setY(player.position.y + 1.2); else eye.set(-0.4, -0.45, -0.8).applyMatrix4(camera.matrixWorld);
@@ -1412,7 +1456,9 @@ function save() {
 }
 const saved = store.load();
 if (saved) {
+  const { supplies } = game;
   Object.assign(game, saved.game);
+  game.supplies = { ...supplies, ...saved.game.supplies };
   Object.assign(seen, saved.seen);
   basket.push(...saved.basket);
   saved.stock.forEach((list, i) => stock[i].push(...list));
@@ -1433,6 +1479,8 @@ if (saved) {
 shownMoney = game.money;
 if (game.parts === PARTS.length) inflated = 1;
 team.sync();
+world.barn.show(game.barn);
+robots.sync(true);
 showStand();
 drawLoad();
 smoothness.start();
@@ -1468,6 +1516,6 @@ if (import.meta.env.DEV) {
     weather,
     hold: () => { running = false; },
     draw: () => { renderer.shadowMap.needsUpdate = true; world.look(camera); for (const x of world.scatters) x.update(world.frustum, camera.position); garden.draw(0, camera.position, world.frustum); renderer.render(scene, camera); },
-    smoothness,
+    smoothness, Robot, robots,
   };
 }

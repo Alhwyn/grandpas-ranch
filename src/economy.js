@@ -91,6 +91,7 @@ export const SUPPLIES = [
   { id: 'boots', name: 'Quick boots', about: 'Walk and run faster.', prices: [150, 20000], values: [1, 1.2, 1.4] },
   { id: 'reach', name: 'Wide tools', about: 'Plant, water and pick the plants around it too.', prices: [2400, 480000], values: [0, 1.8, 2.5] },
   { id: 'soil', name: 'Rich soil', about: 'More golden and rainbow crops.', prices: [3800, 320000, 13000000], values: [1, 1.5, 2, 2.5] },
+  { id: 'tune', page: 'machines', name: 'Robot tune-up', about: 'Fresh oil and better springs. Every robot works faster.', prices: [120000, 2200000, 30000000], values: [1, 1.4, 1.8, 2.3] },
 ];
 
 // Farm machines. A sprinkler looks after one field, in the order the fields were cleared.
@@ -99,6 +100,13 @@ export const MACHINES = [
   { id: 'tractor', name: 'Tractor', about: 'Climb on and drive. It plants every bed it rolls over.', prices: [60000] },
   { id: 'harvester', name: 'Harvester reel', about: 'Goes on the front of the tractor and picks everything full grown.', prices: [450000], needs: 'tractor', why: 'Get the tractor first' },
 ];
+// The barn becomes a workshop, which comes with the first robot, and then a factory.
+export const BARNS = [
+  { name: 'Turn the barn into a workshop', about: 'Your first robot is waiting inside it, in pieces.', price: 32000 },
+  { name: 'Turn the workshop into a factory', about: 'Builds sleek robots that float and tend several plants at once.', price: 9000000 },
+];
+// What the next one costs, the first one being part of the workshop. The first `old` are made of farm parts, the rest need the factory.
+export const ROBOTS = { old: 2, prices: [0, 260000, 12000000, 40000000, 150000000], who: ['Rusty', 'Bucket', 'Pixel', 'Nova', 'Comet'] };
 export const SPRINKLED = 1.25; // how much faster things grow by a sprinkler
 
 export const PARTS = [
@@ -115,7 +123,7 @@ export const VALLEY = 100; // people to get to know
 export const newGame = () => ({
   money: 20, earned: 0, time: 0, picked: 0, served: 0, lucky: 0, known: 0, visits: 0,
   seeds: 1, seed: 0, fields: 1, stand: false, jobs: { keeper: 0, waterer: 0, picker: 0, planter: 0 },
-  supplies: { boots: 0, reach: 0, soil: 0 }, machines: { sprinkler: 0, tractor: 0, harvester: 0 }, tractor: null, parts: 0,
+  supplies: { boots: 0, reach: 0, soil: 0, tune: 0 }, barn: 0, robots: 0, machines: { sprinkler: 0, tractor: 0, harvester: 0 }, tractor: null, parts: 0,
   // Fruit seeds you hold, fruit you have picked before, and what the seed cart has.
   skies: [], // the kinds of weather that have come, the latest last
   bag: {}, grown: [], fruited: 0, plain: 0, cart: { left: 0, visits: 0, goods: [], missed: {} },
@@ -158,7 +166,13 @@ export function offers(game) {
   }
   list.push({ page: 'ranch', id: 'stand', name: 'Roadside stand', about: `People pay ${STAND} times what the truck does.`, price: game.stand ? null : STAND_PRICE });
   list.push({ page: 'ranch', id: 'field', name: 'Clear a field', about: 'Room for 16 more plants.', count: game.fields, most: FIELD_PRICES.length, price: FIELD_PRICES[game.fields] ?? null });
-  for (const s of SUPPLIES) list.push({ page: 'ranch', id: s.id, name: s.name, about: s.about, count: game.supplies[s.id], most: s.prices.length, price: s.prices[game.supplies[s.id]] ?? null });
+  const barn = BARNS[game.barn] ?? BARNS[1];
+  list.push({ page: 'machines', id: 'barn', picture: `barn${Math.min(2, game.barn + 1)}`, name: game.barn < 2 ? barn.name : 'The factory', about: barn.about, count: game.barn, most: 2, price: BARNS[game.barn]?.price ?? null, locked: !game.stand, why: 'Fix the stand first' });
+  const next = game.robots;
+  const early = next >= ROBOTS.old && game.barn < 2;
+  list.push({ page: 'machines', id: 'robot', picture: next < ROBOTS.old ? 'robot1' : 'robot2', name: next < ROBOTS.prices.length ? `${ROBOTS.who[Math.max(1, next)]}, ${next < ROBOTS.old ? 'robot' : 'floating robot'}` : 'Robots',
+    about: next < ROBOTS.old ? 'Plants, waters, picks and carries, all day long.' : 'Floats, and tends every plant around it at once.', count: next, most: ROBOTS.prices.length, price: next ? ROBOTS.prices[next] ?? null : ROBOTS.prices[1], locked: !game.barn || early, why: game.barn ? 'Build the factory first' : 'Build the workshop first' });
+  for (const s of SUPPLIES) list.push({ page: s.page ?? 'ranch', locked: s.id === 'tune' && !game.robots, why: 'Build a robot first', id: s.id, name: s.name, about: s.about, count: game.supplies[s.id], most: s.prices.length, price: s.prices[game.supplies[s.id]] ?? null });
   for (const m of MACHINES) {
     const n = game.machines[m.id];
     const full = m.id === 'sprinkler' && n >= game.fields && n < m.prices.length;
@@ -177,7 +191,9 @@ export function buy(game, id) {
     game.cart.goods.find((g) => g.id === id).left--;
     game.bag[id] = (game.bag[id] ?? 0) + 1;
     game.seed = CROPS.findIndex((crop) => crop.id === id);
-  } else if (offer.page === 'machines') game.machines[id]++;
+  } else if (id === 'barn') { game.barn++; game.robots = Math.max(1, game.robots); }
+  else if (id === 'robot') game.robots++;
+  else if (id in game.machines) game.machines[id]++;
   else if (offer.page === 'help') game.jobs[id]++;
   else if (offer.page === 'balloon') game.parts++;
   else if (id === 'stand') { game.stand = true; game.known = 3; } else if (id === 'field') game.fields++;

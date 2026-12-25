@@ -11,6 +11,9 @@ const STEPS = [
   { pixels: 0.85, shadow: 1024, every: 3, grass: 0.5, near: 6 },
   { pixels: 0.7, shadow: 1024, every: 3, grass: 0.35, near: 5 },
 ];
+// What a player may settle on instead. Ultra goes further than it ever does by itself.
+const CHOSEN = { low: 4, medium: 3, high: 1 };
+const ULTRA = { pixels: 2, shadow: 4096, every: 1, grass: 1, near: 16 };
 const SLOW = 1000 / 52; // milliseconds: slower than this is too slow
 const FINE = 1000 / 58;
 const WATCH = 45; // frames looked at together
@@ -28,13 +31,13 @@ export class Pace {
     this.step = settings.step ?? start;
   }
 
-  get now() { return STEPS[this.step]; }
+  get now() { return settings.looks === 'ultra' ? ULTRA : STEPS[this.step]; }
   // The first step that differs on this screen: one without extra pixels has nothing to gain from the finest.
   get #best() { return devicePixelRatio > 1.5 ? 0 : devicePixelRatio > 1.25 ? 1 : devicePixelRatio > 1 ? 2 : 1; }
 
   start() {
     const { looks } = settings;
-    this.go(looks === 'sharp' ? this.#best : looks === 'fast' ? 4 : Math.max(this.#best, this.step));
+    this.go(CHOSEN[looks] ?? Math.max(this.#best, settings.step ?? this.step));
   }
   go(step) {
     this.step = Math.min(STEPS.length - 1, Math.max(0, step));

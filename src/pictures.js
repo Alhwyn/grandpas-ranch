@@ -5,6 +5,8 @@ import { LOOK } from './look.js';
 import { mesh, sculpture } from './models.js';
 import { items, weed } from './produce.js';
 import { art } from './art.js';
+import { Robot } from './robot.js';
+import { Barn } from './barn.js';
 import { stand, can, satchel, bootShape, balloon, Person } from './ranch.js';
 
 const SIZE = 256;
@@ -49,6 +51,22 @@ export function takePictures(renderer) {
   reel.position.y = 0.52;
   const machines = { sprinkler: [sculpture(art.sprinkler), sprayer], tractor: [sculpture(art.tractor), ...wheels], harvester: [sculpture(art.header), reel] };
   for (const { id } of MACHINES) all[id] = { model: group(...machines[id]), from: id === 'sprinkler' ? [0.5, 0.3, 1] : [0.9, 0.4, 1], near: id === 'harvester' ? 2.6 : 2.4 };
+  for (const sleek of [false, true]) {
+    const robot = new Robot(sleek);
+    robot.animate(0.001, 0);
+    all[sleek ? 'robot2' : 'robot1'] = { model: robot, from: [0.35, 0.12, 1], near: 2.35 };
+  }
+  for (const stage of [1, 2]) {
+    const one = new Barn();
+    one.show(stage);
+    one.position.set(0, 0, 0);
+    one.rotation.y = 0;
+    for (const child of [...one.children]) if (!child.visible) child.removeFromParent();
+    all[`barn${stage}`] = { model: one, from: [0.25, 0.16, 1], near: stage === 2 ? 2.3 : 2.5 };
+  }
+  const cog = sculpture(art['barn-gear']);
+  cog.rotation.z = 0.2;
+  all.tune = { model: group(cog), from: [0.35, 0.2, 1], near: 2.7 };
   PARTS.forEach(({ id }, i) => {
     const whole = balloon();
     whole.userData.pieces.forEach((piece, k) => { piece.visible = k === i || (i === 3); });

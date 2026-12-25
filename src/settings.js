@@ -2,7 +2,7 @@ const KEY = 'ranch-settings';
 const defaults = { volume: 0.7, music: 0.7, sensitivity: 1, looks: 'auto', speed: false };
 
 function load() {
-  try { return { ...defaults, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { return { ...defaults }; }
+  try { const kept = { ...defaults, ...JSON.parse(localStorage.getItem(KEY)) }; kept.looks = { sharp: 'high', fast: 'low' }[kept.looks] ?? kept.looks; return kept; } catch { return { ...defaults }; }
 }
 
 export const settings = load();

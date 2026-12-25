@@ -6,7 +6,11 @@ const HANDS = 1.3; // metres that the older files cover each way; newer ones car
 
 async function bytes(url) {
   // The one-file build carries its files as data addresses, which some hosts will not fetch.
-  if (url.startsWith('data:')) return Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0)).buffer;
+  if (url.startsWith('data:')) {
+    const data = Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0));
+    // It also packs them, see single.mjs. The third byte of a plain file is always 0.
+    return data[2] ? new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : data.buffer;
+  }
   const answer = await fetch(url);
   if (!answer.ok) throw new Error(`Could not load ${url}`);
   return answer.arrayBuffer();
