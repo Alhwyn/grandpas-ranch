@@ -1,12 +1,13 @@
 // Draws a small picture of everything in the catalogue, from the game's own models.
 import * as THREE from 'three';
-import { CROPS, FOLK, JOBS, PARTS, MACHINES } from './economy.js';
+import { CROPS, DISHES, FOLK, JOBS, PARTS, MACHINES } from './economy.js';
 import { LOOK } from './look.js';
 import { mesh, sculpture } from './models.js';
 import { items, weed } from './produce.js';
 import { art } from './art.js';
 import { Robot } from './robot.js';
 import { Barn } from './barn.js';
+import { dishModel } from './kitchen.js';
 import { stand, can, satchel, bootShape, balloon, Person } from './ranch.js';
 
 const SIZE = 256;
@@ -38,6 +39,8 @@ export function takePictures(renderer) {
     person.animate(0, 0);
     all[id] = { model: person, from: [0.35, 0.10, 1], near: 1.9, up: 0.42 };
   }
+  const tints = { jam: '#e02a2a', juice: '#ffb52e', pie: '#d8301c' };
+  for (const { id } of DISHES) all[`dish-${id}`] = { model: group(dishModel({ id, tint: tints[id] })), from: [0.35, 0.42, 1], near: 2.5 };
   const taxman = new Person(1, 'taxman');
   taxman.animate(0, 0);
   all.taxman = { model: taxman, from: [0.35, 0.05, 1], near: 1.35, up: 0.52 };

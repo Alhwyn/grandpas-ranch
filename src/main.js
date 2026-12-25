@@ -3,7 +3,7 @@ import '@fontsource-variable/nunito';
 import './style.css';
 import * as THREE from 'three';
 import { STAND, TRUCK, MAILBOX, HILL, CART, FIELDS, FARMS, GATE, plotX, plotZ, height } from './place.js';
-import { CROPS, BASIC, RARITY, isFruit, bears, choices, JOBS, PARTS, ROBOTS, FOLK, SHOPS, has, VALLEY, LUCK, RUN, newGame, supply, crew as hasCrew, ready, pace, freed, owed, owedInAll, NOTES, offers, buy, worth, short, times, special, look as looks, MARKS, RARE_MARKS } from './economy.js';
+import { CROPS, BASIC, RARITY, isFruit, bears, choices, JOBS, PARTS, ROBOTS, FOLK, SHOPS, DISHES, TODAY, STAND as MARKUP, fill, brew, nextToday, has, VALLEY, LUCK, RUN, newGame, supply, crew as hasCrew, ready, pace, freed, owed, owedInAll, NOTES, offers, buy, worth, short, times, special, look as looks, MARKS, RARE_MARKS } from './economy.js';
 import { TaxMan, HOME, started as called } from './taxman.js';
 import { LETTERS, SKY, SKY_BOTH, mail, goal } from './story.js';
 import { Garden, EMPTY, GROWING, RIPE } from './garden.js';
@@ -13,7 +13,8 @@ import { SeedCart, SHOWN } from './cart.js';
 import { Sprinklers, Tractor } from './machines.js';
 import { Weather } from './weather.js';
 import { Robot, Robots } from './robot.js';
-import { fromBarn } from './barn.js';
+import { fromBarn, KETTLE } from './barn.js';
+import { Kitchen } from './kitchen.js';
 import { newWish, fits, wishText, wishStory } from './wishes.js';
 import { items, light, cropMesh, cropMaterial } from './produce.js';
 import { Pace } from './pace.js';
@@ -31,6 +32,7 @@ import { settings, saveSettings } from './settings.js';
 import * as store from './save.js';
 
 const DOOR = fromBarn(0, 0, 6.6);
+const POT = fromBarn(KETTLE.x, 0, KETTLE.z);
 const REACH = 4.6; // metres to a plant you can tend
 const ROOM = 60; // of each crop the stand can hold
 
@@ -207,11 +209,12 @@ function bubbleFor(crop, many, fond) {
     g.lineWidth = 5;
     g.beginPath(); g.roundRect(8, 8, 240, 150, 50); g.fill(); g.stroke();
     g.beginPath(); g.moveTo(108, 154); g.lineTo(128, 192); g.lineTo(150, 154); g.fill();
-    g.drawImage(pictures[CROPS[crop].id], 14, 8, 146, 146);
+    const dish = typeof crop === 'string';
+    g.drawImage(pictures[dish ? crop : CROPS[crop].id], dish ? 52 : 14, dish ? 4 : 8, 152, 152);
     g.fillStyle = '#3d2734';
     g.font = '900 78px "Fraunces Variable", serif';
     g.textAlign = 'center';
-    g.fillText(many, 194, 112);
+    if (!dish) g.fillText(many, 194, 112);
     if (fond) { // a heart: this is their favourite
       g.fillStyle = '#d9503c';
       g.beginPath();
@@ -295,9 +298,10 @@ function earn(amount) { game.money += amount; game.earned += amount; }
 
 const visitors = new Visitors(scene, game, stock, {
   want,
-  served({ person, items: sold, price, lucky, fond }) {
+  served({ person, items: sold, price, lucky, fond, dish }) {
     earn(price);
     game.served++;
+    if (dish) kitchen.draw();
     game.visits += sold.length;
     drawStock();
     spot.copy(person.position).setY(person.position.y + 1.1);
@@ -348,6 +352,41 @@ const folk = new Folk(scene, game, {
   came(one) { toast(`${one.name} has heard about your ranch and would like to work here`, 'gold', 9); sound.page(); },
   rang() { sound.bell(); },
 });
+const kitchen = new Kitchen(scene, game, world.stand, {
+  steam: ({ x, y, z }) => puffs.burst(x, y, z, 1, { color: colors.smoke, size: 0.26, speed: 0.8, lift: 2.2, float: 1.02, span: 1.8, spread: 0.5 }),
+  done(dish) {
+    const { name } = DISHES.find((d) => d.id === dish.id);
+    if (game.cooked[dish.id] === 1) toast(`New dish: ${name}! The drone is taking it to the stand`, 'gold', 6);
+    near(POT, 16, () => sound.till());
+    puffs.burst(POT.x, POT.y + 1.6, POT.z, 5, { color: colors.smoke, size: 0.4, speed: 2, lift: 1.4, float: 0.95, span: 1 });
+    if (game.today === dish.id && ++game.fancy >= 3) { nextToday(game); toast(`Dish of the day: ${DISHES.find((d) => d.id === game.today).name}. It pays ${TODAY} times as much`, 'friend', 6); }
+  },
+  landed: () => near(STAND, 14, () => sound.plop()),
+});
+// Takes three things out of the basket and the crates, and cooks them.
+const pantry = () => [...basket, ...stock.flat()];
+function cook(id, items = fill(id, pantry())) {
+  if (!items || !kitchen.open || kitchen.left < 1) return false;
+  for (const item of items) {
+    const list = basket.includes(item) ? basket : stock[item.crop];
+    list.splice(list.indexOf(item), 1);
+    if (near(POT, 20)) pickups.add(item.crop, list === basket ? eye : spot.copy(POT).setY(POT.y + 4), POT.clone().setY(POT.y + 1.45), { size: item.size });
+  }
+  kitchen.cook(id, items);
+  drawLoad();
+  drawStock();
+  return true;
+}
+let cookWait = 0;
+function cooking(dt) {
+  kitchen.update(dt);
+  cookWait -= dt;
+  if (!kitchen.auto || cookWait > 0) return;
+  cookWait = 1.5;
+  if (kitchen.left < 3) return;
+  const best = kitchen.best(stock);
+  if (best) cook(best.id, best.items);
+}
 const crowd = new Crowd(scene);
 const cart = new SeedCart(scene, game, firm, {
   fresh(kinds) {
@@ -448,6 +487,7 @@ function look() {
     const short_ = name.split(',')[0];
     return folk.hired(friend) ? { kind: 'chat', index: friend, text: `${KEY()}: talk to ${short_}` } : { kind: 'chat', index: friend, text: game.money >= price ? `${KEY()}: hire ${short_} for $${number(price)}` : `${short_} will work for you for $${number(price)}` };
   }
+  if (kitchen.open && Math.hypot(x - POT.x, z - POT.z) < 3.3) return { kind: 'kitchen', text: `${KEY()}: cook something` };
   if (Math.hypot(x - DOOR.x, z - DOOR.z) < 4.2) {
     if (game.barn) return { kind: 'workshop', text: `${KEY()}: look around the ${game.barn > 1 ? 'factory' : 'workshop'}` };
     if (game.stand) return { kind: 'workshop', text: `${KEY()}: see what the barn could be` };
@@ -502,7 +542,7 @@ function use(dt) {
     else if (!sweeps(aimed.index)) return;
   } else if (input.pressed('use')) sweepAll = false;
   if (aimed.kind !== 'none') wait = tending ? tune.repeat : 0.35;
-  const act = { plant: plantAt, water: waterAt, pick: pickAt, fix: () => shopFor('stand'), serve, sell, mail: readMail, talk, pay, fly: board, balloon: () => openShop('balloon'), burner, cart: () => openShop('cart'), workshop: () => openShop('machines'), chat, climb, hop }[aimed.kind];
+  const act = { plant: plantAt, water: waterAt, pick: pickAt, fix: () => shopFor('stand'), serve, sell, mail: readMail, talk, pay, fly: board, balloon: () => openShop('balloon'), burner, cart: () => openShop('cart'), workshop: () => openShop('machines'), kitchen: () => openShop('kitchen'), chat, climb, hop }[aimed.kind];
   act?.(aimed.index);
 }
 
@@ -776,7 +816,7 @@ function showStand() {
   world.stand.userData.fixed.visible = game.stand;
   world.stand.userData.broken.visible = !game.stand;
   world.stand.userData.show(game.shop);
-  world.stalls.forEach((stall, i) => { stall.r = game.shop > 1 + i ? 0.95 : 0; });
+  world.stalls.forEach((stall, i) => { stall.r = i === 2 ? (game.barn > 1 ? 0.75 : 0) : game.shop > 1 + i ? 0.95 : 0; });
   drawStock();
 }
 
@@ -1084,10 +1124,35 @@ function openShop(to = page) {
   sound.page();
   fillShop();
   shop.show();
-  shop.focus(Object.keys(PAGES).indexOf(page));
+  shop.focus(pages().indexOf(page));
 }
 
-const PAGES = { seeds: ['Seeds', 'New things to grow. You keep each kind for good.'], cart: ['Seed cart', ''], machines: ['Barn', 'Machines and robots, for when your hands are full.'], help: ['Help', 'People who would love to work here. They stay for good.'], ranch: ['Ranch', 'More room and better tools.'], balloon: ['Balloon', 'What grandpa started. Finish it, hire one person for every job, and go.'] };
+const PAGES = { seeds: ['Seeds', 'New things to grow. You keep each kind for good.'], cart: ['Seed cart', ''], machines: ['Barn', 'Machines and robots, for when your hands are full.'], help: ['Help', 'People who would love to work here. They stay for good.'], ranch: ['Ranch', 'More room and better tools.'], kitchen: ['Kitchen', ''], balloon: ['Balloon', 'What grandpa started. Finish it, hire one person for every job, and go.'] };
+const pages = () => Object.keys(PAGES).filter((id) => id !== 'kitchen' || kitchen.open);
+function kitchenText() {
+  const queue = game.pot.length - kitchen.moving.length;
+  return `Three things from your basket and crates make a dish. Special crops make it worth more. ${queue ? `${queue} in the pot.` : 'The pot is empty.'}`;
+}
+// The dishes, each a button that cooks it.
+function dishCards() {
+  const all = pantry();
+  return DISHES.map((dish) => {
+    const items = fill(dish.id, all);
+    const made = game.cooked[dish.id];
+    const can = items && kitchen.left > 0;
+    const button = document.createElement('button');
+    button.className = `offer item ${can ? 'can' : 'poor'} ${made || items ? '' : 'secret'}`;
+    const image = Object.assign(new Image(), { src: pictureURL[`dish-${dish.id}`], alt: '' });
+    const words = document.createElement('span');
+    if (game.today === dish.id) words.append(Object.assign(document.createElement('b'), { className: 'tag rare4', textContent: `Dish of the day, pays \u00d7${TODAY}` }));
+    words.append(Object.assign(document.createElement('strong'), { textContent: dish.name }), Object.assign(document.createElement('small'), { textContent: `${dish.from}. Worth ${dish.times} times as much.` }));
+    if (made) words.append(Object.assign(document.createElement('small'), { className: 'left', textContent: `${made} made` }));
+    const price = Object.assign(document.createElement('em'), { textContent: !items ? 'Pick more first' : kitchen.left < 1 ? 'The pot is full' : `Cook for $${short(brew(game, dish.id, items).pays * MARKUP)}` });
+    button.append(image, words, price);
+    button.addEventListener('click', () => { if (cook(dish.id)) { sound.plop(); fillShop(); shop.refocus(); } });
+    return button;
+  });
+}
 function cartText() {
   if (!cart.open) return 'The seed cart comes by once you grow a second kind of seed.';
   const s = Math.ceil(Math.max(0, game.cart.left));
@@ -1095,16 +1160,18 @@ function cartText() {
 }
 function fillShop() {
   $('#shop-money').textContent = number(game.money);
-  $('#tabs').replaceChildren(...Object.entries(PAGES).map(([id, [name]]) => {
+  $('#tabs').replaceChildren(...pages().map((id) => {
+    const [name] = PAGES[id];
     const tab = document.createElement('button');
     tab.className = `item ${id === page ? 'now' : ''}`;
     tab.textContent = name;
     if (offers(game).some((o) => o.page === id && o.price !== null && !o.locked && o.price <= game.money)) tab.classList.add('can');
-    tab.addEventListener('click', () => { page = id; sound.page(); fillShop(); shop.focus(Object.keys(PAGES).indexOf(id)); });
+    tab.addEventListener('click', () => { page = id; sound.page(); fillShop(); shop.focus(pages().indexOf(id)); });
     return tab;
   }));
-  $('#about').textContent = page === 'cart' ? cartText() : PAGES[page][1];
+  $('#about').textContent = page === 'cart' ? cartText() : page === 'kitchen' ? kitchenText() : PAGES[page][1];
   $('#offers').dataset.page = page;
+  if (page === 'kitchen') { $('#offers').replaceChildren(...dishCards()); return; }
   $('#offers').replaceChildren(...offers(game).filter((o) => o.page === page).map((offer) => {
     const button = document.createElement('button');
     const have = offer.price === null;
@@ -1178,6 +1245,7 @@ function restart() {
   team.clear();
   robots.clear();
   folk.clear();
+  kitchen.clear();
   world.barn.show(0);
   visitors.clear();
   taxman.clear();
@@ -1397,6 +1465,7 @@ function simulate(dt) {
   world.valley.update(dt, game.debt.won, world.frustum);
   team.update(dt);
   robots.update(dt, player.position);
+  cooking(dt);
   folk.sync();
   folk.update(dt, player.position);
   chatter(dt);
@@ -1562,6 +1631,7 @@ team.sync();
 world.barn.show(game.barn);
 robots.sync(true);
 folk.sync(true);
+kitchen.draw();
 showStand();
 drawLoad();
 smoothness.start();
@@ -1588,7 +1658,7 @@ renderer.setAnimationLoop((now) => {
 // Lets a test script advance the game without waiting for real time.
 if (import.meta.env.DEV) {
   window.__game = {
-    game, seen, player, garden, input, renderer, camera, world, visitors, team, crowd, folk, speak, basket, stock, tick, play, letter, takeOff, land, offers, pictures, scene, THREE,
+    game, seen, player, garden, input, renderer, camera, world, visitors, team, crowd, folk, speak, kitchen, cook, basket, stock, tick, play, letter, takeOff, land, offers, pictures, scene, THREE,
     buy: shopFor, openShop, look, choose, drawStock, hasCrew, ready,
     get playing() { return playing; },
     get flight() { return flight; },

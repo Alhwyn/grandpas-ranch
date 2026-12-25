@@ -57,6 +57,7 @@ export class Visitors {
     person.pace = 2.3 + Math.random() * 0.7;
     person.waited = 0;
     person.crop = null;
+    person.dish = null;
     person.wave = 0;
     person.route = 'road';
     person.till = -1;
@@ -98,7 +99,7 @@ export class Visitors {
         person.waited += dt;
         if (person.waited > PATIENCE) this.#leave(person, false);
       }
-      this.on.want(person, person.ready ? person.crop : null, person.many, person.fond);
+      this.on.want(person, person.ready ? (person.dish ? `dish-${person.dish.id}` : person.crop) : null, person.many, person.fond);
     });
     this.#leaving = this.#leaving.filter((person) => {
       if (person.cheer > 0.4) { person.animate(dt, 0); return true; }
@@ -115,6 +116,12 @@ export class Visitors {
 
   // Settles on something there is, or keeps waiting.
   #choose(person) {
+    if (person.dish) return true;
+    if (person.crop === null || !this.stock[person.crop].length) {
+      // Something cooked is hard to walk past.
+      const dish = Math.random() < 0.7 && this.game.dishes.find((d) => !this.line.some((p) => p.dish === d));
+      if (dish) { person.dish = dish; person.many = 1; person.fond = false; return true; }
+    }
     if (person.crop !== null && this.stock[person.crop].length) return true;
     const best = favorite(this.game, person.number);
     person.fond = this.stock[best].length > 0 && Math.random() < 0.6;
@@ -132,11 +139,19 @@ export class Visitors {
   }
 
   // Whoever has stood ready at a till, first come first served.
-  get ready() { return this.line.filter((p) => p.ready && p.crop !== null); }
+  get ready() { return this.line.filter((p) => p.ready && (p.dish || p.crop !== null)); }
   get waiting() { return this.ready[0] ?? null; }
 
   serve(person = this.waiting) {
-    if (!person?.ready || person.crop === null) return false;
+    if (!person?.ready || (person.crop === null && !person.dish)) return false;
+    if (person.dish) {
+      const { dish } = person;
+      this.game.dishes.splice(this.game.dishes.indexOf(dish), 1);
+      person.dish = null;
+      this.on.served({ person, items: [dish], price: dish.pays * MARKUP, lucky: true, dish });
+      this.#leave(person, true, true);
+      return true;
+    }
     const list = this.stock[person.crop];
     // The special ones go first: everyone wants those.
     list.sort((a, b) => worth(b) - worth(a));
@@ -208,7 +223,7 @@ export class Crew {
 
   #keep(w, dt) {
     // Each keeper looks after one buyer at a time, whichever till they are at.
-    if (!w.buyer?.ready || w.buyer.crop === null) w.buyer = this.on.buyers().find((p) => !p.keeper?.buyer || p.keeper.buyer !== p || p.keeper === w) ?? null;
+    if (!this.on.buyers().includes(w.buyer)) w.buyer = this.on.buyers().find((p) => !p.keeper?.buyer || p.keeper.buyer !== p || p.keeper === w) ?? null;
     if (w.buyer) w.buyer.keeper = w;
     const post = w.buyer ? TILLS[w.buyer.till].back : w.post ?? { x: HOME.keeper[0], z: HOME.keeper[1] + w.n * 2.2 };
     if (w.buyer) w.post = post;

@@ -239,6 +239,9 @@ function piece(name, hex, end = '') {
   return g;
 }
 
+// Several pieces as one, each [name, tint].
+export const dressed = (list, end = '') => join(list.map(([name, hex]) => piece(name, hex, end)));
+
 // One geometry, or a [near, far] pair that changes with the distance.
 export function figure(geometry, far = 7.5) {
   if (!Array.isArray(geometry)) return sculpture(geometry);
@@ -252,6 +255,7 @@ const SPECIAL = {
   crier: { face: 'broad', skin: '#8f5633', eyes: 'brown', hair: ['short', '#3a2219'], more: [['moustache', '#3a2219'], ['hat-tricorn']], coat: '#d2452f', legs: '#efe3c6', hold: 'bell' },
   bloom: { face: 'long', skin: '#f2b98d', eyes: 'blue', hair: ['wild', '#f3f0f2'], more: [['moustache', '#f3f0f2'], ['goggles']], coat: '#f6f1e6', legs: '#4a4460', hold: 'flask' },
   gale: { face: 'round', skin: '#eda878', eyes: 'green', hair: ['braids', '#b8502a'], more: [['hat-rain']], coat: '#f2b21f', legs: '#3f6396', hold: 'spyglass' },
+  pepper: { face: 'round', skin: '#6f4128', eyes: 'brown', hair: ['curly', '#2a1a16'], more: [['hat-cook'], ['apron', '#fff6e6']], coat: '#3a9a94', wear: 'dress', legs: '#8a4a6a', hold: 'spoon' },
 };
 
 // The look of person number `n`. A `job` dresses them for work.
@@ -263,10 +267,10 @@ function parts(n, job) {
     const both = (...names) => ['', '-far'].map((end) => join(names.map((name) => art[name + end])));
     set = { body: job === 'guest' ? both('pinch-body') : both('pinch-body', 'pinch-hat'), leg: both('pinch-leg'), arm: both('pinch-arm'), wide: 0.235 };
   } else if (SPECIAL[job]) {
-    const { face, skin, eyes, hair: [style, hair], more, coat, legs } = SPECIAL[job];
+    const { face, skin, eyes, hair: [style, hair], more, coat, legs, wear = 'coat' } = SPECIAL[job];
     const both = (list) => ['', '-far'].map((end) => join(list.map(([name, hex]) => piece(name, hex, end))));
     set = {
-      body: both([[`face-${face}`, skin], [`eyes-${eyes}`], ['brows', hair], [`hair-${style}`, hair], ...more, ['trousers', legs], ['coat', coat]]),
+      body: both([[`face-${face}`, skin], [`eyes-${eyes}`], ['brows', hair], [`hair-${style}`, hair], ...more, ['trousers', legs], [wear, coat]]),
       leg: both([['leg', legs], ['boot']]), arm: both([['sleeve', coat], ['forearm', skin]]), wide: 0.255,
     };
   } else {

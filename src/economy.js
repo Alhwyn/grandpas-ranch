@@ -11,8 +11,8 @@ export const CROPS = [
   { id: 'tomato', name: 'Tomato', many: 'tomatoes', packet: 7500, seed: 130, pays: 105, time: 26, again: 12 },
   { id: 'pumpkin', name: 'Pumpkin', many: 'pumpkins', packet: 110000, seed: 400, pays: 1150, time: 32 },
   { id: 'sunflower', name: 'Sunflower', many: 'sunflowers', packet: 1000000, seed: 2500, pays: 6500, time: 38 },
-  { id: 'watermelon', name: 'Watermelon', many: 'watermelons', packet: 13000000, seed: 22000, pays: 62000, time: 45 },
-  { id: 'cloudberry', name: 'Cloudberry', many: 'cloudberries', packet: 180000000, seed: 400000, pays: 330000, time: 54, again: 15 },
+  { id: 'watermelon', name: 'Watermelon', many: 'watermelons', packet: 13000000, seed: 22000, pays: 48000, time: 45 },
+  { id: 'cloudberry', name: 'Cloudberry', many: 'cloudberries', packet: 180000000, seed: 400000, pays: 210000, time: 54, again: 15 },
   // Fruit, sold by the seed at the seed cart, a few at a time. They cost nothing more to plant and bear `times` times.
   // from: how many kinds of seed you need before the cart brings it. rare: 0 to 4, see RARITY. price: of one seed. lots: least and most it brings.
   { id: 'blueberry', name: 'Blueberry', many: 'blueberries', rare: 0, from: 2, price: 60, lots: [4, 8], pays: 26, time: 24, again: 10, times: 8 },
@@ -22,8 +22,8 @@ export const CROPS = [
   { id: 'pineapple', name: 'Pineapple', many: 'pineapples', rare: 1, from: 5, price: 9000, lots: [3, 6], pays: 2600, time: 40, again: 20, times: 6 },
   { id: 'grapes', name: 'Grapes', many: 'grapes', rare: 2, from: 5, price: 16000, lots: [2, 4], pays: 2700, time: 42, again: 13, times: 10 },
   { id: 'mango', name: 'Mango', many: 'mangoes', rare: 2, from: 6, price: 70000, lots: [3, 5], pays: 15000, time: 46, again: 14, times: 10 },
-  { id: 'dragonfruit', name: 'Dragon fruit', many: 'dragon fruit', rare: 3, from: 7, price: 700000, lots: [2, 4], pays: 130000, time: 50, again: 16, times: 10 },
-  { id: 'starfruit', name: 'Star fruit', many: 'star fruit', rare: 4, from: 8, price: 7000000, lots: [2, 4], pays: 1500000, time: 58, again: 18, times: 10 },
+  { id: 'dragonfruit', name: 'Dragon fruit', many: 'dragon fruit', rare: 3, from: 7, price: 700000, lots: [2, 4], pays: 95000, time: 50, again: 16, times: 10 },
+  { id: 'starfruit', name: 'Star fruit', many: 'star fruit', rare: 4, from: 8, price: 4000000, lots: [2, 4], pays: 700000, time: 58, again: 18, times: 10 },
   { id: 'raspberry', name: 'Raspberry', many: 'raspberries', rare: 1, from: 3, price: 400, lots: [3, 6], pays: 95, time: 26, again: 9, times: 9 },
   { id: 'orange', name: 'Orange', many: 'oranges', rare: 0, from: 3, price: 500, lots: [3, 6], pays: 120, time: 32, again: 13, times: 10 },
   { id: 'pear', name: 'Pear', many: 'pears', rare: 0, from: 4, price: 1600, lots: [3, 6], pays: 330, time: 35, again: 13, times: 10 },
@@ -31,8 +31,8 @@ export const CROPS = [
   { id: 'peach', name: 'Peach', many: 'peaches', rare: 1, from: 5, price: 12000, lots: [3, 5], pays: 2300, time: 40, again: 14, times: 10 },
   { id: 'kiwi', name: 'Kiwi', many: 'kiwis', rare: 1, from: 6, price: 45000, lots: [3, 5], pays: 9500, time: 42, again: 13, times: 10 },
   { id: 'coconut', name: 'Coconut', many: 'coconuts', rare: 2, from: 6, price: 95000, lots: [2, 4], pays: 24000, time: 50, again: 18, times: 10 },
-  { id: 'papaya', name: 'Papaya', many: 'papayas', rare: 2, from: 7, price: 450000, lots: [2, 4], pays: 85000, time: 46, again: 15, times: 10 },
-  { id: 'pomegranate', name: 'Pomegranate', many: 'pomegranates', rare: 3, from: 8, price: 4500000, lots: [2, 4], pays: 900000, time: 54, again: 17, times: 10 },
+  { id: 'papaya', name: 'Papaya', many: 'papayas', rare: 2, from: 7, price: 450000, lots: [2, 4], pays: 65000, time: 46, again: 15, times: 10 },
+  { id: 'pomegranate', name: 'Pomegranate', many: 'pomegranates', rare: 3, from: 8, price: 2500000, lots: [2, 4], pays: 430000, time: 54, again: 17, times: 10 },
 ];
 export const BASIC = CROPS.findIndex((crop) => crop.price); // the kinds before this one are in the catalogue for good
 export const isFruit = (crop) => crop >= BASIC;
@@ -94,7 +94,46 @@ export const FOLK = [
   { id: 'crier', name: 'Barnaby, town crier', about: 'Rings his bell by the road. Crowds come twice as often.', price: 45000, met: (g) => g.known >= 30, hint: 'Comes once 30 neighbors know you' },
   { id: 'bloom', name: 'Professor Bloom', about: 'Whispers to plants. Golden and rainbow crops turn up twice as often.', price: 900000, met: (g) => g.giants >= 4, hint: 'Comes once you have pulled up 4 giants' },
   { id: 'gale', name: 'Captain Gale, storm chaser', about: 'Calls the weather. Rain, snow, storms and falling stars come twice as often.', price: 6000000, met: (g) => new Set(g.skies).size >= 4, hint: 'Comes once you have seen rain, snow, a storm and falling stars' },
+  { id: 'pepper', name: 'Pepper, cook', about: 'Runs the copper pot. Cooks the best dish you have made before, all day long.', price: 28000000, met: (g) => g.barn > 1 && Object.keys(g.cooked).length >= 3, hint: 'Comes once the factory has cooked 3 kinds of dish' },
 ];
+// The factory kitchen. Three things make a dish, and it is worth `times` what they were together, special ones and all.
+const VEG = ['carrot', 'corn', 'tomato', 'pumpkin', 'sunflower'];
+const SOFT = ['strawberry', 'cloudberry', 'blueberry', 'raspberry', 'grapes', 'cherry', 'peach', 'kiwi', 'dragonfruit'];
+const JUICY = ['lemon', 'orange', 'pineapple', 'watermelon', 'mango', 'coconut', 'papaya', 'pomegranate', 'starfruit'];
+const BAKED = ['apple', 'pear', 'peach', 'cherry', 'pumpkin', 'blueberry', 'banana'];
+export const DISHES = [
+  { id: 'popcorn', name: 'Popcorn', from: 'Three corn', times: 2, of: (id) => id === 'corn' },
+  { id: 'stew', name: 'Grandpa\'s stew', from: 'Three vegetables', times: 2, of: (id) => VEG.includes(id) },
+  { id: 'jam', name: 'Jam', from: 'Three berries or soft fruit of one kind', times: 2.2, of: (id) => SOFT.includes(id), same: true },
+  { id: 'juice', name: 'Cold juice', from: 'Three juicy fruit, like lemons or watermelon', times: 2.2, of: (id) => JUICY.includes(id) },
+  { id: 'pie', name: 'Pie', from: 'Three things to bake, like apples or pumpkins', times: 2.4, of: (id) => BAKED.includes(id) },
+  { id: 'salad', name: 'Island fruit salad', from: 'Three different fruits', times: 2.6, of: (id) => !VEG.includes(id), mixed: true },
+  { id: 'cake', name: 'Golden cake', from: 'Any three golden or rainbow crops', times: 3, of: (id, item) => item.luck > 0 },
+];
+export const POT = 4; // dishes that can wait their turn
+export const TODAY = 2; // times more for the dish of the day
+const TINTS = { strawberry: '#e02a2a', tomato: '#d8301c', pumpkin: '#e8771a', watermelon: '#f0465a', cloudberry: '#ffab2e', blueberry: '#3d3f9e', lemon: '#ffe040', apple: '#e0a94a', banana: '#f2d060', pineapple: '#ffd23a', grapes: '#6a2a8a', mango: '#ff9a20', dragonfruit: '#e63a92', starfruit: '#f4e04a', raspberry: '#d02258', orange: '#ff8a1a', pear: '#d8c060', cherry: '#b01030', peach: '#ff9a62', kiwi: '#86b82a', coconut: '#fff4e0', papaya: '#ff7a3a', pomegranate: '#c81838' };
+
+// The best three out of `items` for this dish, or null.
+export function fill(id, items) {
+  const dish = DISHES.find((d) => d.id === id);
+  const good = items.filter((item) => dish.of(CROPS[item.crop].id, item)).sort((a, b) => worth(b) - worth(a));
+  if (dish.mixed) { const three = []; for (const item of good) if (three.length < 3 && !three.some((o) => o.crop === item.crop)) three.push(item); return three.length === 3 ? three : null; }
+  if (!dish.same) return good.length >= 3 ? good.slice(0, 3) : null;
+  const sum = (list) => list.reduce((total, item) => total + worth(item), 0);
+  return CROPS.map((_, crop) => good.filter((item) => item.crop === crop).slice(0, 3)).filter((list) => list.length === 3).sort((a, b) => sum(b) - sum(a))[0] ?? null;
+}
+export function brew(game, id, items) {
+  const dish = DISHES.find((d) => d.id === id);
+  return { id, tint: TINTS[CROPS[items[0].crop].id] ?? '#e0a030', pays: Math.round(items.reduce((sum, item) => sum + worth(item), 0) * dish.times * (game.today === id ? TODAY : 1)) };
+}
+// Something else is the dish of the day once people have had `TODAY` of it.
+export function nextToday(game) {
+  const others = DISHES.filter((d) => d.id !== game.today && (d.id !== 'cake' || game.cooked.cake));
+  game.today = others[Math.floor(Math.random() * others.length)].id;
+  game.fancy = 0;
+}
+
 export const has = (game, id) => game.folk.includes(id);
 
 export const JOBS = [
@@ -140,7 +179,9 @@ export const VALLEY = 100; // people to get to know
 export const newGame = () => ({
   money: 20, earned: 0, time: 0, picked: 0, served: 0, lucky: 0, known: 0, visits: 0,
   seeds: 1, seed: 0, fields: 1, stand: false, jobs: { keeper: 0, waterer: 0, picker: 0, planter: 0 },
-  supplies: { boots: 0, reach: 0, soil: 0, tune: 0 }, barn: 0, robots: 0, shop: 0, folk: [], machines: { sprinkler: 0, tractor: 0, harvester: 0 }, tractor: null, parts: 0,
+  supplies: { boots: 0, reach: 0, soil: 0, tune: 0 }, barn: 0, robots: 0, shop: 0, folk: [],
+  // Dishes on their way, dishes on the table, how many of each were ever made, and the dish of the day.
+  pot: [], dishes: [], cooked: {}, today: 'pie', fancy: 0, machines: { sprinkler: 0, tractor: 0, harvester: 0 }, tractor: null, parts: 0,
   // Fruit seeds you hold, fruit you have picked before, and what the seed cart has.
   skies: [], // the kinds of weather that have come, the latest last
   bag: {}, grown: [], fruited: 0, plain: 0, cart: { left: 0, visits: 0, goods: [], missed: {} },

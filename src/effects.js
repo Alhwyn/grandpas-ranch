@@ -176,6 +176,7 @@ export class Sound {
   star() { this.#tone(1800, 420, 0.35, 0.10, 'sine'); [0, 7, 12, 19].forEach((n, i) => this.#tone(784 * 2 ** (n / 12), 784 * 2 ** (n / 12), 0.8, 0.07, 'sine', 0.08 + i * 0.07)); }
   ice() { [0, 5, 9].forEach((n, i) => this.#tone(1900 * 2 ** (n / 12), 1900 * 2 ** (n / 12), 0.22, 0.05, 'sine', i * 0.04)); }
   stamp() { this.#tone(110, 55, 0.12, 0.5, 'triangle'); this.#hiss(0.06, 0.3, 700, 'lowpass'); }
+  plop() { this.#tone(240, 520, 0.10, 0.3, 'sine'); this.#hiss(0.12, 0.10, 900, 'lowpass', 0.05); }
   bell() { for (const d of [0, 0.16, 0.32, 0.5]) { this.#tone(1480, 1470, 0.45, 0.07, 'sine', d); this.#tone(2960, 2940, 0.2, 0.03, 'sine', d); } }
   home() { [0, 7, 12, 16, 19, 24, 28].forEach((n, i) => this.#tone(262 * 2 ** (n / 12), 262 * 2 ** (n / 12), 1.6, 0.12, 'triangle', i * 0.16)); }
   till() {

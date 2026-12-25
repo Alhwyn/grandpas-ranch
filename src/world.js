@@ -318,7 +318,7 @@ export class World {
     put(mailbox(), MAILBOX, -0.5);
     this.stand = put(stand(), STAND, Math.PI / 2);
     this.stand.updateMatrixWorld();
-    this.stalls = [5.6, -5.6].map((d) => ({ x: STAND.x + 1, z: STAND.z + d, r: 0 })); // in the way once they are built
+    this.stalls = [5.6, -5.6, 0].map((d) => ({ x: STAND.x + 1, z: STAND.z + d, r: 0 })); // in the way once they are built
     this.balloon = put(balloon(), HILL);
     this.valley = new Valley(this.scene, this.free.value);
     const board = document.createElement('canvas');

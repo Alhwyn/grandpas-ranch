@@ -18,5 +18,6 @@ A first-person browser game: inherit a ranch, grow and sell crops, open a stand,
 - `test/bot.mjs` plays the whole game by itself against `npx vite --port 5199`; add `hasty` to make it pick at once instead of waiting for full-grown crops; it needs Playwright
 - `src/barn.js` is the barn at its three stages (modeled in `art/barn.py`), `src/robot.js` the robots and their work (`art/robot.py`); prices are `BARNS` and `ROBOTS` in `src/economy.js`
 - `art/stand.py` models the stand and its three upgrades (`SHOPS` in `src/economy.js`); `src/folk.js` has the special helpers, where they stand and what they say (`FOLK` in `src/economy.js`)
+- `src/kitchen.js` cooks: the pot, the belt, the drone and the table at the stand; recipes are `DISHES` in `src/economy.js`, models `art/dishes.py`
 - `src/weather.js` has the wild weather, `MARKS` in `src/economy.js` what it does to prices
 - `src/pace.js` keeps the frame rate up; `art/lighter.py` makes the light versions of finished models, run it again after changing one it lists
