@@ -39,7 +39,7 @@ export function takePictures(renderer) {
     animal.phase = animal.time = 0;
     animal.animate(0.001, 0);
     animal.beast.ground.removeFromParent();
-    all[id] = { model: animal, from: [0.55, 0.22, 1], near: 2.5 };
+    all[id] = { model: animal, from: [0.55, 0.22, 1], near: 1.75 };
   }
   for (const { id } of EGGS) all[id] = { model: group(sculpture(art[id])), from: [0.3, 0.2, 1], near: 3 };
   const taxman = new Person(1, 'taxman');
