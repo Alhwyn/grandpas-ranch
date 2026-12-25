@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <link rel="icon" href="data:,">
 <title>Grandpa's Ranch</title>
-<meta name="claude:search" content="A first-person 3D farming browser game with a story and an ending, like Grow a Garden mixed with a shop game. You inherit your grandpa's overgrown ranch and his debt, with a tax man at a desk on your lawn. You plant, water and pick crops, sell them to neighbors at a roadside stand, hire helpers, and finish his hot-air balloon.">
+<meta name="claude:search" content="A first-person 3D farming browser game with a story and an ending, like Grow a Garden mixed with a shop game. You inherit your grandpa's sleeping magic ranch and his one billion dollar bill, with a tax man at a desk on your lawn. You plant, water and pick crops, sell them to neighbors at a roadside stand, hire helpers, and finish his hot-air balloon.">
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -13,7 +13,7 @@
 <div id="hud" hidden>
   <div id="purse">
     <div id="money" class="pill"><i class="coin"></i><b>$0</b></div>
-    <div id="debt" hidden><span>Grandpa's debt</span><b></b><div><i></i></div><small></small></div>
+    <div id="debt" hidden><span>Grandpa's bill</span><b>$1,000,000,000</b><div><i></i></div><small><u style="left:14.3%">$1K</u><u style="left:57.1%">$1M</u><u style="left:100%">$1B</u></small></div>
     <div id="basket" class="note" hidden></div>
     <div id="known" class="note" hidden></div>
     <div id="wish" class="note" hidden><img alt=""><span></span></div>
@@ -41,6 +41,7 @@
     <h1>Grandpa's Ranch</h1>
     <p class="text">Raking the paths...</p>
     <button id="play" class="item primary" hidden></button>
+    <button id="tell" class="item" hidden>Grandpa's story</button>
     <button id="options" class="item" hidden>Settings and controls</button>
     <label class="item extra">Sound <input id="volume" type="range" min="0" max="1" step="0.05"></label>
     <label class="item extra">Music <input id="music" type="range" min="0" max="1" step="0.05"></label>
@@ -52,6 +53,20 @@
     <button id="restart" class="item extra">Start over</button>
   </div>
 </section>
+<section id="story" hidden>
+  <p id="told"></p>
+  <div id="bill" hidden>
+    <small>Tax Department</small>
+    <h1>And a bill.</h1>
+    <b>$1,000,000,000</b>
+    <svg viewBox="0 0 320 70" aria-hidden="true"><path d="M14 46c18-34 28-38 30-26s-14 34-6 34 18-30 26-30 2 26 10 26 14-22 22-22-4 22 6 22 16-34 26-34-6 32 4 34 22-20 32-20-2 18 8 18 18-22 28-20 0 18 12 16 40-14 88-22"/></svg>
+    <button id="sign" class="item primary">Sign here</button>
+  </div>
+  <span id="turn-page"></span>
+  <button id="skip">Skip</button>
+</section>
+<div id="wash"></div>
+<div id="paid" hidden><b>PAID</b><span>$1,000,000,000 in full</span></div>
 <section id="paper" class="screen" hidden>
   <div class="card">
     <img id="face" alt="" hidden>
@@ -71,7 +86,7 @@
 </section>
 <section id="album" class="screen" hidden>
   <div class="book">
-    <header><h1>Collection book</h1><div class="pill"><b id="stamps"></b></div></header>
+    <header><h1>Grandpa's book</h1><button id="open-story" class="item">Our story</button><div class="pill"><b id="stamps"></b></div></header>
     <p id="worth-more"></p>
     <div id="spread"><div id="leaves"></div><div id="page"></div></div>
     <button id="close-album" class="item primary">Back to the ranch</button>

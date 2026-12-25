@@ -1,6 +1,6 @@
 // The sky, the weather, the ground, the grass and everything that stands around the ranch.
 import * as THREE from 'three';
-import { FIELDS, FIELD, HOUSE, BARN, MILL, STAND, TRUCK, MAILBOX, HILL, ROAD, FARMS, FARM, height, heightGLSL, pathGLSL, wild, random, GATE, CART } from './place.js';
+import { FIELDS, FIELD, HOUSE, BARN, MILL, STAND, TRUCK, MAILBOX, HILL, ROAD, FARMS, FARM, height, heightGLSL, pathGLSL, wild, random, GATE, CART, TREE } from './place.js';
 import { LOOK, glsl, hazeGLSL, noiseGLSL } from './look.js';
 import { tune } from './tuning.js';
 import { cabin, sign, cloud, reflect, mesh, trees, props, leafMaterial, wind, Scatter } from './models.js';
@@ -21,6 +21,7 @@ const skyShader = {
     uniform float uBow;
     uniform float uDusk;
     uniform float uFlash;
+    uniform float uSleep; // the color gone out of it, see src/wake.js
     uniform float uTime;
     ${hazeGLSL}
     ${noiseGLSL}
@@ -67,7 +68,7 @@ const skyShader = {
         color = mix(color, far, uDusk);
       }
       color += vec3(0.55, 0.62, 0.85) * uFlash * (0.4 + 0.6 * d.y);
-      gl_FragColor = vec4(color, 1.0);
+      gl_FragColor = vec4(mix(color, vec3(dot(color, vec3(0.3, 0.55, 0.15))) * vec3(0.9, 0.9, 0.98), uSleep), 1.0);
       #include <colorspace_fragment>
     }`,
 };
@@ -131,6 +132,7 @@ vec2 lawnAt(vec2 at) {
   // Trodden down where the desk and the seed cart stand.
   size *= mix(0.25, 1.0, smoothstep(0.7, 1.5, length((at - vec2(${GATE.x.toFixed(1)}, ${GATE.z.toFixed(1)})) * vec2(0.8, 1.0))));
   size *= mix(0.12, 1.0, smoothstep(1.6, 3.0, distance(at, vec2(${CART.x.toFixed(1)}, ${CART.z.toFixed(1)}) + vec2(0.4, 0.7))));
+  size *= mix(0.1, 1.0, smoothstep(0.7, 1.6, distance(at, vec2(${TREE.x.toFixed(1)}, ${TREE.z.toFixed(1)}))));
   return vec2(size, path);
 }
 // Snow settles in drifts, not on the paths or the dug soil.

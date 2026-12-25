@@ -215,11 +215,13 @@ export const PARTS = [
   { id: 'basket', name: 'The basket', about: 'Willow, big enough for one more.', price: 480000 },
   { id: 'ropes', name: 'The ropes', about: 'Forty of them. Grandpa had tied three.', price: 11000000 },
   { id: 'burner', name: 'The burner', about: 'Polished brass. It roars.', price: 60000000 },
-  { id: 'cloth', name: 'The cloth', about: 'Sewn by half the valley.', price: 700000000 },
+  { id: 'cloth', name: 'The cloth', about: 'Half the valley will sew it, the day grandpa\'s bill is paid.', price: 1000000, after: true },
 ];
 
-// Grandpa's debt, one part for each neighbor he signed for. A billion dollars in all, interest included.
-export const NOTES = [400, 20000, 600000, 25000000, 974379600];
+// Grandpa's debt, interest included. It is paid in one go or not at all.
+export const BILL = 1e9;
+// What the ranch has to have earned, all told, before its magic reaches each neighboring farm. The last one wakes when the bill is paid.
+export const WAKES = [1000, 50000, 1500000, 60000000];
 export const VALLEY = 100; // people to get to know
 
 export const newGame = () => ({
@@ -236,17 +238,28 @@ export const newGame = () => ({
   bag: {}, grown: [], fruited: 0, plain: 0, cart: { left: 0, visits: 0, goods: [], missed: {} },
   read: [], flown: false, step: 0,
   ripened: 0, full: 0, giants: 0, bestRun: 0, wishes: 0, wish: null,
-  // What grandpa owed: parts settled, paid towards the next, and how things stand with the tax man.
-  debt: { won: 0, paid: 0, fees: 0, heard: 0, due: 0, recent: 0, tags: 0, joined: null },
+  woke: false, // whether grandpa's last seed is in the ground
+  // `won` farms are awake, `heard` times the tax man has said his piece, `done` once the bill is paid.
+  debt: { won: 0, heard: 0, done: false, joined: null },
 });
 
 export const supply = (game, id) => SUPPLIES.find((s) => s.id === id).values[game.supplies[id]];
 export const crew = (game) => JOBS.every((job) => game.jobs[job.id] > 0);
-export const freed = (game) => game.debt.won === FARMS.length;
-export const owed = (game) => (freed(game) ? 0 : NOTES[game.debt.won] + game.debt.fees - game.debt.paid);
-export const owedInAll = (game) => owed(game) + NOTES.slice(game.debt.won + 1).reduce((a, b) => a + b, 0);
+export const freed = (game) => game.debt.done;
+// How far $1 billion still is, from 0 to 1. Every tenfold is an equal step, as that is how the ranch grows.
+export const progress = (money) => Math.min(1, Math.max(0, Math.log10(Math.max(100, money) / 100) / Math.log10(BILL / 100)));
+
+// Saves from when the bill came in five parts: what was paid comes back, unless it was all of it.
+const PARTS_THEN = [400, 20000, 600000, 25000000, 974379600];
+export function carryOver(game, was) {
+  if (!was || 'done' in was) return 0;
+  const back = was.won < PARTS_THEN.length ? PARTS_THEN.slice(0, was.won).reduce((a, b) => a + b, 0) + (was.paid ?? 0) : 0;
+  game.debt = { won: was.won, heard: was.heard, done: was.won >= PARTS_THEN.length, joined: was.joined ?? null };
+  game.money += back;
+  return back;
+}
 export const ready = (game) => game.parts === PARTS.length && crew(game) && (freed(game) || game.flown);
-// Every family that comes home shares its seed: crops grow this much faster.
+// Every farm that wakes shares its seed: crops grow this much faster.
 export const pace = (game) => 1 + 0.08 * game.debt.won;
 
 // Everything for sale, in the order the catalogue shows it. `price` is null once there is no more to buy.
@@ -295,7 +308,7 @@ export function offers(game) {
     const full = m.id === 'sprinkler' && n >= game.fields && n < m.prices.length;
     list.push({ page: 'machines', id: m.id, name: m.name, about: m.about, count: n, most: m.prices.length, price: m.prices[n] ?? null, locked: full || Boolean(m.needs && !game.machines[m.needs]), why: full ? 'Clear another field first' : m.why });
   }
-  PARTS.forEach((part, i) => list.push({ page: 'balloon', id: part.id, name: part.name, about: part.about, price: i < game.parts ? null : part.price, locked: i > game.parts, why: 'One piece at a time' }));
+  PARTS.forEach((part, i) => list.push({ page: 'balloon', id: part.id, name: part.name, about: part.about, price: i < game.parts ? null : part.price, locked: i > game.parts || Boolean(part.after && !freed(game)), why: i > game.parts ? 'One piece at a time' : 'After the bill' }));
   return list;
 }
 

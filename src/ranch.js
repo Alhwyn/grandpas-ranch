@@ -255,6 +255,7 @@ const SPECIAL = {
   crier: { face: 'broad', skin: '#8f5633', eyes: 'brown', hair: ['short', '#3a2219'], more: [['moustache', '#3a2219'], ['hat-tricorn']], coat: '#d2452f', legs: '#efe3c6', hold: 'bell' },
   bloom: { face: 'long', skin: '#f2b98d', eyes: 'blue', hair: ['wild', '#f3f0f2'], more: [['moustache', '#f3f0f2'], ['goggles']], coat: '#f6f1e6', legs: '#4a4460', hold: 'flask' },
   gale: { face: 'round', skin: '#eda878', eyes: 'green', hair: ['braids', '#b8502a'], more: [['hat-rain']], coat: '#f2b21f', legs: '#3f6396', hold: 'spyglass' },
+  grandpa: { face: 'broad', skin: '#e9a578', eyes: 'blue', hair: ['ring', '#f4f1ee'], more: [['beard', '#f4f1ee'], ['glasses'], ['hat-straw'], ['hat-band', '#d2452f'], ['overalls', '#3f6aa6'], ['studs']], coat: '#d2452f', wear: 'shirt-plaid', legs: '#3f6aa6' },
   pepper: { face: 'round', skin: '#6f4128', eyes: 'brown', hair: ['curly', '#2a1a16'], more: [['hat-cook'], ['apron', '#fff6e6']], coat: '#3a9a94', wear: 'dress', legs: '#8a4a6a', hold: 'spoon' },
 };
 
@@ -334,7 +335,7 @@ export class Person extends THREE.Group {
     this.top = new THREE.Group();
     this.top.add(this.body, ...this.arms);
     this.add(this.top, ...this.legs);
-    if (SPECIAL[job]) {
+    if (SPECIAL[job]?.hold) {
       const held = sculpture(art[`hold-${SPECIAL[job].hold}`], art[`hold-${SPECIAL[job].hold}-far`], 9);
       held.position.set(0, -0.45, 0.035);
       this.arms[1].add(held);

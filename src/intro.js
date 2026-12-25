@@ -1,0 +1,566 @@
+// The opening: a magic book on a table, in which you tell the story of your grandpa. Each spread pops up from the
+// game's own models. It ends when a desk lands on it.
+import * as THREE from 'three';
+import { LOOK } from './look.js';
+import { art } from './art.js';
+import { TALE } from './story.js';
+import { part, join, puff, cloud, sculpture, cabin, sculpt, cylinder, trees, leafMaterial, props, mesh } from './models.js';
+import { items, plants, cropMaterial, cropMesh } from './produce.js';
+import { Person, balloon, stand, windmill } from './ranch.js';
+import { Bits } from './effects.js';
+import { glow, lastSeed } from './tree.js';
+import { FARMS } from './place.js';
+
+const { PI, sin, cos, min, max } = Math;
+const smooth = (a, b, v) => { const t = min(1, max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+// Past the end and back, like a paper figure standing up.
+const spring = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : 1 + 2.4 * (t - 1) ** 3 + 1.4 * (t - 1) ** 2);
+const TOP = 0.56; // where the paper lies
+const TURN = 1.15; // seconds for a page
+const YOU = 5; // the number of a child in ranch.js
+const tone = (hex) => new THREE.Color(hex);
+
+export class Story {
+  playing = false;
+  page = -1;
+  time = 0;
+
+  // `on.done(skipped)` when it is over. `on.bill()` when it is time to sign.
+  constructor(renderer, sound, on) {
+    Object.assign(this, { renderer, sound, on });
+    this.wake = { x: 0, z: 0, reach: 60, grey: 0, ring: 0, sky: 0, vale: FARMS.map(() => 0) };
+  }
+
+  #build() {
+    const scene = this.scene = new THREE.Scene();
+    scene.background = tone('#150c18');
+    scene.fog = new THREE.Fog('#2a1626', 22, 46);
+    // One sun and one sky, as on the ranch, so that no material has to be made anew.
+    this.sun = new THREE.DirectionalLight('#ffd9a0', 3.3);
+    this.sun.position.set(-9, 15, 10);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.setScalar(2048);
+    Object.assign(this.sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 44 });
+    this.sun.shadow.normalBias = 0.05;
+    this.sun.shadow.bias = -0.001;
+    this.sun.shadow.radius = 3;
+    this.fill = new THREE.HemisphereLight('#8a7fd0', '#8a4a30', 1.15);
+    scene.add(this.sun, this.sun.target, this.fill);
+    this.camera = new THREE.PerspectiveCamera(34, 1, 0.1, 200);
+
+    const table = sculpture(art.planks);
+    this.book = new THREE.Group();
+    this.book.add(sculpture(art.tome));
+    this.candles = [[-10.4, -3.4, 1.35], [10.9, -5.2, 1.1], [-12.6, 0.6, 0.8]].map(([x, z, s], i) => {
+      const candle = sculpture(art.candle);
+      candle.position.set(x, 0, z);
+      candle.scale.setScalar(s);
+      candle.rotation.y = i * 2 + 2.6;
+      const flame = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12).scale(1, 2.2, 1), new THREE.MeshBasicMaterial({ color: '#fff0b8', fog: false }));
+      flame.position.set(0.05, 2.16, 0);
+      const light = glow(4.6, '#ff9d3f', 0.6);
+      light.position.copy(flame.position);
+      candle.add(flame, light);
+      candle.userData = { flame, light };
+      return candle;
+    });
+    scene.add(table, this.book, ...this.candles);
+
+    this.leaf = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 22, 2), new THREE.MeshStandardMaterial({ color: '#a89570', emissive: '#d9bf8c', emissiveIntensity: 0.62, roughness: 0.85, side: THREE.DoubleSide }));
+    this.leaf.castShadow = this.leaf.receiveShadow = true;
+    this.leaf.visible = false;
+    this.book.add(this.leaf);
+
+    this.bits = new Bits(scene, 420, new THREE.OctahedronGeometry(1).scale(1, 0.6, 0.8));
+    this.bits.mesh.material = new THREE.MeshBasicMaterial({ fog: false });
+    this.puffs = new Bits(scene, 90, new THREE.IcosahedronGeometry(1, 2), true);
+    // Gold dust that hangs over the book the whole time.
+    this.dust = Array.from({ length: 34 }, (_, i) => { const d = glow(0.12 + (i % 5) * 0.045, i % 3 ? '#ffcf70' : '#ffb0d8', 0.9); d.userData = { a: i * 2.4, r: 2.5 + (i * 37 % 60) / 9, y: 1.2 + (i * 53 % 50) / 9, s: 0.05 + (i % 7) * 0.014 }; scene.add(d); return d; });
+    this.leafy = leafMaterial(false);
+    this.crop = cropMaterial(false);
+    this.sheets = TALE.map(({ scene: name }) => this.#spread(name));
+    this.book.add(...this.sheets.map((s) => s.group));
+  }
+
+  // ---- What stands on the pages ----
+
+  #spread(name) {
+    const group = new THREE.Group();
+    group.position.y = TOP;
+    group.visible = false;
+    const sheet = { group, props: [], name, time: 0 };
+    // `late` is how long after the page it stands up.
+    sheet.add = (model, x, z, { s = 1, turn = 0, y = 0.22, late = 0 } = {}) => {
+      const holder = new THREE.Group();
+      holder.position.set(x, y, z);
+      holder.rotation.y = turn;
+      holder.add(model);
+      holder.userData = { s, late };
+      group.add(holder);
+      sheet.props.push(holder);
+      return model;
+    };
+    sheet.crops = (id, spots, late = 0.35) => {
+      const geometry = plants[id];
+      const list = [cropMesh(geometry.plant[0], spots.length, this.crop), cropMesh(geometry.fruit[0], spots.length, this.crop)];
+      const holder = new THREE.Group();
+      for (const m of list) m.position.y = 0.22;
+      holder.add(...list);
+      holder.userData = { s: 1, late: 0, crops: true };
+      group.add(holder);
+      const field = { list, spots, late, luck: spots.map(() => 0), pop: spots.map(() => 0) };
+      (sheet.fields ??= []).push(field);
+      return field;
+    };
+    // A cut-out of land to stand on.
+    const land = (grass, rx = 6, rz = 3.5, bare) => {
+      const g = sculpt(new THREE.CylinderGeometry(1, 1.02, 0.26, 96, 3), (p) => {
+        const a = Math.atan2(p.z, p.x);
+        const k = 1 + 0.045 * sin(a * 5 + 1) + 0.03 * sin(a * 9);
+        p.x *= rx * k; p.z *= rz * k;
+        if (p.y > 0.1) p.y += 0.05 * sin(p.x * 1.1) * cos(p.z * 1.4);
+      });
+      const green = grass[0] === GRASS[0];
+      const top = part(g, grass);
+      const { position, color } = top.attributes;
+      for (let i = 0; i < position.count; i++) { const k = 1 + 0.16 * sin(position.getX(i) * 2.3 + 1) * cos(position.getZ(i) * 2.9) + 0.1 * sin(position.getX(i) * 6.1 + position.getZ(i) * 4.7); color.setXYZ(i, color.getX(i) * k, color.getY(i) * k, color.getZ(i) * k); }
+      // Short grass all over it, thin where the ground is dry.
+      const tufts = [];
+      for (let i = 0; i < (green ? 1500 : 260); i++) {
+        const a = i * 2.39996;
+        const r = Math.sqrt((i + 0.5) / (green ? 1500 : 260)) * 0.965;
+        const [x, z] = [cos(a) * r * rx, sin(a) * r * rz];
+        if (bare?.(x, z - 0.9)) continue;
+        const h = 0.13 + (i * 7 % 10) / 75;
+        for (let k = 0; k < 3; k++) { const b = i + k * 2.1; const w = 0.022; const lean = 0.07; tufts.push(x + cos(b) * w, 0.14, z + sin(b) * w, x - cos(b) * w, 0.14, z - sin(b) * w, x + sin(b * 3) * lean, 0.14 + h, z + cos(b * 3) * lean); }
+      }
+      const lawn = new THREE.BufferGeometry();
+      lawn.setAttribute('position', new THREE.Float32BufferAttribute(tufts, 3));
+      lawn.setAttribute('normal', new THREE.Float32BufferAttribute(tufts.map((_, i) => Number(i % 3 === 1)), 3));
+      const blade = [0, 1, 2].map((k) => tone(k === 2 ? (green ? '#b4dc5e' : '#e3c37c') : green ? '#5f9a38' : '#a87c42'));
+      lawn.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: tufts.length / 9 }, (_, i) => blade.flatMap((c) => c.toArray().map((v) => v * (0.8 + (i * 13 % 17) / 40)))).flat(), 3));
+      // Both ways round, so that either side of a blade is lit from above.
+      const count = tufts.length / 3;
+      lawn.setIndex(Array.from({ length: count / 3 }, (_, i) => [i * 3, i * 3 + 1, i * 3 + 2, i * 3, i * 3 + 2, i * 3 + 1]).flat());
+      const blades = new THREE.Mesh(lawn, new THREE.MeshLambertMaterial({ vertexColors: true }));
+      blades.receiveShadow = true;
+      sheet.add(blades, 0, -0.9, { y: 0.06, late: 0.05 });
+      const m = mesh(top);
+      sheet.add(m, 0, -0.9, { y: 0.06 });
+      return m;
+    };
+    const soil = (x, z, rx, rz) => sheet.add(mesh(join(part(sculpt(new THREE.SphereGeometry(1, 40, 12, 0, PI * 2, 0, PI / 2), (p) => { p.y *= 0.16 * (1 + 0.5 * sin(p.z * 11 * rz / 1.5)); p.x *= rx; p.z *= rz; }), LOOK.soil))), x, z, { late: 0.1, y: 0.18 });
+    const tree = (kind, x, z, s, color, late = 0.15) => {
+      const m = new THREE.InstancedMesh(trees[kind].near, this.leafy, 1);
+      m.setMatrixAt(0, new THREE.Matrix4());
+      m.setColorAt(0, tone(color));
+      m.castShadow = m.receiveShadow = true;
+      m.frustumCulled = false;
+      return sheet.add(m, x, z, { s, turn: x * 3, late });
+    };
+    const bush = (kind, x, z, s, color) => { const m = new THREE.InstancedMesh(props[kind], this.leafy, 1); m.setMatrixAt(0, new THREE.Matrix4()); m.setColorAt(0, tone(color)); m.castShadow = true; m.frustumCulled = false; return sheet.add(m, x, z, { s, turn: x, late: 0.3 }); };
+    const someone = (n, job, x, z, turn, late, s = 1.12) => { const one = sheet.add(new Person(n, job), x, z, { s, turn, late }); one.animate(0, 0); (sheet.people ??= []).push(one); return one; };
+    const GRASS = ['#3d7a2c', '#7fb044'];
+
+    if (name === 'gold') {
+      land(GRASS, 6, 3.5, (x, z) => Math.hypot((x - 1.2) / 3.4, (z - 0.25) / 1.6) < 1);
+      sheet.add(sculpture(art.barn), -4.0, -2.6, { s: 0.43, turn: 0.5, late: 0.1 });
+      sheet.add(sculpture(art['barn-doors']), -4.0, -2.6, { s: 0.43, turn: 0.5, late: 0.1 });
+      const mill = sheet.add(windmill(), 4.6, -3.1, { s: 0.42, turn: -0.35, late: 0.2 });
+      sheet.spin = mill.userData.spin;
+      tree('round', 2.4, -3.7, 0.4, '#8fce3f'); tree('round', -1.7, -3.9, 0.36, '#a9d64a', 0.25); tree('pine', 5.9, -1.9, 0.3, '#6fb546', 0.3);
+      bush('flower', -5.2, 0.6, 1.5, '#fff3d9'); bush('flower', 5.2, 0.7, 1.6, '#e77f7a'); bush('flower', -2.9, 1.7, 1.3, '#f2a65e');
+      soil(1.2, 0.25, 3.5, 1.7);
+      sheet.crops('pumpkin', [[-1.4, 0.75, 1.25], [0.35, 1.15, 1.4], [2.2, 0.85, 1.3], [-0.5, -0.55, 1.1], [1.3, -0.5, 1.2], [3.2, -0.35, 1.05]]);
+      sheet.crops('sunflower', [[0.2, -2.3, 0.95], [1.1, -2.5, 1.05], [2.0, -2.3, 0.9]], 0.6);
+      sheet.grandpa = someone(1, 'grandpa', -3.05, 1.05, 0.7, 0.45, 1.35);
+      sheet.clouds = [[0.2, 4.3, -0.6, 0.85], [2.8, 4.6, -1.2, 0.7]].map(([x, y, z, s], i) => {
+        const m = new THREE.Mesh(cloud, new THREE.MeshLambertMaterial({ vertexColors: true, emissive: LOOK.cloud[0], emissiveIntensity: 0.3 }));
+        m.castShadow = false;
+        sheet.add(m, x, z, { s, y, late: 0.5 + i * 0.12 });
+        return m;
+      });
+      const drop = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.045, 1).scale(1, 2.6, 1), new THREE.MeshBasicMaterial({ color: '#ffd45e', fog: false }), 90);
+      drop.frustumCulled = false;
+      group.add(drop);
+      sheet.rain = drop;
+      // The bow that comes with the second line.
+      const bows = ['#e8503a', '#f59a2e', '#ffd84a', '#6cc04a', '#3f9fd8', '#9a62c8'];
+      const arc = new THREE.Group();
+      bows.forEach((c, i) => { const m = new THREE.Mesh(new THREE.TorusGeometry(5.3 - i * 0.2, 0.105, 10, 72, PI), new THREE.MeshLambertMaterial({ color: c, emissive: c, emissiveIntensity: 0.35 })); m.castShadow = false; arc.add(m); });
+      arc.position.set(0.4, 0.1, -4.0);
+      arc.scale.setScalar(0.001);
+      group.add(arc);
+      sheet.arc = arc;
+    }
+    if (name === 'bloom') {
+      land(GRASS, 5.6, 3.3);
+      tree('round', -3.6, -2.7, 0.62, '#a9d64a', 0.1); tree('round', 3.9, -3.0, 0.5, '#8fce3f', 0.2); tree('birch', 5.0, -1.7, 0.42, '#c2d94e', 0.25); tree('birch', -5.0, -1.4, 0.4, '#c2d94e', 0.3);
+      for (const [x, z, c] of [[-4.2, 0.7, '#e77f7a'], [-2.6, 1.3, '#fff3d9'], [2.9, 1.5, '#c9a4dc'], [4.4, 0.4, '#f2a65e'], [0.4, 1.7, '#fff3d9'], [2.2, -2.0, '#e77f7a']]) bush('flower', x, z, 1.6, c);
+      sheet.grandpa = someone(1, 'grandpa', -1.35, -0.55, 1.15, 0.35, 1.9);
+      sheet.you = someone(YOU, undefined, 1.35, -0.1, -1.2, 0.5, 1.95);
+      const flower = new THREE.Group();
+      flower.add(lastSeed(0.34));
+      const bloom = new THREE.Group();
+      bloom.add(sculpture(art['sunflower-plant']), Object.assign(sculpture(items.sunflower), {}));
+      bloom.children[1].position.set(0, 1.72, 0.04);
+      bloom.children[1].rotation.x = 1.15;
+      bloom.children[1].scale.setScalar(1.5);
+      bloom.scale.setScalar(0.001);
+      flower.add(bloom, glow(2.6, '#ffc85a', 0.55));
+      flower.position.set(0.5, 1.66, 0.25);
+      group.add(flower);
+      flower.visible = false;
+      Object.assign(sheet, { flower, bloom });
+    }
+    if (name === 'dry') {
+      land(['#6d4a26', '#c79a55']);
+      sheet.add(sculpture(art.barn), -4.4, -3.1, { s: 0.36, turn: 0.5, late: 0.1 });
+      const bare = (x, z, s, turn) => { const g = trees.round.near.clone(); const { leaf, position } = g.attributes; const index = []; for (let i = 0; i < g.index.count; i += 3) if (leaf.getX(g.index.getX(i)) < 0.5) index.push(g.index.getX(i), g.index.getX(i + 1), g.index.getX(i + 2)); g.setIndex(index); position.needsUpdate = true; const m = new THREE.Mesh(g, this.leafy); m.castShadow = true; sheet.add(m, x, z, { s, turn, late: 0.2 }); };
+      bare(4.8, -2.9, 0.62, 1); bare(-1.7, -3.7, 0.5, 2.2); bare(1.9, -3.8, 0.45, 4);
+      bush('rock', -5.0, 0.7, 1.1, '#fff'); bush('rock', 5.1, 0.6, 1.3, '#fff');
+      sheet.five = FARMS.map((f, i) => someone(f.who, undefined, 1.0 + i * 0.95 - (i % 2) * 0.1, -0.85 + (i % 2) * 0.75, -1.25 + i * 0.05, 0.35 + i * 0.07, 1.25));
+      sheet.grandpa = someone(1, 'grandpa', -1.45, 0.0, 1.35, 0.3, 1.42);
+      // The paper he signs, as long as the page.
+      const paper = document.createElement('canvas');
+      paper.width = 512; paper.height = 720;
+      sheet.ink = paper.getContext('2d');
+      sheet.map = new THREE.CanvasTexture(paper);
+      sheet.map.colorSpace = THREE.SRGBColorSpace;
+      sheet.map.anisotropy = 4;
+      const scroll = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 2.4, 1, 14), new THREE.MeshStandardMaterial({ map: sheet.map, roughness: 0.9, side: THREE.DoubleSide }));
+      const { position } = scroll.geometry.attributes;
+      for (let i = 0; i < position.count; i++) { const y = position.getY(i) / 1.2; position.setZ(i, 0.16 * y ** 4 + 0.03 * sin(y * 5)); }
+      scroll.geometry.computeVertexNormals();
+      scroll.castShadow = scroll.receiveShadow = true;
+      sheet.add(scroll, -3.55, 0.35, { y: 1.55, turn: 0.42, late: 0.45, s: 1.05 });
+      sheet.write = (upTo) => {
+        const g = sheet.ink;
+        g.fillStyle = '#fdf1d2'; g.fillRect(0, 0, 512, 720);
+        g.strokeStyle = '#c9a869'; g.lineWidth = 8; g.strokeRect(22, 22, 468, 676);
+        g.fillStyle = '#5a2f2a'; g.textAlign = 'center';
+        g.font = '900 74px "Fraunces Variable", serif';
+        g.fillText('I promise', 256, 118);
+        g.textAlign = 'left';
+        FARMS.forEach(({ name: who }, i) => {
+          const y = 206 + i * 82;
+          g.font = '700 38px "Fraunces Variable", serif';
+          g.fillStyle = '#5a2f2a';
+          g.fillText(`for ${who}`, 56, y);
+          g.strokeStyle = '#c9a869'; g.lineWidth = 3;
+          g.beginPath(); g.moveTo(228, y + 8); g.lineTo(456, y + 8); g.stroke();
+          const t = min(1, max(0, upTo - i));
+          if (t <= 0) return;
+          g.strokeStyle = '#1d3f8a'; g.lineWidth = 6; g.lineCap = 'round'; g.lineJoin = 'round';
+          g.beginPath();
+          for (let k = 0; k <= 60 * t; k++) { const u = k / 60; const px = 238 + u * 200 + sin(u * 34 + i) * 9; const py = y - 6 - sin(u * 23 + i * 2) * 20 * (1 - u * 0.65) - (k < 6 ? 12 : 0); if (k) g.lineTo(px, py); else g.moveTo(px, py); }
+          g.stroke();
+        });
+        sheet.map.needsUpdate = true;
+      };
+      sheet.write(0);
+    }
+    if (name === 'gifts') {
+      land(GRASS, 6.1, 3.4);
+      sheet.add(cabin(), -3.7, -1.7, { s: 0.52, turn: PI + 0.45, late: 0.1 });
+      const flying = balloon();
+      const { envelope, frame, flame } = flying.userData;
+      envelope.removeFromParent(); frame.removeFromParent(); flame.removeFromParent();
+      sheet.add(flying, 3.6, -1.5, { s: 0.78, turn: 0.4, late: 0.3 });
+      tree('round', -0.9, -3.6, 0.42, '#8fce3f', 0.2); tree('pine', 6.0, -2.6, 0.32, '#6fb546', 0.25); tree('pine', -6.0, -2.9, 0.34, '#6fb546', 0.25);
+      const seed = lastSeed(0.95);
+      sheet.add(seed, 0.05, 0.75, { late: 0.75, y: 0.5 });
+      sheet.seed = seed;
+      sheet.gifts = true;
+    }
+    return sheet;
+  }
+
+  // ---- Telling it ----
+
+  start() {
+    if (!this.scene) this.#build();
+    Object.assign(this, { playing: true, page: -1, line: 0, time: 0, turn: -1, crash: null, since: 0, zoom: 0, shake: 0 });
+    Object.assign(this.wake, { x: 0, z: 0, reach: 60, grey: 0, ring: 0, sky: 0 });
+    this.fallen?.removeFromParent();
+    this.fallen = null;
+    this.book.rotation.set(0, 0, 0);
+    for (const sheet of this.sheets) { sheet.group.visible = false; sheet.time = 0; sheet.second = undefined; for (const f of sheet.fields ?? []) { f.luck.fill(0); f.pop.fill(0); } sheet.arc?.scale.setScalar(0.001); sheet.write?.(0); sheet.wrote = 0; sheet.laughed = sheet.bloomed = sheet.sighed = false; if (sheet.grandpa) sheet.grandpa.wave = sheet.grandpa.cheer = 0; }
+    for (const holder of this.sheets.flatMap((s) => s.props)) holder.rotation.x = 0;
+    this.#next();
+  }
+
+  // The next line, page, or the end of it. Returns what to say.
+  #next() {
+    const now = TALE[this.page];
+    if (now && this.line + 1 < now.lines.length) {
+      this.line++;
+      this.sheets[this.page].second = this.sheets[this.page].time;
+      this.on.say(now.lines[this.line]);
+    } else if (this.page + 1 < TALE.length) {
+      this.page++;
+      this.line = 0;
+      this.turn = 0;
+      this.sound.page();
+      this.on.say(TALE[this.page].lines[0]);
+    } else this.#crash();
+    this.since = 0;
+  }
+
+  // Someone clicked. The first moment of each line cannot be skipped by accident.
+  go() { if (this.playing && !this.crash && this.since > 0.7) this.#next(); }
+
+  stop() {
+    this.playing = false;
+    // Nothing of it is needed again unless somebody asks for the story.
+    this.sun.shadow.map?.dispose();
+    this.sun.shadow.map = null;
+  }
+
+  #crash() {
+    this.crash = { time: 0, hit: false };
+    this.on.say('');
+    const desk = sculpture(art.desk);
+    const pinch = new Person(1, 'taxman');
+    pinch.animate(0, 0);
+    pinch.position.set(0, 0, -0.85);
+    this.fallen = new THREE.Group();
+    this.fallen.add(desk, pinch);
+    desk.rotation.y = PI;
+    this.fallen.scale.setScalar(2.3);
+    this.fallen.position.set(0, 26, 0.3);
+    this.fallen.userData = { pinch };
+    this.scene.add(this.fallen);
+    // The page it tears.
+    const points = Array.from({ length: 34 }, (_, i) => { const a = i / 34 * PI * 2; const r = (i % 2 ? 1 : 0.76) * (3.0 + 0.7 * sin(i * 2.7) + 0.4 * sin(i * 5.1)); return new THREE.Vector2(cos(a) * r * 1.35, sin(a) * r * 0.86); });
+    const rip = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(points)).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: '#1d0f1c', fog: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+    const edge = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(points.map((p, i) => p.clone().multiplyScalar(1.08 + 0.05 * sin(i * 3.3))))).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: '#fff7df', fog: false }));
+    edge.position.y = -0.008;
+    this.rip = new THREE.Group();
+    this.rip.add(rip, edge);
+    this.rip.position.set(0, TOP + 0.09, 0.1);
+    this.rip.visible = false;
+    this.scene.add(this.rip);
+  }
+
+  update(dt) {
+    this.time += dt;
+    this.since += dt;
+    if (this.turn >= 0) { this.turn += dt / TURN; if (this.turn >= 1) this.turn = -1; }
+    this.#sheet(dt);
+    this.sheets.forEach((sheet, i) => this.#stand(sheet, i, dt));
+    if (this.crash) this.#fall(dt);
+    this.bits.update(dt);
+    this.puffs.update(dt);
+    for (const d of this.dust) {
+      const { a, r, y, s } = d.userData;
+      const t = this.time * s * 3 + a;
+      d.position.set(cos(t) * r * 1.2, y + sin(this.time * 0.5 + a * 3) * 0.6, sin(t) * r * 0.7);
+      d.material.opacity = (0.35 + 0.5 * sin(this.time * 1.6 + a * 5) ** 2) * (1 - this.wake.grey * 0.8);
+    }
+    this.candles.forEach(({ userData: { flame, light } }, i) => {
+      const f = 1 + 0.10 * sin(this.time * 9 + i * 3) + 0.07 * sin(this.time * 23 + i);
+      flame.scale.set(1, f, 1);
+      light.scale.setScalar(4.6 * (0.94 + f * 0.08));
+    });
+    this.#look(dt);
+  }
+
+  // The leaf on its way from right to left.
+  #sheet() {
+    const t = this.turn;
+    this.leaf.visible = t >= 0 && this.page > 0;
+    if (!this.leaf.visible) return;
+    const e = t * t * (3 - 2 * t);
+    const { position } = this.leaf.geometry.attributes;
+    const steps = 22;
+    let x = 0;
+    let y = 0.5;
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps;
+      const a = max(0.02, min(PI - 0.02, PI * e + sin(PI * t) * 1.15 * (0.55 - u)));
+      if (i) { x += cos(a) * 7.0 / steps; y += sin(a) * 7.0 / steps; }
+      for (let k = 0; k < 3; k++) position.setXYZ(k * (steps + 1) + i, x, y + 0.06, (k - 1) * 4.72);
+    }
+    position.needsUpdate = true;
+    this.leaf.geometry.computeVertexNormals();
+  }
+
+  #stand(sheet, i, dt) {
+    const on = i === this.page;
+    // The old spread folds down under the leaf while the new one waits for it to pass.
+    if (on && (this.turn < 0 || this.turn > (this.page ? 0.62 : 0.05))) sheet.time += dt;
+    const leaving = i === this.page - 1 && this.turn >= 0;
+    sheet.group.visible = (on && sheet.time > 0) || (leaving && this.turn < 0.5);
+    if (!sheet.group.visible) return;
+    const down = leaving ? smooth(0, 0.36, this.turn) : 0;
+    const squashed = this.crash?.hit && on;
+    for (const holder of sheet.props) {
+      const { s, late } = holder.userData;
+      const up = spring((sheet.time - late) / 0.62) * (1 - down * 0.97);
+      holder.scale.set(s, max(0.001, s * up * (squashed ? 0.12 : 1)), s);
+      holder.rotation.x = (1 - min(1, (sheet.time - late) / 0.45)) * (sheet.time - late < 0.45 ? -0.7 : 0) - down * 0.5;
+      holder.visible = sheet.time > late;
+    }
+    for (const field of sheet.fields ?? []) {
+      const dummy = this.dummy ??= new THREE.Object3D();
+      field.spots.forEach(([x, z, s], k) => {
+        const up = spring((sheet.time - field.late - k * 0.07) / 0.6) * (1 - down * 0.97);
+        field.pop[k] = max(0, field.pop[k] - dt * 2.2);
+        const pop = 1 + 0.28 * sin(field.pop[k] * PI);
+        dummy.position.set(x, 0, z);
+        dummy.rotation.set(0, k * 1.9, 0);
+        dummy.scale.set(s * pop, max(0.001, s * up * pop), s * pop);
+        dummy.updateMatrix();
+        for (const m of field.list) { m.setMatrixAt(k, dummy.matrix); m.setLuck(k, m === field.list[1] ? field.luck[k] : 0); }
+      });
+      for (const m of field.list) m.done(field.spots.length);
+    }
+    if (sheet.arc) { sheet.arc.scale.y = max(0.001, sheet.arc.scale.x * (1 - down * 0.98)); sheet.rain.visible = !down; }
+    if (on) this[`_${sheet.name}`]?.(sheet, dt);
+    sheet.people?.forEach((one) => one.animate(dt, 0));
+    if (on) this.#pose(sheet);
+  }
+
+  // Arms are set after `animate`, which would put them down again.
+  #pose({ name, grandpa, you, five, time }) {
+    if (name === 'bloom') {
+      you.arms[1].rotation.set(-1.35 + 0.03 * sin(time * 2), 0, -0.1);
+      you.arms[0].rotation.set(-1.25 + 0.03 * sin(time * 2 + 1), 0, 0.1);
+      you.top.rotation.x = 0.06;
+      grandpa.top.rotation.x = 0.13;
+      grandpa.arms[1].rotation.x = -0.5;
+      grandpa.arms[0].rotation.x = -0.35;
+    }
+    if (name === 'dry') {
+      five.forEach((one, i) => { one.top.rotation.x = 0.2 + 0.03 * sin(time * 1.3 + i); });
+      if (time > 0.9 && time < 4.6) grandpa.arms[1].rotation.set(-1.4 + 0.16 * sin(time * 14), 0, 0.25);
+    }
+  }
+
+  _gold(sheet, dt) {
+    const { time, second } = sheet;
+    sheet.spin.rotation.z += dt * 1.4;
+    sheet.clouds.forEach((c, i) => { c.position.y = 0.12 * sin(time * 0.9 + i * 2); });
+    const dummy = this.dummy;
+    const wet = smooth(1.1, 1.6, time) * (second === undefined ? 1 : smooth(second + 1.2, second + 0.3, time));
+    for (let i = 0; i < 90; i++) {
+      const fall = (time * 1.25 + i * 0.6180339) % 1;
+      dummy.position.set(-1.5 + (i * 37 % 90) / 90 * 5.6, 4.1 - fall * 3.9, -1.7 + (i * 61 % 90) / 90 * 2.8);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(i / 90 < wet ? 1 : 0);
+      dummy.updateMatrix();
+      sheet.rain.setMatrixAt(i, dummy.matrix);
+    }
+    sheet.rain.instanceMatrix.needsUpdate = true;
+    const [patch, flowers] = sheet.fields;
+    patch.spots.forEach(([x, z], k) => {
+      if (time > 1.9 + k * 0.34 && patch.luck[k] === 0) this.#turnTo(sheet, patch, k, 1, x, z, '#ffd45e');
+      if (second !== undefined && time > second + 0.5 + k * 0.13 && patch.luck[k] === 1) this.#turnTo(sheet, patch, k, 2, x, z, ['#ff8fb0', '#8fd8ff', '#ffe07a'][k % 3]);
+    });
+    if (second === undefined) return;
+    flowers.spots.forEach(([x, z], k) => { if (time > second + 0.9 + k * 0.15 && !flowers.luck[k]) this.#turnTo(sheet, flowers, k, 2, x, z, '#c8a0ff', 2); });
+    if (!sheet.laughed) { sheet.laughed = true; this.sound.home(); }
+    sheet.arc.scale.setScalar(max(0.001, spring((time - second - 0.2) / 0.9)));
+    if (time - second < 4 && sheet.grandpa.cheer <= 0) sheet.grandpa.cheer = 0.9;
+    if (time - second >= 4) { sheet.grandpa.cheer = 0; sheet.grandpa.wave = 1; }
+  }
+  #turnTo(sheet, field, k, luck, x, z, color, high = 0.9) {
+    field.luck[k] = luck;
+    field.pop[k] = 1;
+    this.bits.burst(x, TOP + high, z, 15, { color: tone(color), size: 0.06, speed: 3.6, lift: 1.6, float: 0.55, span: 1.1 });
+    this.sound.chain(k + luck * 3);
+  }
+
+  _bloom(sheet) {
+    const { time, flower, bloom } = sheet;
+    flower.visible = time > 0.9;
+    flower.children[0].visible = time < 3.1;
+    flower.children[0].scale.setScalar(0.34 * (1 - 0.75 * smooth(2.4, 3.1, time)));
+    const t = spring((time - 2.4) / 1.5);
+    bloom.scale.setScalar(max(0.001, 0.72 * t));
+    bloom.rotation.y = -0.2 + (1 - t) * 3;
+    flower.children[2].scale.setScalar(1.4 + 3.4 * smooth(2.2, 3.4, time) + 0.2 * sin(time * 3));
+    if (time > 2.5 && !sheet.bloomed) {
+      sheet.bloomed = true;
+      this.sound.lucky(2);
+      for (const c of ['#ffd45e', '#ffb0c8', '#fff3c8']) this.bits.burst(flower.position.x, TOP + 2.2, flower.position.z, 26, { color: tone(c), size: 0.055, speed: 4.2, lift: 1.5, float: 0.6, span: 1.8 });
+    }
+  }
+
+  _dry(sheet) {
+    const { time, second } = sheet;
+    const upTo = smooth(0.9, 4.6, time) * 5;
+    if (upTo !== sheet.wrote) { sheet.wrote = upTo; sheet.write(upTo); }
+    if (second === undefined) return;
+    const t = time - second;
+    // It drains from the edges in, and reaches him last.
+    Object.assign(this.wake, { x: -1.45, z: 0, grey: min(1, t * 2), reach: 17 * (1 - smooth(0.2, 3.2, t)) ** 1.4 - 1.2 * smooth(4, 5.2, t), ring: 0 });
+    if (!sheet.sighed) { sheet.sighed = true; this.sound.ice(); }
+    sheet.five.forEach((one, i) => { one.wave = t > 0.6 + i * 0.15 && t < 3.4 ? 1 : 0; });
+  }
+
+  _gifts(sheet) {
+    const { time, seed } = sheet;
+    seed.position.y = 0.16 + 0.1 * sin(time * 1.8);
+    seed.rotation.y = time * 0.7;
+    const big = 1 + 0.12 * sin(time * 3);
+    seed.userData.light.scale.setScalar(3.2 * big);
+    // Everything is asleep except the seed.
+    Object.assign(this.wake, { x: 0.05, z: 0.75, grey: 1, reach: 0.55 + 0.35 * smooth(1, 3, time), ring: 0 });
+    if (time > 1 && Math.random() < 0.12) this.bits.burst(0.05, TOP + 1.2, 0.75, 1, { color: tone('#ffd98a'), size: 0.04, speed: 1.3, lift: 2, float: 0.95, span: 1.8, spread: 0.7 });
+  }
+
+  #fall(dt) {
+    const c = this.crash;
+    c.time += dt;
+    const { fallen } = this;
+    if (!c.hit) {
+      const y = 26 - 34 * c.time * c.time;
+      fallen.position.y = max(TOP + 0.05, y);
+      fallen.rotation.set(0.12 * (1 - c.time), 0, 0.16 * (1 - c.time));
+      if (y > TOP + 0.05) return;
+      c.hit = true;
+      c.at = c.time;
+      this.shake = 1;
+      this.rip.visible = true;
+      this.sound.thunder(0);
+      this.sound.giant();
+      this.sound.stamp();
+      for (let i = 0; i < 26; i++) { const a = i / 26 * PI * 2; this.puffs.burst(cos(a) * 3.2, TOP + 0.3, sin(a) * 2.1 + 0.3, 3, { color: tone('#e9d3a8'), size: 0.75, speed: 6.5, lift: 0.7, float: 0.92, span: 1.3 }); }
+      this.bits.burst(0, TOP + 0.6, 0.3, 90, { color: tone('#fff0cc'), size: 0.13, speed: 11, lift: 1.3, float: 0.35, span: 1.7, spread: 4 });
+      return;
+    }
+    const t = c.time - c.at;
+    // The whole book jumps, and the desk settles.
+    fallen.position.y = TOP + 0.05 + 0.55 * Math.abs(sin(min(1, t / 0.32) * PI)) * (t < 0.32 ? 1 : 0);
+    fallen.rotation.set(0, 0, 0.05 * sin(t * 26) * Math.exp(-t * 6));
+    this.book.position.y = 0.35 * sin(min(1, t / 0.25) * PI);
+    this.book.rotation.z = 0.02 * sin(t * 30) * Math.exp(-t * 5);
+    this.wake.reach = max(this.wake.reach, 7 * smooth(0, 0.5, t)); // he is always in color
+    Object.assign(this.wake, { x: 0, z: -0.6 });
+    const { pinch } = fallen.userData;
+    pinch.animate(dt, 0);
+    if (t > 1.1 && !c.asked) { c.asked = true; this.sound.stamp(); pinch.reach = 1; this.on.bill(); }
+  }
+
+  #look(dt) {
+    const { camera } = this;
+    camera.aspect = innerWidth / innerHeight;
+    // Tall screens stand further back, so that both pages fit.
+    const wide = min(1, camera.aspect / 1.55);
+    const back = (camera.aspect < 1 ? 1.15 : 1) / max(0.42, wide);
+    const close = { bloom: camera.aspect < 1 ? 0.9 : 0.74, gifts: camera.aspect < 1 ? 1 : 0.92 }[TALE[this.page]?.scene] ?? 1;
+    this.zoom += ((this.crash?.hit ? 1.02 : close) - this.zoom) * (this.zoom ? min(1, dt * 1.6) : 1);
+    const open = 1 + 0.5 * (1 - smooth(0, 2.2, this.time));
+    const far = this.zoom * back * open;
+    const sway = sin(this.time * 0.21);
+    this.shake = max(0, this.shake - dt * 1.8);
+    const jolt = this.shake ** 2 * 0.7;
+    camera.position.set(sway * 1.3 + (Math.random() - 0.5) * jolt, 8.6 * far + (Math.random() - 0.5) * jolt, 17.5 * far);
+    camera.lookAt(sway * 0.2, (camera.aspect < 1 ? 1.0 : 1.35) * this.zoom + (this.crash?.hit ? 0.5 : 0) - (camera.aspect < 1 ? 2.5 : 0.75), -0.4);
+    camera.updateProjectionMatrix();
+    this.scene.fog.near = 24 * back * this.zoom;
+    this.scene.fog.far = 52 * back * open;
+  }
+}

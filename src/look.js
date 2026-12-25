@@ -61,6 +61,23 @@ export const hazeGLSL = `
 vec3 hazeToward(vec3 haze, float sunward) {
   return mix(haze, haze * vec3(${['r', 'g', 'b'].map((k) => (warm[k] / plain[k]).toFixed(4))}), pow(max(sunward, 0.0), 3.0) * 0.85);
 }`;
+// Where the land is awake. Color reaches `uWake.z` metres from the point `uWake.xy`; past that it is greyer by `uWake.w`,
+// except round the farms in `uVale` (x, z, how awake). `uRing` lights up the edge as it travels. See src/wake.js.
+const wakeGLSL = `
+uniform vec4 uWake;
+uniform float uRing;
+uniform vec3 uVale[5];
+vec3 awake(vec3 color, vec2 at) {
+  if (uWake.w <= 0.0 && uRing <= 0.0) return color;
+  float away = distance(at, uWake.xy);
+  float soft = 1.5 + uWake.z * 0.16;
+  float asleep = uWake.w * smoothstep(uWake.z - soft, uWake.z + soft, away);
+  for (int i = 0; i < 5; i++) asleep *= 1.0 - uVale[i].z * smoothstep(34.0, 14.0, distance(at, uVale[i].xy));
+  float light = dot(color, vec3(0.3, 0.55, 0.15));
+  color = mix(color, vec3(light) * vec3(0.93, 0.93, 1.0) * 0.94, asleep);
+  float edge = (away - uWake.z) / (0.8 + uWake.z * 0.05);
+  return color + vec3(1.0, 0.78, 0.35) * uRing * exp(-edge * edge) * (0.35 + 0.65 * light);
+}`;
 THREE.ShaderChunk.fog_pars_vertex = `
 #ifdef USE_FOG
   varying vec3 vFogView;
@@ -75,6 +92,7 @@ THREE.ShaderChunk.fog_pars_fragment = `
   uniform vec3 fogColor;
   uniform float fogNear;
   uniform float fogFar;
+  ${wakeGLSL}
   ${hazeGLSL}
 #endif`;
 THREE.ShaderChunk.fog_fragment = `
@@ -87,6 +105,7 @@ THREE.ShaderChunk.fog_fragment = `
   #endif
   vec3 fogHaze = hazeToward(sRGBTransferEOTF(vec4(fogColor, 1.0)).rgb, fogSunward);
   gl_FragColor.rgb = mix(gl_FragColor.rgb, sRGBTransferOETF(vec4(fogHaze, 1.0)).rgb, fogFactor);
+  gl_FragColor.rgb = awake(gl_FragColor.rgb, (cameraPosition + (vec4(vFogView, 0.0) * viewMatrix).xyz).xz);
 #endif`;
 
 export const noiseGLSL = `

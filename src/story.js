@@ -1,19 +1,29 @@
 // Grandpa's letters, and what to do next.
-import { ready, crew, freed, owed, NOTES, PARTS, JOBS } from './economy.js';
+import { ready, crew, freed, BILL, PARTS, JOBS } from './economy.js';
+
+// The pages of the book, told by you. Each `lines` entry is one click; `scene` names what stands on the page (src/intro.js).
+export const TALE = [
+  { scene: 'gold', lines: ['My grandpa had a magic farm. When it rained, the pumpkins turned to gold.', 'He always said it was just good soil. It was not just good soil.'] },
+  { scene: 'bloom', lines: ['When I was little, he gave me a dead seed. It bloomed in my hand. He only smiled, as if he had been waiting for it.'] },
+  { scene: 'dry', lines: ['Then came the dry year. Five neighbors were about to lose everything, so Grandpa signed his name for all of them.', 'It saved them. It took all the magic he had. The color went out of the farm, and it fell asleep.'] },
+  { scene: 'gifts', lines: ['He left me three things: the ranch, a balloon he never got to finish, and one last seed.'] },
+];
 
 export const LETTERS = [
   { title: 'The ranch is yours', text: `Hey kiddo,
 
-If you are reading this, the ranch is yours now. I know. It looks like a mess. The fields went wild, the stand lost its roof, and nobody has stopped by in years.
+If you are reading this, the seed took. I had a feeling it would, for you.
 
-But the soil is good. Start with carrots. Carrots forgive you.
+It still looks like a mess, I know. The fields went wild, the stand lost its roof, and nobody has stopped by in years. Start with carrots. Carrots forgive you.
+
+The farm will wake up as you go, and the neighbors' farms after it. Let it.
 
 And there is something up on the hill I never got around to finishing. Go and look when you have a minute. I never seemed to.
 
 Love,
 Grandpa
 
-P.S. A man may come by about some money. In the dry year I signed for the neighbors. I would do it again.` },
+P.S. Sorry about the bill. I would do it again.` },
   { title: 'About the stand', text: `Your grandma and I met at that stand. She said my strawberries were too small. She came back the next day with her sister, and the day after that with half the choir.
 
 That is how it works out here, kiddo. Be kind to one person and you will meet all their friends.` },
@@ -67,7 +77,7 @@ const FIRST = [
   { text: 'Save up to fix the roadside stand', of: 1, done: (g) => Number(g.stand), at: 'stand' },
   { text: 'Fill the stand with your crops', of: 1, done: (g, s) => Number(s.stocked > 0 || g.served > 0), at: 'stand' },
   { text: 'Serve your first neighbors', of: 5, done: (g) => g.served, at: 'stand' },
-  { text: 'Pay Mr. Pinch and win back Nora\'s farm', of: 1, done: (g) => g.debt.won, at: 'gate' },
+  { text: 'Earn $1,000 in all, and Nora\'s farm wakes up', of: 1, done: (g) => g.debt.won },
   { text: 'Buy a new kind of seed', of: 1, done: (g) => g.seeds - 1 },
   { text: 'Plant a fruit from the seed cart', of: 1, done: (g) => g.fruited, at: 'cart' },
   { text: 'Hire someone to help you', of: 1, done: (g) => Object.values(g.jobs).reduce((a, b) => a + b, 0) },
@@ -75,14 +85,17 @@ const FIRST = [
 ];
 
 export function goal(game, seen) {
+  if (!game.woke) return { text: 'Plant grandpa\'s last seed', have: 0, of: 1, at: 'tree' };
+  if (game.money >= BILL && !freed(game) && game.debt.heard) return { text: 'You have a billion dollars. Pay Mr. Pinch', have: 1, of: 1, at: 'gate' };
   while (game.step < FIRST.length && FIRST[game.step].done(game, seen) >= FIRST[game.step].of) game.step++;
   const first = FIRST[game.step];
   if (first) return { text: first.text, have: Math.min(first.of, first.done(game, seen)), of: first.of, at: first.at };
   if (game.flown) return { text: 'Nothing you have to do', have: 1, of: 1 };
   if (ready(game)) return { text: 'Your balloon is waiting on the hill', have: 1, of: 1, at: 'hill' };
   const part = PARTS[game.parts];
+  if (part?.after && !freed(game)) return { text: 'Save up for grandpa\'s bill', have: game.money, of: BILL, money: true };
   if (part) return { text: `Balloon: ${part.name.toLowerCase()}`, have: game.money, of: part.price, money: true };
-  if (crew(game) && !freed(game)) return { text: 'Pay off the last of grandpa\'s debt', have: game.debt.paid, of: NOTES[game.debt.won] + game.debt.fees, money: true };
+  if (crew(game) && !freed(game)) return { text: 'Save up for grandpa\'s bill', have: game.money, of: BILL, money: true };
   const missing = JOBS.find((job) => !game.jobs[job.id]);
   return { text: `Hire a ${missing.name.toLowerCase()} so the ranch can run without you`, have: game.money, of: missing.price, money: true };
 }

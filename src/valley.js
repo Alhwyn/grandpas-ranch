@@ -1,4 +1,4 @@
-// The five neighboring farms. Grey while the Tax Department has them; the color comes back with the families.
+// The five neighboring farms, asleep and grey since the dry year. Grandpa's magic reaches them one by one.
 import * as THREE from 'three';
 import { FARMS, FARM, height } from './place.js';
 import { barn, cottage, fence, Person } from './ranch.js';
@@ -27,7 +27,7 @@ function board(...lines) {
 }
 
 export class Valley {
-  // `free` is a shared list, 0 for seized and 1 for home, that the ground is coloured by.
+  // `free` is a shared list, 0 for asleep and 1 for awake, that the ground is coloured by.
   constructor(scene, free) {
     this.free = free;
     const shed = barn().geometry.clone().scale(0.62, 0.62, 0.62).rotateY(-0.5).translate(-8.6, 0, -8.5);
@@ -60,7 +60,7 @@ export class Valley {
       const count = COLUMNS * LINES;
       const rows = plants[farm.crop].tiny.map((g) => { const m = cropMesh(g, count, firm); m.castShadow = false; return m; });
       group.add(building, ...rows);
-      const notice = board(['SEIZED', 190, 200], ['Tax Department', 90, 315]);
+      const notice = board(['ASLEEP', 190, 200], ['since the dry year', 90, 315]);
       notice.position.set(-1, ground(-1, 13), 12.4);
       notice.rotation.y = Math.atan2(3 - farm.x, -5 - farm.z);
       notice.scale.setScalar(1.7);
@@ -75,7 +75,7 @@ export class Valley {
     });
   }
 
-  // `won` farms are home. They change over a few seconds.
+  // `won` farms are awake. They change over a few seconds.
   update(dt, won, frustum) {
     this.farms.forEach((farm, i) => {
       this.free[i] = i < won ? Math.min(1, this.free[i] + dt / 4) : 0;
