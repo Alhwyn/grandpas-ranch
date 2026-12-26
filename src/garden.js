@@ -174,10 +174,17 @@ export class Garden {
   }
 
   // What a picker may take: plain ones once full grown, special ones only after you had your chance.
-  spare(i) {
+  // Robots do not wait long, and clear everything.
+  spare(i, waits = SPECIAL_WAIT) {
     const plot = this.plots[i];
     if (plot.crop < 0 || plot.over < 1) return false;
-    return plot.wait > (plot.luck || plot.marks & RARE_MARKS || plot.part >= 0 || this.hope(i) ? SPECIAL_WAIT : 3);
+    return plot.wait > (plot.luck || plot.marks & RARE_MARKS || plot.part >= 0 || this.hope(i) ? waits : 3);
+  }
+
+  // Ripe, for a while already, and nothing special.
+  plain(i) {
+    const plot = this.plots[i];
+    return plot.crop >= 0 && plot.age >= 1 && plot.over > 0.4 && !plot.luck && !(plot.marks & RARE_MARKS) && plot.part < 0 && !this.hope(i);
   }
 
   // One pull at a giant. True once it lets go.

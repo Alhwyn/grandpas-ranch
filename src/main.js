@@ -810,9 +810,8 @@ function atPlace(x, z) {
 }
 
 function riding() {
-  const reel = game.machines.harvester > 0;
-  const { many } = CROPS[game.seed];
-  return performance.now() - climbed < 9000 ? `Drive over the fields to plant ${many}${reel ? ' and pick' : ''}. ${KEY()}: climb down` : '';
+  const { many } = CROPS[owned(game, game.seed) ? game.seed : usable(game)];
+  return performance.now() - climbed < 9000 ? `Drive over the fields to pick what is ripe and plant ${many}. ${KEY()}: climb down` : '';
 }
 
 // Water comes with the second bed.
@@ -1028,17 +1027,49 @@ function hop() {
   save();
 }
 
-// One plot under the tractor: plant it, or pick it with the reel on.
+// Without any left of the chosen kind, the tractor goes on with the best other one.
+function drill(i) {
+  if (!owned(game, game.seed)) game.seed = usable(game);
+  return sow(i);
+}
+
+// One plot under the tractor: whatever is ripe comes up, giants too, and the drill behind plants the bed again.
 function workPlot(i, along) {
   if (!garden.opened(i)) return;
   if (garden.state(i) === EMPTY) {
-    if (along < 0.4 && sow(i) && Math.random() < 0.5) sound.plant();
+    if (along < 0.2 && !garden.plots[i].busy && drill(i) && Math.random() < 0.5) sound.plant();
     return;
   }
-  const plot = garden.plots[i];
-  if (!game.machines.harvester || space() < 1 || along < 0 || garden.state(i) !== RIPE || plot.over < 1 || garden.isGiant(i) || garden.hope(i)) return;
-  whisk(i);
+  if (garden.state(i) !== RIPE) return;
+  mow(i);
 }
+
+// Cut by the tractor. What no longer fits in the basket goes down to the stand by itself, and what the stand has no room for is sold.
+function mow(i) {
+  const giant = garden.isGiant(i);
+  const [x, z] = garden.center(i);
+  const item = gather(i);
+  if (giant) game.giants++;
+  if (item.grown >= 1) game.full++;
+  if (item.luck) game.lucky++;
+  run.count = run.time > 0 ? run.count + 1 : 1;
+  run.time = RUN.time;
+  item.more = 1 + Math.min(RUN.most, (run.count - 1) * RUN.each);
+  game.bestRun = Math.max(game.bestRun, run.count);
+  spot.set(x, plotY(i) + 0.7, z);
+  const size = giant ? 4 : item.size * 1.8;
+  if (space() > 0) toBasket(item, spot, { size });
+  else {
+    pickups.add(item.crop, spot, new THREE.Vector3(x, plotY(i) + 3.2, z), { size, high: 0.6 });
+    if (stock[item.crop].length < ROOM) { stock[item.crop].push(item); sent = 0.6; } else earn(worth(item));
+  }
+  // Chopped leaves and earth fly up behind the reel.
+  const much = giant ? 26 : 8;
+  bits.burst(x, plotY(i) + 0.5, z, much, { color: item.luck ? colors.gold : colors.leaf, size: 0.07, speed: 6, lift: 1.9, float: 0.35, spread: giant ? 1.6 : 0.7 });
+  bits.burst(x, plotY(i) + 0.15, z, much / 2, { color: colors.soil, size: 0.06, speed: 4, lift: 1.4, spread: 0.7 });
+  if (giant) sound.giant(); else if (sound.free()) sound.pick(CROPS[item.crop].id === 'carrot', 1);
+}
+let sent = 0; // seconds until the crates are drawn again
 
 // A full-grown crop comes up by itself and hops into the basket.
 function whisk(i) {
@@ -1135,6 +1166,7 @@ function replant(i) {
 }
 let whistle = 0;
 function magic(dt) {
+  if (sent > 0 && (sent -= dt) <= 0) drawStock();
   for (let k = pouch.length - 1; k >= 0; k--) {
     const one = pouch[k];
     one.time += dt;

@@ -239,8 +239,8 @@ export const SUPPLIES = [
 // Farm machines. A sprinkler looks after one field, in the order the fields were cleared.
 export const MACHINES = [
   { id: 'sprinkler', name: 'Sprinkler', about: 'Waters a whole field by itself. Things grow a quarter faster there.', prices: [11000, 72000, 450000, 2400000, 14000000, 64000000] },
-  { id: 'tractor', name: 'Tractor', about: 'Climb on and drive. It plants every bed it rolls over.', prices: [140000] },
-  { id: 'harvester', name: 'Harvester reel', about: 'Goes on the front of the tractor and picks everything full grown. Its bin holds 100 more.', prices: [960000], needs: 'tractor', why: 'Get the tractor first' },
+  { id: 'tractor', name: 'Tractor', about: 'Climb on and drive. It picks every ripe crop it rolls over, and plants the bed again.', prices: [140000] },
+  { id: 'harvester', name: 'Harvester reel', about: 'Goes on the front of the tractor. Cuts a whole field in one pass, giants too. Its bin holds 100 more.', prices: [960000], needs: 'tractor', why: 'Get the tractor first' },
 ];
 // The barn becomes a workshop, which comes with the first robot, and then a factory.
 export const BARNS = [

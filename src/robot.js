@@ -168,10 +168,11 @@ export class Robot extends THREE.Group {
 
 const HOME = [[-0.9, 6.9], [0.9, 7.4], [-2.3, 7.6], [2.5, 8.2], [0.1, 8.9]]; // in front of the barn, in its own directions
 const HOLDS = 24;
+const PATIENCE = 20; // seconds they leave a golden or giant one for you
 const FIRST = ROBOTS.old; // how many are of the old kind
 const goods = new THREE.MeshLambertMaterial({ vertexColors: true });
 
-// The robots at work. Each goes to whatever is nearest: water, pick or plant.
+// The robots at work. Each goes to what is ripe first, then to the nearest bed to plant or water.
 export class Robots {
   all = [];
 
@@ -215,11 +216,17 @@ export class Robots {
     }
     robot.moving = true;
     const speed = (robot.sleek ? 5.4 : 3.9) * (0.7 + 0.3 * quick);
-    const wants = (i, plot) => { const s = garden.state(i); return s === GROWING ? !plot.wet && !garden.raining : s === EMPTY ? this.on.canPlant() : garden.spare(i); };
+    const wants = (i, plot) => { const s = garden.state(i); return s === GROWING ? !plot.wet && !garden.raining : s === EMPTY ? this.on.canPlant() : garden.spare(i, PATIENCE) || (robot.eager && garden.plain(i)); };
+    const ripe = (i, plot) => garden.state(i) !== GROWING && garden.state(i) !== EMPTY && wants(i, plot);
     const full = robot.load.length >= HOLDS;
     if (robot.target >= 0 && !wants(robot.target, garden.plots[robot.target])) this.#drop(robot);
     if (robot.target < 0 && !full) {
-      robot.target = garden.find(robot.position.x, robot.position.z, wants);
+      // What is ripe comes before planting and watering.
+      robot.target = garden.find(robot.position.x, robot.position.z, ripe);
+      if (robot.target < 0) robot.target = garden.find(robot.position.x, robot.position.z, wants);
+      // With nothing else to do it takes what is ripe but could still swell a little.
+      robot.eager = robot.target < 0;
+      if (robot.eager) robot.target = garden.find(robot.position.x, robot.position.z, ripe);
       if (robot.target >= 0) garden.plots[robot.target].busy = robot;
     }
     if (robot.target < 0) {

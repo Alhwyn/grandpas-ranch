@@ -9,7 +9,9 @@ const { sin, cos } = Math;
 const PARK = { x: 0.2, z: 4.6, yaw: -1.2 };
 const SPEED = 8.5;
 const TURN = 1.9; // radians a second at full speed
-const WIDE = GAP * 0.95; // how far to either side it works
+const WIDE = GAP * 1.1; // how far to either side it works
+const REEL = GAP * 1.75; // and with the harvester on the front, wide enough for a whole field
+const BROAD = 1.45; // times as wide as it was modeled
 const AHEAD = 0.9;
 
 export class Sprinklers {
@@ -67,6 +69,7 @@ export class Tractor {
     const header = sculpture(art.header);
     header.position.set(0, 0, 2.35);
     this.front.add(header, this.reel);
+    this.front.scale.x = BROAD;
     this.body.add(this.front);
     this.model.add(this.body);
     this.wheels = [['wheel-back', 0.76, 0.74, -0.72], ['wheel-front', 0.66, 0.42, 1.15]].flatMap(([name, x, r, z]) => [-1, 1].map((s) => {
@@ -124,11 +127,12 @@ export class Tractor {
     const { x, z } = this.model.position;
     const fx = -sin(this.yaw);
     const fz = -cos(this.yaw);
+    const wide = this.game.machines.harvester ? REEL : WIDE;
     for (const i of this.garden.in(null)) {
       const dx = plotX(i) - x;
       const dz = plotZ(i) - z;
       const along = dx * fx + dz * fz;
-      if (Math.abs(dx * fz - dz * fx) < WIDE && along > -1.8 && along < AHEAD + 1.8) this.on.over(i, along);
+      if (Math.abs(dx * fz - dz * fx) < wide && along > -1.8 && along < AHEAD + 1.8) this.on.over(i, along);
     }
   }
 
