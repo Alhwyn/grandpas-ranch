@@ -130,6 +130,7 @@ export class Sound {
   }
   // The sound of a place in the story, under the voice. One melts into the next; null brings back the ranch.
   scene(name) {
+    if (name === 'turn') name = 'bloom'; // the same quiet garden
     this.place = name ? this[`tale-${name}`] : null;
     if (!this.context) return;
     const now = this.context.currentTime;

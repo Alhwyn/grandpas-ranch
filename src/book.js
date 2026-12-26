@@ -62,7 +62,7 @@ export class Book {
     const { id, name, pays, time } = CROPS[i];
     const have = this.game.book[id] ?? 0;
     const pictures = this.#versions(i);
-    return [el('h2', { textContent: have ? name : 'Not grown yet' }), el('p', { textContent: have ? `Sells for $${short(pays)}. Grows in ${time} seconds.` : isFruit(i) ? 'Its seed comes with the seed cart.' : 'Its seed is in the catalogue.' }),
+    return [el('h2', { textContent: have ? name : 'Not grown yet' }), el('p', { textContent: have ? `Sells for $${short(pays)}. Grows in ${time} seconds.` : isFruit(i) ? 'Its seed comes to the seed store.' : 'Its seed is at the seed store.' }),
       el('div', { className: 'versions' }, ...STAMPS.map((stamp) => el('div', { className: have & stamp.bit ? 'got' : 'secret' }, el('img', { src: pictures[stamp.id], alt: '' }), el('strong', { textContent: stamp.name }), el('small', { textContent: stamp.how }))))];
   }
 

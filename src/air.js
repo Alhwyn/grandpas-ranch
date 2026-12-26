@@ -13,6 +13,7 @@ const MOODS = {
   dry: { high: '#190c0d', low: '#5a3320', stars: 0, beam: 0.2, light: '#e08a4a', mist: 0, flies: 0, petals: 0, wind: 1, birds: 0 },
   porch: { high: '#060920', low: '#2a3a72', stars: 1, beam: 0.42, light: '#a9c4ff', mist: 0.8, flies: 1, petals: 0, wind: 0, birds: 0 },
   gifts: { high: '#0b0b26', low: '#3b2a63', stars: 0.9, beam: 0.3, light: '#b9b4ff', mist: 1, flies: 0.55, petals: 0, wind: 0, birds: 0 },
+  turn: { high: '#2b2350', low: '#d08a58', stars: 0.35, beam: 0.8, light: '#ffd694', mist: 0.45, flies: 0.5, petals: 0, wind: 0, birds: 1 },
   taken: { high: '#090306', low: '#3a1210', stars: 0, beam: 0, light: '#ff5a3a', mist: 0.35, flies: 0, petals: 0, wind: 0.35, birds: 0 },
 };
 const AMOUNTS = ['stars', 'beam', 'mist', 'flies', 'petals', 'wind', 'birds'];

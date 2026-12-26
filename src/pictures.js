@@ -67,7 +67,7 @@ export function takePictures(renderer) {
   });
   Object.assign(all, {
     trowel: { model: slant('held-trowel', 0, 2.4), from: [0.2, 0.2, 1], near: 2.5 }, can: { model: group(sculpture(art['held-can'])), from: [1, 0.35, 0.3], near: 2.5 },
-    carry: { model: group(sculpture(art['held-basket'])), from: [0.3, 0.6, 1], near: 2.5 }, sprout: { model: group(sculpture(art.sprout)), from: [0.3, 0.4, 1], near: 2.7 },
+    carry: { model: group(sculpture(art['held-basket'])), from: [0.3, 0.6, 1], near: 2.5 }, belt: { model: group(sculpture(art.pouch)), from: [0.3, 0.5, 1], near: 2.5 }, sprout: { model: group(sculpture(art.sprout)), from: [0.3, 0.4, 1], near: 2.7 },
   });
   const friend = new Person(3);
   friend.animate(0, 0);

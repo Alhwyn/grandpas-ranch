@@ -32,6 +32,9 @@ export const TALE = [
 // What you say once the desk has landed on the book: as he starts, and when there is nothing left to take.
 export const TAKEN = ['Then the tax men came. They took everything that was not nailed down.', 'They never even looked at the seed.'];
 
+// The last page, once the bill is signed: from here on it is up to whoever plays.
+export const CLOSING = { scene: 'turn', lines: ['So I signed it. One billion dollars, and one seed to start with.', 'Grandpa took care of everyone. Now it\'s your turn. Help his farm grow again.'] };
+
 export const LETTERS = [
   { title: 'The ranch is yours', text: `Hey kiddo,
 
@@ -125,9 +128,11 @@ export const learning = (game) => game.step < FIRST.length;
 
 // Something to buy: what it is, what it does for you, and how far the money goes.
 const LOWER = /^(?!Grandpa|Rusty|Bucket|Pixel|Nova|Comet)/;
-function purchase(offer, hands, quiet) {
+function purchase(game, offer, hands, quiet) {
   const name = LOWER.test(offer.name) ? offer.name[0].toLowerCase() + offer.name.slice(1) : offer.name;
   const text = { help: `Hire ${offer.name}`, seeds: `Buy ${name} seeds`, balloon: `Balloon: ${name}` }[offer.page] ?? (['barn', 'field'].includes(offer.id) ? offer.name : `Buy ${name}`);
+  // Seeds are bought in person.
+  if (offer.page === 'seeds') return { text, how: offer.locked && offer.why ? `The seed store: ${offer.why[0].toLowerCase()}${offer.why.slice(1)}.` : `At the seed store by the path. ${offer.about}`, have: 0, of: offer.price, money: true, buy: offer.id, picture: offer.id, at: game.money >= offer.price ? 'cart' : undefined, ready: offer.locked ? '' : `Walk to the seed store and ${hands.tap}`, quiet };
   return { text, how: offer.locked && offer.why ? `${offer.why}.` : offer.about, have: 0, of: offer.price, money: true, buy: offer.id, picture: offer.picture ?? offer.id, ready: offer.locked ? '' : `${hands.shop} to buy it`, quiet };
 }
 export function goal(game, seen, device = 'keyboard') {
@@ -159,7 +164,7 @@ function plain(game, seen, hands) {
   if ((!first || first.at === 'hill') && !ready(game) && !game.flown) { const job = errand(game, seen, hands); if (job) return job; }
   if (first?.buy) {
     const offer = offers(game).find((o) => o.id === first.buy);
-    if (offer && offer.price !== null) return purchase(offer, hands);
+    if (offer && offer.price !== null) return purchase(game, offer, hands);
   }
   if (first) {
     const how = first.how(hands);
@@ -172,7 +177,7 @@ function plain(game, seen, hands) {
   const offer = advise(game);
   const bed = bedPrice(game);
   if (bed !== null && (!offer || bed <= offer.price)) return { text: 'Dig another bed', of: bed, money: true, at: 'next', quiet: true, how: 'More room for more crops.', ready: `Go there and ${hands.use}` };
-  if (offer) return purchase(offer, hands, true);
+  if (offer) return purchase(game, offer, hands, true);
   if (!freed(game)) return { text: 'Save up for grandpa\'s bill', of: BILL, money: true, quiet: true, how: 'One payment, and the whole valley is free.', ready: 'Pay it at the mailbox' };
   return { text: 'Enjoy the ranch', have: 1, of: 1 };
 }

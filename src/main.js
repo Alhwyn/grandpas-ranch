@@ -1333,6 +1333,7 @@ const story = new Story(renderer, sound, {
     $('#bill').hidden = false;
     $('#sign').textContent = 'Sign here';
   },
+  end() { endStory(); },
 });
 function tellStory(then) {
   after = then;
@@ -1368,7 +1369,7 @@ function sign() {
   $('#bill').classList.add('signed');
   sound.page();
   setTimeout(() => sound.stamp(), 1050);
-  setTimeout(endStory, 1500);
+  setTimeout(() => { if (!story.playing || leaving) return; $('#bill').hidden = true; story.close(); }, 1500);
 }
 $('#story').addEventListener('click', () => story.go());
 $('#skip').addEventListener('click', (e) => { e.stopPropagation(); endStory(); });
@@ -1656,9 +1657,9 @@ function toggleTuning(open = !tuning.open) {
 const clock = (s) => `${s >= 3600 ? `${Math.floor(s / 3600)} h ` : ''}${Math.floor(s / 60) % 60} min`;
 
 const CONTROLS = {
-  keyboard: [['WASD', 'walk or drive'], ['Mouse', 'look'], ['Hold E, or the mouse button', 'work'], ['Shift', 'run'], ['1 to 8, or wheel', 'choose a seed'], ['Tab', 'bag'], ['Q', 'catalogue'], ['T', 'tuning'], ['Esc', 'pause']],
+  keyboard: [['WASD', 'walk or drive'], ['Mouse', 'look'], ['Hold E, or the mouse button', 'work'], ['Shift', 'run'], ['1 to 8, or wheel', 'choose a seed'], ['Tab', 'bag'], ['Q', 'upgrades'], ['T', 'tuning'], ['Esc', 'pause']],
   touch: [['Hold Use', 'work'], ['Left side', 'drag to walk'], ['Right side', 'drag to look'], ['Seeds', 'tap to choose'], ['Basket', 'tap to open the bag']],
-  pad: [['Left stick', 'walk'], ['Right stick', 'look'], ['Hold A or right trigger', 'work'], ['Bumpers', 'choose a seed'], ['Y', 'catalogue'], ['Up', 'bag'], ['Start', 'pause']],
+  pad: [['Left stick', 'walk'], ['Right stick', 'look'], ['Hold A or right trigger', 'work'], ['Bumpers', 'choose a seed'], ['Y', 'upgrades'], ['Up', 'bag'], ['Start', 'pause']],
 };
 function showKeys(root, list) {
   const wanted = list.flat().join();
@@ -1771,7 +1772,7 @@ function fillBag() {
   if (!basket.length) $('#bag-load div').textContent = 'Nothing in it.';
   $('#bag-belt').replaceChildren(...Array.from({ length: SLOTS }, (_, k) => {
     const crop = game.belt[k];
-    if (k >= supply(game, 'belt')) return card(null, 'Locked', 'In the catalogue', 'locked');
+    if (k >= supply(game, 'belt')) return card(null, 'Locked', 'In the upgrades', 'locked');
     const pick = () => { slotAt = k; if (crop !== undefined) choose(crop); fillBag(); satchel.refocus(); };
     return crop === undefined ? card(null, 'Empty', `Slot ${k + 1}`, `empty ${k === slotAt ? 'now' : ''}`, pick) : card(CROPS[crop].id, CROPS[crop].name, seedName(crop), k === slotAt ? 'now' : '', pick);
   }));
@@ -1801,13 +1802,14 @@ function openShop(to) {
   if (!playing || flight || !turnedUp(game, 'tools')) return;
   stop();
   const tip = nextBuy();
-  to ??= tip ? tabOf(tip) : page;
+  // Seeds are only sold at the store by the path, everything else from anywhere.
+  to ??= tip && tabOf(tip) !== 'cart' ? tabOf(tip) : page === 'cart' ? 'tools' : page;
   page = turnedUp(game, to) ? to : 'tools';
   sound.page();
   fillShop();
   shop.show();
   const card = tip && tabOf(tip) === page ? shop.items.findIndex((item) => item.classList.contains('next')) : -1;
-  shop.focus(card >= 0 ? card : pages().indexOf(page) + 1);
+  shop.focus(card >= 0 ? card : page === 'cart' ? 1 : pages().indexOf(page) + 2);
 }
 // What the mission asks for, or else what helps most for its price.
 function nextBuy() {
@@ -1816,7 +1818,7 @@ function nextBuy() {
 }
 
 const PAGES = { tools: ['Tools', 'Better tools for your own hands. The last of each line works by itself.'], cart: ['Seed store', ''], machines: ['Barn', 'Machines and robots, for when your hands are full.'], help: ['Help', 'People who would love to work here. They stay for good.'], animals: ['Animals', 'Eggs for the nest by the barn. Every one hatches into someone new.'], ranch: ['Ranch', 'More room and better tools.'], kitchen: ['Kitchen', ''], balloon: ['Balloon', 'What grandpa started. Finish it, hire one person for every job, and go.'] };
-const pages = () => Object.keys(PAGES).filter((id) => turnedUp(game, id));
+const pages = () => Object.keys(PAGES).filter((id) => id !== 'cart' && turnedUp(game, id));
 function kitchenText() {
   const queue = game.pot.length - kitchen.moving.length;
   return `Three things from your basket and crates make a dish. Special crops make it worth more. ${queue ? `${queue} in the pot.` : 'The pot is empty.'}`;
@@ -1872,16 +1874,18 @@ function fillShop() {
   const tip = nextBuy();
   $('#shop-money').textContent = number(game.money);
   $('#open-book').textContent = `Collection book, ${stamps(game)}`;
+  $('#shop h1').textContent = page === 'cart' ? 'Seed store' : 'Upgrades';
+  $('#tabs').hidden = page === 'cart';
   $('#tabs').replaceChildren(...pages().map((id) => {
     const [name] = PAGES[id];
     const tab = document.createElement('button');
     tab.className = `item ${id === page ? 'now' : ''}`;
     tab.textContent = name;
     if (tip && tabOf(tip) === id) tab.classList.add('can');
-    tab.addEventListener('click', () => { page = id; sound.page(); fillShop(); shop.focus(pages().indexOf(id) + 1); });
+    tab.addEventListener('click', () => { page = id; sound.page(); fillShop(); shop.focus(pages().indexOf(id) + 2); });
     return tab;
   }));
-  $('#about').textContent = page === 'cart' ? storeText() : page === 'kitchen' ? kitchenText() : page === 'help' ? `Room for ${room(game)} helper${room(game) > 1 ? 's' : ''}, one for each field you farm. You have ${hired(game)}.` : PAGES[page][1];
+  $('#about').textContent = page === 'cart' ? storeText() : page === 'kitchen' ? kitchenText() : page === 'help' ? `Room for ${room(game)} helper${room(game) > 1 ? 's' : ''}, one for each field you farm. You have ${hired(game)}.` : `${PAGES[page][1]}${tip && tabOf(tip) === 'cart' ? ' For new seeds, walk to the seed store by the path.' : ''}`;
   $('#offers').dataset.page = page;
   drawKinds();
   if (page === 'cart') { $('#offers').replaceChildren(...storeCards(tip)); return; }
@@ -1941,6 +1945,7 @@ $('#options').addEventListener('click', () => {
 });
 $('#play').addEventListener('click', play);
 $('#close-shop').addEventListener('click', play);
+$('#leave-shop').addEventListener('click', play);
 $('#restart').addEventListener('click', () => {
   menu.hide();
   paper('Reset the game?', 'Are you sure? Your farm, money, animals and helpers will be gone for good. You start again from the beginning of the story.', [['No, keep my ranch', stay], ['Yes, reset everything', () => { asking = false; restart(); play(); }]]);
@@ -2021,7 +2026,7 @@ for (const name of ['volume', 'music', 'sensitivity']) {
 
 addEventListener('keydown', (e) => {
   if (e.repeat || story.playing) return;
-  if ((e.code === 'KeyQ' && shop.open) || (e.code === 'KeyB' && album.open) || (e.code === 'Tab' && satchel.open)) { e.preventDefault(); play(); }
+  if ((e.code === 'KeyQ' && shop.open) || (e.code === 'KeyE' && shop.open && page === 'cart') || (e.code === 'KeyB' && album.open) || (e.code === 'Tab' && satchel.open)) { e.preventDefault(); play(); }
   else if (['KeyE', 'Enter'].includes(e.code) && sheet.open && performance.now() - pausedAt > 400 && document.activeElement?.tagName !== 'BUTTON') $('#paper .primary').click();
   if (e.code === 'KeyT' && !album.open && !shop.open && !satchel.open && !sheet.open) toggleTuning();
   if (e.code !== 'Escape') return;
@@ -2285,7 +2290,8 @@ function hud(dt) {
   $('#run b').textContent = `${run.count} in a row`;
   $('#run span').textContent = `+${Math.round(Math.min(RUN.most, (run.count - 1) * RUN.each) * 100)}% on each`;
   $('#can kbd').textContent = { keyboard: 'Q', pad: 'Y', touch: '' }[input.device];
-  if (tip) $('#can span').textContent = `Buy next: ${tip.name}, $${short(tip.price)}`;
+  if (tip) $('#can span').textContent = tip.page === 'seeds' ? `At the seed store: ${tip.name}, $${short(tip.price)}` : `Buy next: ${tip.name}, $${short(tip.price)}`;
+  $('#can kbd').hidden = tip?.page === 'seeds' || input.device === 'touch';
   $('#hud').classList.toggle('flying', Boolean(flight || shot));
   if (flight && !flight.over && flight.time > 7) { prompt(''); return; }
   prompt(input.device === 'keyboard' && !document.pointerLockElement && !input.freeLook && !tuning.open ? 'Click to look around' : aimed?.text ?? '', document.pointerLockElement || input.device !== 'keyboard' || input.freeLook || tuning.open ? aimed : null);
@@ -2565,6 +2571,7 @@ function tick(dt) {
     if (input.pressed('pad0')) { if ($('#bill').hidden) story.go(); else sign(); }
     if (input.pressed('pad9') || input.pressed('pad1')) endStory();
     story.update(dt);
+    if (story.last) $('#turn-page').textContent = { keyboard: 'Click to start', pad: 'A to start', touch: 'Tap to start' }[input.device];
     if (story.since > 2.4 && !story.crash) $('#turn-page').classList.add('on'); else $('#turn-page').classList.remove('on');
     sound.update(dt);
     sound.hush(Boolean(story.crash));

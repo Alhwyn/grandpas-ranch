@@ -186,6 +186,7 @@ input[type=range] { width: 52%; accent-color: var(--red); touch-action: none; }
 /* The cloth over the front of the stand. */
 #shop .book::before { content: ''; position: absolute; left: -6px; right: -6px; top: -16px; height: 84px; background: url(./gui/awning.webp) center top / auto 100% repeat-x; filter: drop-shadow(0 5px 4px #2a182266); }
 .book header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+#leave-shop { flex: none; width: 44px; height: 44px; padding: 0; justify-content: center; font: 800 30px/1 var(--display); }
 #tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
 #tabs button { position: relative; justify-content: center; padding: 8px 6px; font: 800 16px/1 var(--display); font-variation-settings: 'SOFT' 100; }
 #tabs .now { border-image: var(--button); text-shadow: 0 1px 2px #5c1a10; }
