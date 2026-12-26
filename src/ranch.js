@@ -325,6 +325,7 @@ function parts(n, job) {
       body: ([[`face-${face}`, skin], [`eyes-${eyes}`], ['brows', hair], [`hair-${style}`, hair], ...more, ['trousers', legs], [wear, coat]]),
       leg: [['leg', legs], ['boot']], arm: [['sleeve', coat], ['forearm', skin]], wide: 0.255,
     });
+    set.skin = skin;
   } else {
     const k = n % LOOKS;
     const i = Math.floor(k / 2); // counts within each half of the names
@@ -357,6 +358,7 @@ function parts(n, job) {
       arm: [['sleeve', top], ['forearm', skin]],
       wide: 0.245,
     });
+    set.skin = skin;
   }
   made.set(key, set);
   return set;
@@ -385,6 +387,7 @@ export class Person extends THREE.Group {
   doing = null; // the job at the bed in front: planter, picker or waterer
   done = 0; // how far along that is, from 0 to 1
   calm = false; // stands still, for the story
+  part = null; // what to do in the story, see src/acting.js
   #down = 0; // how far down on one knee
   #time = Math.random() * 40;
   #glance = 1 + Math.random() * 3; // seconds until the head turns somewhere else
@@ -398,7 +401,8 @@ export class Person extends THREE.Group {
 
   constructor(n, job) {
     super();
-    const { rig, body, leg, arm, wide, splay = 0.12 } = parts(n, job);
+    const { rig, body, leg, arm, wide, skin, splay = 0.12 } = parts(n, job);
+    this.skin = skin;
     this.splay = splay; // how far the arms stand off, to get round a belly
     this.kind = Math.floor(n * 7 + (job?.length ?? 0)) % 5; // everyone moves a little in their own way
     this.young = small(n) && !job;
@@ -445,6 +449,28 @@ export class Person extends THREE.Group {
     parts(1, 'taxman').body.forEach((g, i) => { this.body.levels[i].object.geometry = g; });
   }
 
+  // Eyelids, for when a face is seen from close by.
+  blinks() {
+    const lid = mesh(part(new THREE.SphereGeometry(1, 24, 10, 0, PI * 2, 0, PI / 2), this.skin)).geometry;
+    this.lids = [-1, 1].map((s) => {
+      const one = mesh(lid);
+      one.scale.set(0.061, 0.061, 0.064);
+      one.position.set(s * 0.088, 1.462 - NECK, 0.196);
+      one.castShadow = false;
+      this.head.add(one);
+      return one;
+    });
+    this.blink = 1 + Math.random() * 3;
+    return this;
+  }
+  #wink(dt) {
+    const { eyes = 0, wink = 0 } = this.part ?? {};
+    this.blink -= dt;
+    if (this.blink < -0.14) this.blink = 1.6 + Math.random() * 3.2;
+    const shut = Math.max(eyes, this.blink < 0 ? 1 : 0);
+    this.lids.forEach((lid, i) => { const to = 0.12 + 1.42 * Math.max(shut, i ? 0 : wink); lid.rotation.x += (to - lid.rotation.x) * Math.min(1, dt * 24); });
+  }
+
   // Turns to face a direction, a little at a time.
   face(dx, dz, dt) {
     const aim = Math.atan2(dx, dz);
@@ -488,7 +514,7 @@ export class Person extends THREE.Group {
   }
 
   animate(dt, speed) {
-    const { arms, elbows, legs, knees, top, head, rig, doing, done, kind, young, stiff } = this;
+    const { arms, elbows, legs, knees, top, head, rig, doing, done, kind, young, stiff, part } = this;
     const quick = (rate) => Math.min(1, dt * rate);
     this.swing += ((speed > 0.05 ? 1 : 0) - this.swing) * quick(9);
     const { swing } = this;
@@ -535,7 +561,7 @@ export class Person extends THREE.Group {
     const how = act ? soften(0, 0.35, since) * (1 - soften(PASTIMES[act] - 0.4, PASTIMES[act], since)) : 0;
 
     // Down on one knee by the bed, up again as the work ends.
-    const low = doing === 'waterer' ? 0.18 : doing ? 1 : 0;
+    const low = part ? part.knee ?? 0 : doing === 'waterer' ? 0.18 : doing ? 1 : 0;
     this.#down += ((done > 0.86 ? 0.35 : 1) * low - this.#down) * quick(9);
     const knee = this.#down;
     const sink = 0.29 * knee;
@@ -544,7 +570,7 @@ export class Person extends THREE.Group {
 
     // The back: bent over work or a counter, leaning into a walk, and always breathing.
     const bend = sin(Math.min(1, this.reach) * PI);
-    let lean = bend * 0.22 + knee * 0.95 + swing * Math.min(0.2, speed * 0.045) + sin(time * 1.7) * 0.012;
+    let lean = bend * 0.22 + knee * (part ? 0 : 0.95) + swing * Math.min(0.2, speed * 0.045) + sin(time * 1.7) * 0.012;
     let twist = gait * -0.13 * pep * swing;
     let tilt = cos(this.phase) * -0.045 * pep * swing - this.#lean * swing + sin(time * 0.45 + kind) * 0.015 * still;
     let [look, nod] = this.#look(dt, Boolean(doing));
@@ -638,8 +664,21 @@ export class Person extends THREE.Group {
       look *= 0.4;
     }
 
+    // Whatever the story asks for goes over all of that.
+    if (part) {
+      [part.left, part.right].forEach((to, i) => { if (to) { blend(i, to, 1); flap[i] = to[3] ?? 0; } });
+      lean += part.lean ?? 0;
+      twist += part.twist ?? 0;
+      tilt += part.tilt ?? 0;
+      look = part.look ?? look * 0.4;
+      nod = part.nod ?? nod;
+      rig.position.y += (part.hop ?? 0) + (part.bounce ?? 0);
+      if (part.crouch) this.#crouch(part.crouch);
+    }
+    if (this.lids) this.#wink(dt);
+
     // Ease every joint to where it should be, so that nothing ever snaps.
-    const soon = quick(doing ? 20 : 13);
+    const soon = quick(doing ? 20 : part ? 9 : 13);
     pose.forEach(([forward, out, fold], i) => {
       const s = i ? 1 : -1;
       const r = arms[i].rotation;

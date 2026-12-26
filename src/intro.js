@@ -11,6 +11,7 @@ import { Bits } from './effects.js';
 import { glow, lastSeed } from './tree.js';
 import { FARMS } from './place.js';
 import { Air } from './air.js';
+import { POSE, act, between, walk } from './acting.js';
 import letterPicture from './gui/letter.webp';
 import tagPicture from './gui/tag.webp';
 
@@ -201,7 +202,19 @@ export class Story {
       return sheet.add(m, x, z, { s, turn: x * 3, late });
     };
     const bush = (kind, x, z, s, color) => { const m = new THREE.InstancedMesh(props[kind], this.leafy, 1); m.setMatrixAt(0, new THREE.Matrix4()); m.setColorAt(0, tone(color)); m.castShadow = true; m.frustumCulled = false; return sheet.add(m, x, z, { s, turn: x, late: 0.3 }); };
-    const someone = (n, job, x, z, turn, late, s = 1.12) => { const one = sheet.add(new Person(n, job), x, z, { s, turn, late }); one.calm = true; one.animate(0, 0); (sheet.people ??= []).push(one); return one; };
+    // People act, see the `_` methods, and turn by themselves.
+    const someone = (n, job, x, z, late, s = 1.12) => { const one = sheet.add(new Person(n, job).blinks(), x, z, { s, late }); one.calm = true; one.part = {}; one.animate(0, 0); (sheet.people ??= []).push(one); return one; };
+    // You, years later, with everything you own.
+    const grown = (x, z, late, s) => {
+      const one = someone(YOU, undefined, x, z, late, s);
+      one.young = false;
+      one.scale.setScalar(0.94);
+      const suitcase = mesh(join(part(new THREE.BoxGeometry(0.1, 0.24, 0.34, 2, 2, 2), '#8a4a2a'), part(new THREE.BoxGeometry(0.106, 0.245, 0.03), '#e8c98a', { at: [0, 0, 0.09] }), part(new THREE.BoxGeometry(0.106, 0.245, 0.03), '#e8c98a', { at: [0, 0, -0.09] }), part(new THREE.TorusGeometry(0.05, 0.013, 10, 20, PI), '#4a2a1c', { at: [0, 0.12, 0], turn: [0, PI / 2, 0] })));
+      suitcase.position.set(0, -0.48, 0);
+      one.bring(suitcase);
+      one.suitcase = suitcase;
+      return one;
+    };
     const GRASS = ['#3d7a2c', '#7fb044'];
 
     if (name === 'gold') {
@@ -215,7 +228,8 @@ export class Story {
       soil(1.2, 0.25, 3.5, 1.7);
       sheet.crops('pumpkin', [[-1.4, 0.75, 1.25], [0.35, 1.15, 1.4], [2.2, 0.85, 1.3], [-0.5, -0.55, 1.1], [1.3, -0.5, 1.2], [3.2, -0.35, 1.05]]);
       sheet.crops('sunflower', [[0.2, -2.3, 0.95], [1.1, -2.5, 1.05], [2.0, -2.3, 0.9]], 0.6);
-      sheet.grandpa = someone(1, 'grandpa', -3.05, 1.05, 0.7, 0.45, 1.35);
+      sheet.grandpa = someone(1, 'grandpa', -3.3, -0.6, 0.35, 1.35);
+      sheet.you = someone(YOU, undefined, 5.0, 1.2, 0.4, 1.4);
       sheet.clouds = [[0.2, 4.3, -0.6, 0.85], [2.8, 4.6, -1.2, 0.7]].map(([x, y, z, s], i) => {
         const m = new THREE.Mesh(cloud, new THREE.MeshLambertMaterial({ vertexColors: true, emissive: LOOK.cloud[0], emissiveIntensity: 0.3 }));
         m.castShadow = false;
@@ -239,8 +253,8 @@ export class Story {
       land(GRASS, 5.6, 3.3);
       tree('round', -3.6, -2.7, 0.62, '#a9d64a', 0.1); tree('round', 3.9, -3.0, 0.5, '#8fce3f', 0.2); tree('birch', 5.0, -1.7, 0.42, '#c2d94e', 0.25); tree('birch', -5.0, -1.4, 0.4, '#c2d94e', 0.3);
       for (const [x, z, c] of [[-4.2, 0.7, '#e77f7a'], [-2.6, 1.3, '#fff3d9'], [2.9, 1.5, '#c9a4dc'], [4.4, 0.4, '#f2a65e'], [0.4, 1.7, '#fff3d9'], [2.2, -2.0, '#e77f7a']]) bush('flower', x, z, 1.6, c);
-      sheet.grandpa = someone(1, 'grandpa', -1.35, -0.55, 1.15, 0.35, 1.9);
-      sheet.you = someone(YOU, undefined, 1.35, -0.1, -1.2, 0.5, 1.95);
+      sheet.grandpa = someone(1, 'grandpa', -4.2, -0.9, 0.35, 1.7);
+      sheet.you = someone(YOU, undefined, 1.2, 0.1, 0.4, 1.95);
       const flower = new THREE.Group();
       flower.add(lastSeed(0.34));
       const bloom = new THREE.Group();
@@ -261,8 +275,15 @@ export class Story {
       const bare = (x, z, s, turn) => { const g = trees.round.near.clone(); const { leaf, position } = g.attributes; const index = []; for (let i = 0; i < g.index.count; i += 3) if (leaf.getX(g.index.getX(i)) < 0.5) index.push(g.index.getX(i), g.index.getX(i + 1), g.index.getX(i + 2)); g.setIndex(index); position.needsUpdate = true; const m = new THREE.Mesh(g, this.leafy); m.castShadow = true; sheet.add(m, x, z, { s, turn, late: 0.2 }); };
       bare(4.8, -2.9, 0.62, 1); bare(-1.7, -3.7, 0.5, 2.2); bare(1.9, -3.8, 0.45, 4);
       bush('rock', -5.0, 0.7, 1.1, '#fff'); bush('rock', 5.1, 0.6, 1.3, '#fff');
-      sheet.five = FARMS.map((f, i) => someone(f.who, undefined, 1.0 + i * 0.95 - (i % 2) * 0.1, -0.85 + (i % 2) * 0.75, -1.25 + i * 0.05, 0.35 + i * 0.07, 1.25));
-      sheet.grandpa = someone(1, 'grandpa', -1.45, 0.0, 1.35, 0.3, 1.42);
+      sheet.five = FARMS.map((f, i) => someone(f.who, undefined, 5.2, -0.6, 0.35 + i * 0.07, 1.25));
+      // What they could carry.
+      sheet.five.forEach((one, i) => { if (i % 2) return; const sack = mesh(join(part(new THREE.SphereGeometry(0.15, 24, 16).scale(1, 1.1, 0.9), ['#a78355', '#dcbf8a']), part(new THREE.ConeGeometry(0.07, 0.1, 16), '#dcbf8a', { at: [0, 0.19, 0], turn: [PI, 0, 0] }))); sack.position.set(0, -0.42, 0.04); one.bring(sack); });
+      sheet.grandpa = someone(1, 'grandpa', -1.45, 0.0, 0.3, 1.42);
+      const quill = mesh(join(part(new THREE.SphereGeometry(1, 16, 12).scale(0.035, 0.24, 0.012), ['#cfd8e6', '#ffffff'], { at: [0, 0.2, 0] }), part(cylinder(0.008, 0.004, 0.22, 8), '#3a2a20', { at: [0, -0.06, 0] })));
+      quill.position.set(0, -0.27, 0.07);
+      quill.rotation.set(1.1, 0, -0.35);
+      sheet.grandpa.elbows[1].add(quill);
+      sheet.quill = quill;
       // The paper he signs, as long as the page.
       const paper = document.createElement('canvas');
       paper.width = 512; paper.height = 720;
@@ -321,16 +342,15 @@ export class Story {
       // A round table for two.
       const cup = (x, z, color, turn) => [part(new THREE.LatheGeometry([[0, 0], [0.10, 0], [0.13, 0.03], [0.15, 0.22], [0.135, 0.22], [0.12, 0.05], [0, 0.04]].map(([a, b]) => new THREE.Vector2(a, b)), 32), color, { at: [x, 0.9, z] }), part(new THREE.TorusGeometry(0.065, 0.02, 12, 24), color, { at: [x + 0.18 * cos(turn), 1.02, z - 0.18 * sin(turn)], turn: [0, turn, 0] }), part(cylinder(0.13, 0.13, 0.01, 24), '#6b3a1c', { at: [x, 1.08, z] })];
       sheet.add(mesh(join(part(cylinder(0.66, 0.66, 0.08, 48), LOOK.wood, { at: [0, 0.86, 0] }), part(cylinder(0.08, 0.10, 0.8, 20), LOOK.wood, { at: [0, 0.43, 0] }), part(cylinder(0.34, 0.40, 0.08, 32), LOOK.wood, { at: [0, 0.04, 0] }))), 1.35, -0.55, { late: 0.35, s: 1.15 });
-      const cups = new THREE.Group();
-      cups.add(mesh(join(cup(-0.27, 0.12, '#d8452f', PI), cup(0.27, 0.10, '#f4e3bd', 0))));
-      sheet.add(cups, 1.35, -0.55, { late: 0.35, s: 1.15 });
-      sheet.cups = cups;
+      // Out of his hands onto the table.
+      sheet.cups = [cup(0, 0, '#d8452f', PI), cup(0, 0, '#f4e3bd', 0)].map((pieces) => { const one = mesh(join(pieces).translate(0, -0.9, 0)); one.scale.setScalar(1.15); group.add(one); return one; });
       sheet.steam = [-0.31, 0.31].map((x) => { const g = glow(0.6, '#ffe9c8', 0.3); g.position.set(1.35 + x, 1.6, -0.42); group.add(g); return g; });
       sheet.lamp = glow(6.5, '#ffa94a', 0.6);
       sheet.lamp.position.set(1.0, 1.5, 0.5);
       group.add(sheet.lamp);
-      sheet.grandpa = someone(1, 'grandpa', 0.15, -0.35, 1.05, 0.45, 1.55);
+      sheet.grandpa = someone(1, 'grandpa', -0.5, 0.1, 0.35, 1.45);
       sheet.grandpaHolder = sheet.props.at(-1);
+      sheet.you = grown(0.5, 0.75, 0.35, 1.45);
       sheet.stars = Array.from({ length: 46 }, (_, i) => { const g = glow(0.16 + (i * 7 % 5) * 0.05, i % 4 ? '#fff3d6' : '#bcd4ff', 0.9); g.position.set(-9 + (i * 61 % 100) / 100 * 18, 3.6 + (i * 37 % 100) / 100 * 3.6, -4.6 - (i % 3)); group.add(g); return g; });
       const moon = new THREE.Mesh(new THREE.SphereGeometry(0.55, 48, 32), new THREE.MeshBasicMaterial({ color: '#fff4d2', fog: false }));
       moon.position.set(3.4, 4.75, -4.4);
@@ -368,6 +388,9 @@ export class Story {
       sheet.add(seed, 0.05, 0.75, { late: 0.75, y: 0.5 });
       sheet.seed = seed;
       sheet.gifts = true;
+      sheet.you = grown(-4.2, 1.35, 0.4, 1.4);
+      sheet.put = sheet.add(new THREE.Group().add(sheet.you.suitcase.clone()), -1.75, 1.15, { s: 1.3, turn: 0.5 });
+      sheet.put.children[0].position.set(0, 0.13, 0);
       // Everything he will take, in the order he takes it.
       const tractor = new THREE.Group();
       const old = stand();
@@ -376,7 +399,7 @@ export class Story {
       old.userData.broken.visible = false;
       const pumpkin = (s) => { const m = sculpture(items.pumpkin); m.scale.setScalar(s); return m; };
       sheet.loot = [
-        [pumpkin(1.7), -1.75, 1.35, 1, 0.3], [pumpkin(1.4), 1.9, 1.45, 1, 1], [pumpkin(1.9), 2.7, 0.75, 1, 2],
+        [pumpkin(1.4), -4.7, 0.25, 1, 0.3], [pumpkin(1.4), 1.9, 1.45, 1, 1], [pumpkin(1.9), 2.7, 0.75, 1, 2],
         [tractor, -2.2, -0.35, 0.62, 0.9], [sculpture(art.table), 4.5, 0.55, 0.75, -0.5], [mesh(basketShape()), 0.9, 1.75, 1.7, 0.4], [old, 1.2, -1.35, 0.40, 0.25],
       ].map(([model, x, z, s, turn], i) => { sheet.add(model, x, z, { s, turn, late: 0.35 + i * 0.05 }); const holder = sheet.props.at(-1); holder.userData.loot = i; holder.userData.home = holder.position.clone(); return holder; });
     }
@@ -391,9 +414,10 @@ export class Story {
     Object.assign(this.wake, { x: 0, z: 0, reach: 60, grey: 0, ring: 0, sky: 0 });
     this.fallen?.removeFromParent();
     this.fallen = null;
+    if (this.rip) this.rip.visible = false;
     this.book.rotation.set(0, 0, 0);
     this.air.reset();
-    for (const sheet of this.sheets) { sheet.group.visible = false; sheet.time = 0; sheet.second = sheet.third = undefined; for (const f of sheet.fields ?? []) { f.luck.fill(0); f.pop.fill(0); } sheet.arc?.scale.setScalar(0.001); sheet.write?.(0); sheet.wrote = 0; sheet.laughed = sheet.bloomed = sheet.sighed = sheet.came = sheet.tied = sheet.signing = sheet.glowing = false; if (sheet.grandpa) sheet.grandpa.wave = sheet.grandpa.cheer = 0; }
+    for (const sheet of this.sheets) { sheet.group.visible = false; sheet.time = 0; sheet.second = sheet.third = undefined; for (const f of sheet.fields ?? []) { f.luck.fill(0); f.pop.fill(0); } sheet.arc?.scale.setScalar(0.001); sheet.write?.(0); sheet.wrote = 0; sheet.laughed = sheet.bloomed = sheet.sighed = sheet.came = sheet.tied = sheet.signing = sheet.glowing = sheet.winked = sheet.poured = false; sheet.tears = 0; for (const one of sheet.people ?? []) { one.placed = false; one.part = {}; } }
     for (const holder of this.sheets.flatMap((s) => s.props)) { holder.rotation.x = 0; if (holder.userData.home) { holder.position.copy(holder.userData.home); holder.rotation.y = holder.userData.turn; holder.userData.gone = false; } }
     this.#next();
   }
@@ -529,7 +553,7 @@ export class Story {
     const down = leaving ? smooth(0, 0.36, this.turn) : 0;
     const squashed = this.crash?.hit && on;
     for (const holder of sheet.props) {
-      if (squashed && (holder.userData.loot !== undefined || holder.children[0] === sheet.seed)) continue; // see #take
+      if (squashed && (holder.userData.loot !== undefined || holder.children[0] === sheet.seed || holder.children[0] === sheet.you)) continue; // see #take
       const { s, late } = holder.userData;
       const up = spring((sheet.time - late) / 0.62) * (1 - down * 0.97);
       holder.scale.set(s, max(0.001, s * up * (squashed ? 0.12 : 1)), s);
@@ -552,32 +576,43 @@ export class Story {
     }
     if (sheet.arc) { sheet.arc.scale.y = max(0.001, sheet.arc.scale.x * (1 - down * 0.98)); sheet.rain.visible = !down; }
     if (on) this[`_${sheet.name}`]?.(sheet, dt);
-    sheet.people?.forEach((one) => one.animate(dt, 0));
-    if (on) this.#pose(sheet);
+    sheet.people?.forEach((one) => one.animate(dt, one.speed ?? 0));
+    if (on && sheet.held) { sheet.group.updateMatrixWorld(); sheet.held(sheet); }
   }
 
-  // Arms are set after `animate`, which would put them down again.
-  #pose({ name, grandpa, you, five, time, second }) {
-    if (name === 'bloom') {
-      you.arms[1].rotation.set(-1.35 + 0.03 * sin(time * 2), 0, -0.1);
-      you.arms[0].rotation.set(-1.25 + 0.03 * sin(time * 2 + 1), 0, 0.1);
-      you.top.rotation.x = 0.06;
-      grandpa.top.rotation.x = 0.13;
-      grandpa.arms[1].rotation.x = -0.5;
-      grandpa.arms[0].rotation.x = -0.35;
-    }
-    if (name === 'dry') {
-      five.forEach((one, i) => { one.top.rotation.x = 0.2 + 0.03 * sin(time * 1.3 + i); });
-      if (time > second + 0.5 && time < second + 4.2) grandpa.arms[1].rotation.set(-1.4 + 0.16 * sin(time * 14), 0, 0.25);
-    }
+  // Seconds into line number `n` of the page, as the voice counts them. Before that it is below zero.
+  #said(sheet, n) {
+    if (!n) return sheet.time + (this.page ? 0.62 * TURN : 0);
+    const from = n === 1 ? sheet.second : sheet.third;
+    return from === undefined ? -1 : sheet.time - from;
+  }
+  // The middle between somebody's hands, or one of them, in the page's own space.
+  #hands(sheet, one, side, down = 0.3) {
+    const at = (i) => one.elbows[i].localToWorld(new THREE.Vector3(0, -down, 0.03));
+    const spot = side === undefined ? at(0).add(at(1)).multiplyScalar(0.5) : at(side);
+    return sheet.group.worldToLocal(spot);
   }
 
   _gold(sheet, dt) {
-    const { time, second } = sheet;
+    const { time, second, grandpa, you } = sheet;
+    const [a, b] = [this.#said(sheet, 0), this.#said(sheet, 1)];
     sheet.spin.rotation.z += dt * 1.4;
+    // He strolls out of the barn and shows his farm around. You run in, and it rains on the two of you.
+    if (b < 0) {
+      walk(grandpa, [[0.9, -3.5, -0.7], [2.9, -3.0, 1.0]], a, 0.75, dt);
+      act(grandpa, [[0, POSE.rest], [2.9, POSE.proud], [3.9, POSE.show], [5.6, POSE.rain], [8.0, POSE.hooray], [9.8, POSE.clap]], a);
+      walk(you, [[0.4, 4.9, 0.7], [1.5, 2.8, 1.75], [2.6, 0.2, 2.0], [3.5, -1.6, 1.9]], a, a > 5.5 && a < 8 ? 0.2 : a < 5.5 ? -1.0 : 0.6, dt);
+      act(you, [[0, (u) => ({ left: [-0.3, 1.5 + 0.2 * sin(u * 9), -0.2], right: [-0.3, 1.5 - 0.2 * sin(u * 9), -0.2], lean: 0.12, nod: -0.1 })], [3.5, POSE.ask], [5.6, POSE.rain], [7.9, POSE.hooray]], a);
+    } else {
+      walk(grandpa, [[0, -3.0, 1.0]], b, b > 3.4 ? 0.6 : 0.95, dt);
+      walk(you, [[0, -1.6, 1.9]], b, b > 5 ? 0.1 : -0.95, dt);
+      act(grandpa, [[0, POSE.rest], [1.1, POSE.kneel], [2.1, POSE.pat], [3.6, POSE.wink], [4.9, POSE.kneel]], b);
+      act(you, [[0, POSE.ask], [2.1, { lean: 0.22, nod: 0.3, left: [-0.2, 0.2, -0.4], right: [-0.2, 0.2, -0.4] }], [3.5, POSE.rest], [4.6, POSE.giggle], [6.2, POSE.hooray]], b);
+      if (b > 4.2 && !sheet.winked) { sheet.winked = true; this.bits.burst(-2.45, TOP + 1.75, 1.35, 6, { color: tone('#fff3b0'), size: 0.045, speed: 1.6, lift: 1, float: 0.7, span: 0.7, spread: 0.1 }); this.sound.glint(9); }
+    }
     sheet.clouds.forEach((c, i) => { c.position.y = 0.12 * sin(time * 0.9 + i * 2); });
     const dummy = this.dummy;
-    const wet = smooth(1.1, 1.6, time) * (second === undefined ? 1 : smooth(second + 1.2, second + 0.3, time));
+    const wet = smooth(4.9, 5.5, time) * (second === undefined ? 1 : smooth(second + 1.2, second + 0.3, time));
     for (let i = 0; i < 90; i++) {
       const fall = (time * 1.25 + i * 0.6180339) % 1;
       dummy.position.set(-1.5 + (i * 37 % 90) / 90 * 5.6, 4.1 - fall * 3.9, -1.7 + (i * 61 % 90) / 90 * 2.8);
@@ -589,15 +624,13 @@ export class Story {
     sheet.rain.instanceMatrix.needsUpdate = true;
     const [patch, flowers] = sheet.fields;
     patch.spots.forEach(([x, z], k) => {
-      if (time > 1.9 + k * 0.34 && patch.luck[k] === 0) this.#turnTo(sheet, patch, k, 1, x, z, '#ffd45e');
+      if (time > (second === undefined ? 6.9 + k * 0.24 : 0) && patch.luck[k] === 0) this.#turnTo(sheet, patch, k, 1, x, z, '#ffd45e');
       if (second !== undefined && time > second + 0.5 + k * 0.13 && patch.luck[k] === 1) this.#turnTo(sheet, patch, k, 2, x, z, ['#ff8fb0', '#8fd8ff', '#ffe07a'][k % 3]);
     });
     if (second === undefined) return;
     flowers.spots.forEach(([x, z], k) => { if (time > second + 0.9 + k * 0.15 && !flowers.luck[k]) this.#turnTo(sheet, flowers, k, 2, x, z, '#c8a0ff', 2); });
-    if (!sheet.laughed && time > second + 4.5) { sheet.laughed = true; this.sound.tale('chuckle', () => this.sound.home()); }
+    if (!sheet.laughed && time > second + 4.7) { sheet.laughed = true; this.sound.tale('chuckle', () => this.sound.home()); }
     sheet.arc.scale.setScalar(max(0.001, spring((time - second - 0.2) / 0.9)));
-    if (time - second < 4 && sheet.grandpa.cheer <= 0) sheet.grandpa.cheer = 0.9;
-    if (time - second >= 4) { sheet.grandpa.cheer = 0; sheet.grandpa.wave = 1; }
   }
   #turnTo(sheet, field, k, luck, x, z, color, high = 0.9) {
     field.luck[k] = luck;
@@ -606,9 +639,35 @@ export class Story {
     this.sound.glint(k + luck * 3);
   }
 
-  _bloom(sheet) {
-    const { flower, bloom, second } = sheet;
-    flower.visible = sheet.time > 0.9;
+  _bloom(sheet, dt) {
+    const { flower, bloom, second, grandpa, you } = sheet;
+    const [a, b] = [this.#said(sheet, 0), this.#said(sheet, 1)];
+    // You find it, and cry. He comes over, picks it up again, and puts it back in your hand.
+    if (b < 0) {
+      walk(you, [[0, 1.55, 0.1]], a, a < 2.3 ? -0.55 : a < 4.5 ? -0.35 : -1.1, dt);
+      act(you, [[0, POSE.rest], [0.9, POSE.found], [2.4, POSE.cry], [4.9, POSE.hold], [6.9, (u) => ({ ...POSE.hold(u), nod: -0.16 })]], a);
+      walk(grandpa, [[1.6, -4.0, -1.0], [4.0, -0.35, 0.1]], a, 1.35, dt);
+      act(grandpa, [[0, POSE.rest], [2.6, { lean: 0.1, left: [-0.6, 0.2, -0.7], right: [-0.6, 0.2, -0.7] }], [3.7, POSE.lift], [4.6, POSE.give], [6.2, POSE.comfort]], a);
+      if (a > 2.7 && a < 4.8 && a > sheet.tears) { sheet.tears = a + 0.16; this.bits.burst(1.4 + (Math.random() - 0.5) * 0.3, TOP + 2.05, 0.45, 1, { color: tone('#9fdcff'), size: 0.045, speed: 0.7, lift: 1, float: 0, span: 0.8, spread: 0.1 }); }
+    } else {
+      walk(you, [[0, 1.55, 0.1]], b, b > 5.2 ? -0.6 : -1.1, dt);
+      walk(grandpa, [[0, -0.35, 0.1]], b, b > 5.2 ? 0.7 : 1.35, dt);
+      act(you, [[0, POSE.hold], [3.5, POSE.awe], [5.0, POSE.hooray]], b);
+      act(grandpa, [[0, (u) => ({ ...POSE.kneel(u), tilt: 0.07 * sin(u * 1.6) })], [3.5, POSE.aweLow], [5.2, (u) => ({ knee: 1, ...POSE.clap(u) })]], b);
+    }
+    sheet.held ??= () => {
+      const at = this.#said(sheet, 0);
+      const ground = new THREE.Vector3(0.75, 0.42, 0.45);
+      const mine = this.#hands(sheet, you);
+      const his = this.#hands(sheet, grandpa);
+      const spot = sheet.second !== undefined ? mine : at < 1.4 || (at > 2.5 && at < 4.2) ? ground : at < 2.5 ? mine : at < 5.6 ? his : mine;
+      spot.y += spot === ground ? 0 : 0.12;
+      const after = sheet.second === undefined ? 0 : between(2.9, 3.7, sheet.time - sheet.second);
+      spot.lerp(new THREE.Vector3(0.6, 1.5, 0.35), after); // free in the air once it blooms
+      flower.position.lerp(spot, sheet.fresh ? 0.22 : 1);
+      sheet.fresh = true;
+    };
+    flower.visible = sheet.time > 0.5;
     const time = second === undefined ? min(2.2, sheet.time) : sheet.time - second - 1.0; // on the word
     // Dead and dark until then.
     flower.children[0].userData.light.visible = second !== undefined;
@@ -626,8 +685,33 @@ export class Story {
     }
   }
 
-  _dry(sheet) {
-    const { time, second, third } = sheet;
+  _dry(sheet, dt) {
+    const { time, second, third, grandpa, five } = sheet;
+    const [a, b, c] = [0, 1, 2].map((n) => this.#said(sheet, n));
+    const place = (i) => [0.55 + i * 0.95 - (i % 2) * 0.1, -0.85 + (i % 2) * 0.85];
+    // He looks for rain. They come up the road with what they could carry, and he takes it all on himself.
+    if (b < 0) {
+      walk(grandpa, [[0, -1.7, 0.1]], a, a < 2.8 ? 0.35 : 1.3, dt);
+      act(grandpa, [[0, POSE.search], [2.1, POSE.brow], [3.4, POSE.heart]], a);
+    } else if (c < 0) {
+      walk(grandpa, [[0.2, -1.7, 0.1], [1.0, -2.35, 0.75], [3.9, -2.35, 0.75], [4.4, -2.15, 0.85]], b, b < 3.8 ? -2.1 : 0.15, dt);
+      act(grandpa, [[0, POSE.rest], [0.85, POSE.write], [3.85, POSE.shush], [6.3, POSE.heart]], b);
+    } else {
+      walk(grandpa, [[0, -2.15, 0.85], [0.7, -1.7, 0.6]], c, 0.55, dt);
+      act(grandpa, [[0, POSE.spent]], c);
+    }
+    sheet.quill.visible = b > 0.5 && b < 4.1 && c < 0;
+    five.forEach((one, i) => {
+      const [x, z] = place(i);
+      const from = 0.5 + i * 0.12;
+      if (c < 0) walk(one, [[from, 4.6 + (i % 2) * 0.65, -1.25 + i * 0.36], [from + 2.1 + (4 - i) * 0.25, x, z]], a, -1.15 + i * 0.12, dt);
+      else walk(one, [[2.6 + (4 - i) * 0.3, x, z], [5.6 + (4 - i) * 0.3, x + 3.3 - i * 0.58, z - 0.1]], c, -1.15 + i * 0.12, dt);
+      const woe = [POSE.plead, POSE.weep, POSE.headshake, POSE.despair, POSE.plead][i];
+      if (b < 0) act(one, [[0, (u) => POSE.trudge(u + i)], [from + 2.6, (u) => woe(u + i * 0.7)]], a);
+      else if (c < 0) act(one, [[0, (u) => woe(u + i * 0.7)], [1.3 + i * 0.5, (u) => (u < 1.1 ? POSE.hooray(u + i * 0.3) : POSE.joy(u + i * 0.6))]], b);
+      else act(one, [[0, (u) => POSE.joy(u + i * 0.6)], [0.9 + i * 0.12, (u) => POSE.byeLeft(u + i * 0.4)], [2.9 + (4 - i) * 0.3, POSE.rest]], c);
+      if (one.gift) one.part = { ...one.part, left: [-0.12, 0.16, -0.25] }; // the hand with the sack
+    });
     if (second !== undefined && time > second + 0.5 && !sheet.signing) { sheet.signing = true; this.sound.tale('sign'); }
     const upTo = second === undefined ? 0 : smooth(second + 0.5, second + 4.2, time) * 5;
     if (upTo !== sheet.wrote) { sheet.wrote = upTo; sheet.write(upTo); }
@@ -635,14 +719,15 @@ export class Story {
     if (sheet.wrote < 5) sheet.write(sheet.wrote = 5);
     const t = time - third;
     // It drains from the edges in, and reaches him last.
-    Object.assign(this.wake, { x: -1.45, z: 0, grey: min(1, t * 2), reach: 17 * (1 - smooth(0.2, 3.2, t)) ** 1.4 - 1.2 * smooth(4, 5.2, t), ring: 0 });
+    Object.assign(this.wake, { x: -1.7, z: 0.6, grey: min(1, t * 2), reach: 17 * (1 - smooth(0.2, 3.2, t)) ** 1.4 - 1.2 * smooth(4, 5.2, t), ring: 0 });
     if (!sheet.sighed) { sheet.sighed = true; this.sound.tale('drain', () => this.sound.ice()); }
-    sheet.five.forEach((one, i) => { one.wave = t > 0.6 + i * 0.15 && t < 3.4 ? 1 : 0; });
+    // The magic leaves him and goes over to them.
+    if (t > 0.5 && t < 2.8 && Math.random() < 0.5) { const u = Math.random(); this.bits.burst(-1.6 + u * 4.6, TOP + 1.45 + 0.7 * sin(u * PI), 0.6 - u * 0.7, 1, { color: tone('#ffd45e'), size: 0.05, speed: 0.9, lift: 1.2, float: 0.8, span: 1.1, spread: 0.2 }); }
   }
 
   // Evening on the porch. It gets dark, and only what the lamp touches keeps its color.
   _porch(sheet, dt) {
-    const { time, second, third, grandpa, letter } = sheet;
+    const { time, second, third, grandpa, letter, you } = sheet;
     const gone = third === undefined ? 0 : smooth(third + 0.3, third + 2.4, time);
     const lit = (1 - gone) * smooth(0.5, 1.6, time);
     sheet.windows.forEach((g, i) => { g.material.opacity = 0.9 * lit * (0.94 + 0.06 * sin(time * 7 + i * 2)); });
@@ -650,19 +735,35 @@ export class Story {
     sheet.stars.forEach((g, i) => { g.material.opacity = smooth(0.6 + i * 0.03, 1.8 + i * 0.03, time) * (0.45 + 0.5 * sin(time * 1.4 + i * 2.3) ** 2); });
     sheet.sky.forEach((m) => { m.visible = time > 0.7; });
     // The cups come on the second line, one after the other in the light.
-    const set = second === undefined ? undefined : second + 2.0; // on the words "two cups"
-    sheet.cups.visible = time > set;
+    const set = second === undefined ? undefined : second + 1.95; // on the words "two cups"
     if (time > set && !sheet.poured) { sheet.poured = true; this.sound.tale('cups', () => this.sound.plop()); }
-    if (second === undefined) sheet.poured = false;
-    sheet.cups.position.y = time > set ? 0.5 * (1 - spring((time - set) / 0.5)) : 0;
     sheet.steam.forEach((g, i) => { const u = (time * 0.35 + i * 0.5) % 1; g.visible = time > set && !gone; g.position.y = 1.55 + u * 0.8; g.material.opacity = 0.32 * sin(u * PI) * lit; g.scale.setScalar(0.35 + u * 0.5); });
     Object.assign(this.wake, { x: 0.4, z: -0.9, grey: 1, reach: 5.6 * (1 - gone) + 0.001, ring: 0 });
     // He folds down into the page, as paper does.
     const holder = sheet.grandpaHolder;
     if (third !== undefined) holder.scale.y = max(0.001, holder.scale.y * (1 - smooth(third + 0.5, third + 2.0, time)));
     holder.visible = holder.visible && gone < 0.97;
-    // He looks down the road, and now and then at the other cup.
-    grandpa.rotation.y = second === undefined ? 0 : -0.35 * smooth(second + 1.2, second + 2.2, time);
+    // You go off down the road, and he waves for as long as he can see you. Then he waits.
+    const [a, b, last] = [0, 1, 2].map((n) => this.#said(sheet, n));
+    walk(you, [[1.5, 0.6, 0.8], [2.6, 1.7, 1.3], [3.9, 3.0, 0.75], [5.0, 4.2, -0.1], [6.4, 5.7, -0.55]], a, -1.6, dt);
+    act(you, [[0, POSE.byeLeft], [1.7, POSE.rest], [3.0, { look: 0.95, right: [-0.3, 1.2, -1.2] }], [4.2, POSE.rest]], a);
+    you.parent.scale.multiplyScalar(max(0.001, 1 - between(5.9, 6.4, a))); // over the edge of the page
+    if (b < 0) {
+      walk(grandpa, [[0, -0.6, 0.15]], a, a < 1.9 ? 1.0 : 1.35, dt);
+      act(grandpa, [[0, POSE.byeRight], [5.3, POSE.lower]], a);
+    } else {
+      walk(grandpa, [[0, -0.85, -0.15], [1.45, 0.28, -0.2]], b, b < 2.7 ? 1.75 : b < 5.4 ? 1.1 : 1.6, dt);
+      if (last < 0) act(grandpa, [[0, POSE.cups], [1.5, POSE.setDown], [2.7, POSE.search], [5.4, POSE.sigh]], b);
+      else act(grandpa, [[0, POSE.byeRight]], last);
+    }
+    sheet.held ??= () => sheet.cups.forEach((one, i) => {
+      const t = sheet.second === undefined ? -1 : sheet.time - sheet.second;
+      one.visible = t > 0;
+      if (t <= 0) return;
+      const table = new THREE.Vector3(1.35 + (i ? 0.31 : -0.31), 0.22 + 0.9 * 1.15, -0.43);
+      one.position.copy(this.#hands(sheet, grandpa, i ? 0 : 1, 0.26)).lerp(table, between(1.7, 2.0, t - i * 0.12));
+      if (t < 1.7) one.position.y -= 0.06;
+    });
     letter.visible = third !== undefined && time > third + 1.5;
     if (!letter.visible) return;
     const fall = min(1, (time - third - 1.5) / 2.6);
@@ -671,8 +772,18 @@ export class Story {
     letter.rotation.set(-0.35 + sin(fall * 9 + 1) * 0.5 * (1 - fall), 0, cos(fall * 9) * 0.35 * (1 - fall) - 0.05);
   }
 
-  _gifts(sheet) {
-    const { time, seed, second, note } = sheet;
+  _gifts(sheet, dt) {
+    const { time, seed, second, note, you } = sheet;
+    if (!this.crash?.hit) {
+      const [a, b] = [this.#said(sheet, 0), this.#said(sheet, 1)];
+      // You come home, look around, and find it.
+      walk(you, [[0.4, -4.4, 1.3], [1.7, -2.9, 1.55], [2.9, -2.4, 1.5], [4.6, -0.95, 1.2]], a, a < 4.4 ? 0.9 : 1.75, dt);
+      sheet.put.visible = a > 4.75;
+      you.suitcase.visible = !sheet.put.visible;
+      if (this.crash) act(you, [[0, POSE.aghast]], 1);
+      else if (b < 0) act(you, [[0, POSE.rest], [1.2, POSE.around], [4.3, POSE.rest], [4.9, POSE.found]], a);
+      else act(you, [[0, POSE.found], [1.3, (u) => ({ ...POSE.kneel(u), nod: -0.12 })], [3.3, (u) => ({ knee: 1, ...POSE.heart(u) })]], b);
+    }
     note.visible = second !== undefined && !this.crash;
     if (note.visible) { note.scale.setScalar(max(0.001, spring((time - second) / 0.7))); note.rotation.z = 0.05 * sin(time * 1.7) + 0.03; if (!sheet.tied) { sheet.tied = true; this.sound.page(); } }
     if (time > 0.9 && !sheet.glowing) { sheet.glowing = true; this.sound.tale('ember'); }
@@ -681,7 +792,7 @@ export class Story {
     const big = 1 + 0.12 * sin(time * 3);
     seed.userData.light.scale.setScalar(3.2 * big);
     // Everything is asleep except the seed.
-    Object.assign(this.wake, { x: 0.05, z: 0.75, grey: 1, reach: 0.55 + 0.35 * smooth(1, 3, time), ring: 0 });
+    Object.assign(this.wake, { x: 0.05, z: 0.75, grey: 1, reach: 0.55 + 0.35 * smooth(1, 3, time) + 0.9 * smooth(4.4, 5.6, time), ring: 0 });
     if (time > 1 && Math.random() < 0.12) this.bits.burst(0.05, TOP + 1.2, 0.75, 1, { color: tone('#ffd98a'), size: 0.04, speed: 1.3, lift: 2, float: 0.95, span: 1.8, spread: 0.7 });
   }
 
@@ -721,7 +832,22 @@ export class Story {
   // He opens his mouth, and in it all goes. Each thing is a bite, and each bite shows.
   #take(c, t, dt) {
     const { pinch, maw } = this.fallen.userData;
-    const { loot, props: all, seed } = this.sheets[this.page];
+    const { loot, props: all, seed, you } = this.sheets[this.page];
+    // You are thrown aside, watch it all go, and crawl over to the seed.
+    you.placed = true;
+    const left = you.parent;
+    const off = min(1, t / 0.6);
+    if (t < 0.6) {
+      you.speed = 0;
+      left.position.set(-0.95 - 4.5 * off, 0.22 + sin(off * PI) * 1.5, 1.2 + 0.25 * off);
+      you.rotation.y = 1.4;
+      act(you, [[0, POSE.aghast]], 1);
+    } else {
+      left.position.y = 0.22;
+      walk(you, [[6.5, -5.45, 1.45], [7.2, -5.0, 1.9]], t, t < 6.5 ? 1.75 : 1.1, dt);
+      act(you, [[0, POSE.cower], [2.0, POSE.aghast], [5.2, POSE.despair], [6.5, POSE.rest], [7.1, POSE.shelter]], t);
+    }
+    left.scale.setScalar(left.userData.s);
     const FIRST = 1.5;
     const EACH = 0.52;
     const FLY = 0.85;
@@ -783,7 +909,17 @@ export class Story {
     const fat = 1 + 0.022 * (c.full ?? 0);
     pinch.top.scale.set(fat + 0.09 * gulp, 1 - 0.05 * gulp, fat + 0.09 * gulp);
     pinch.top.rotation.x = 0.05 + 0.13 * open;
-    pinch.arms.forEach((arm, i) => { arm.rotation.x = -1.15 * open; arm.rotation.z += (i ? 1 : -1) * 0.25 * open; });
+    // First he looks over what there is, then rakes it in with both hands, and pats his belly after.
+    const eye = smooth(0.35, 0.6, t) * smooth(FIRST - 0.2, FIRST - 0.5, t);
+    maw.rotation.y = 0.55 * sin((t - 0.35) * 5.2) * eye;
+    const rub = smooth(last + 0.9, last + 1.3, t) * smooth(last + 3.6, last + 3.2, t);
+    pinch.top.rotation.y = 0.12 * sin(t * 6) * open;
+    pinch.top.rotation.z = 0.05 * sin(t * 6 + 1) * open + 0.03 * sin(t * 7) * rub;
+    pinch.arms.forEach((arm, i) => {
+      const rake = sin(t * 6 + i * PI);
+      arm.rotation.x = -1.15 * open + 0.4 * rake * open - (0.75 + 0.14 * sin(t * 7 + i * PI)) * rub;
+      arm.rotation.z += (i ? 1 : -1) * ((0.25 + 0.2 * rake) * open - 0.35 * rub);
+    });
     // The seed is thrown clear. It lies in the light at the edge of the page, and he looks right over it.
     const holder = all.find((h) => h.children[0] === seed);
     const a = min(1, t / 0.8);
@@ -794,6 +930,19 @@ export class Story {
     seed.userData.light.scale.setScalar(3.2 + 2.6 * smooth(last + 1.5, last + 2.3, t) + 0.3 * sin(t * 4));
     if (t > last + 1.7 && !c.missed) { c.missed = true; this.on.say(TAKEN[1], 'taken-2'); this.sound.tale('ember', () => this.sound.lucky(1)); }
     if (t > last + 3.7 && !c.asked) { c.asked = true; this.sound.stamp(); pinch.reach = 1; this.on.bill(); }
+  }
+
+  // Who the line is about, as [how far to the side, how near].
+  #about() {
+    const sheet = this.sheets[this.page];
+    if (!sheet) return [0, 1];
+    const [b, c] = [this.#said(sheet, 1), this.#said(sheet, 2)];
+    return {
+      gold: b > 0.4 ? [-2.0, 0.56] : [0, 1],
+      dry: c > 0 ? [0, 0.95] : b > 0 && b < 4.6 ? [-1.5, 0.66] : b > 0 ? [0.2, 0.85] : [0.4, 0.88],
+      porch: c > 0 ? [0.4, 0.9] : b > 0 ? [0.7, 0.62] : [0.8, 0.84],
+      gifts: sheet.time > 3.6 ? [0.2, 0.68] : [0, 0.95],
+    }[sheet.name] ?? [0, 1];
   }
 
   #look(dt) {
@@ -807,12 +956,16 @@ export class Story {
     const close = ({ bloom: tall ? 0.9 : 0.74, porch: tall ? 1 : 0.96, gifts: tall ? 1 : 0.92 }[TALE[this.page]?.scene] ?? 1) * (1 - 0.07 * smooth(0, 10, this.since));
     this.zoom += ((this.crash?.hit ? (tall ? 0.84 : 1.03) : close) - this.zoom) * (this.zoom ? min(1, dt * 1.6) : 1);
     const open = 1 + 0.5 * (1 - smooth(0, 2.2, this.time));
-    const far = this.zoom * back * open;
+    const far = this.zoom * back * open * (this.near ?? 1);
+    // Closer to whoever it is about, sideways as far as the zoom leaves room.
+    const [aside, by] = this.crash ? [0, 1] : this.#about();
+    this.aside = (this.aside ?? 0) + (aside - (this.aside ?? 0)) * min(1, dt * 1.3);
+    this.near = (this.near ?? 1) + (by - (this.near ?? 1)) * min(1, dt * 1.3);
     const sway = sin(this.time * 0.21);
     this.shake = max(0, this.shake - dt * 1.8);
     const jolt = this.shake ** 2 * 0.7;
-    camera.position.set(sway * 1.3 + (Math.random() - 0.5) * jolt, (8.6 - 0.75 * this.high) * far + (Math.random() - 0.5) * jolt, 17.5 * far);
-    camera.lookAt(sway * 0.2, (camera.aspect < 1 ? 1.0 : 1.35) * this.zoom + (this.high += ((!this.crash?.hit ? 0 : this.crash.burped ? 1.7 : 3.3) - this.high) * min(1, dt * 3.5)) - (camera.aspect < 1 ? 2.5 : 0.75), -0.4);
+    camera.position.set((this.aside ?? 0) + sway * 1.3 + (Math.random() - 0.5) * jolt, (8.6 - 0.75 * this.high) * far + (Math.random() - 0.5) * jolt, 17.5 * far);
+    camera.lookAt((this.aside ?? 0) + sway * 0.2, (camera.aspect < 1 ? 1.0 : 1.35) * this.zoom + (this.high += ((!this.crash?.hit ? 0 : this.crash.burped ? 1.7 : 3.3) - this.high) * min(1, dt * 3.5)) - (camera.aspect < 1 ? 2.5 : 0.75), -0.4);
     camera.updateProjectionMatrix();
     this.scene.fog.near = 24 * back * this.zoom;
     this.scene.fog.far = 52 * back * open;
