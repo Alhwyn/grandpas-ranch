@@ -9,7 +9,7 @@ import { items, plants, cropMaterial, cropMesh } from './produce.js';
 import { Person, balloon, basketShape, stand, windmill } from './ranch.js';
 import { Bits } from './effects.js';
 import { glow, lastSeed } from './tree.js';
-import { FARMS } from './place.js';
+import { FARMS, random } from './place.js';
 import { Air } from './air.js';
 import { POSE, act, between, walk } from './acting.js';
 import letterPicture from './gui/letter.webp';
@@ -24,6 +24,7 @@ const TOP = 0.56; // where the paper lies
 const BED = [0.6, 0.33, 0.8]; // where the dead seed is planted
 const TURN = 1.15; // seconds for a page
 const PAGES = [...TALE, CLOSING];
+const RAIN = 260; // drops in the air at once
 const YOU = 5; // the number of a child in ranch.js
 const tone = (hex) => new THREE.Color(hex);
 
@@ -242,10 +243,11 @@ export class Story {
         sheet.add(m, x, z, { s, y, late: 0.5 + i * 0.12 });
         return m;
       });
-      const drop = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.045, 1).scale(1, 2.6, 1), new THREE.MeshBasicMaterial({ color: '#ffd45e', fog: false }), 90);
-      drop.frustumCulled = false;
-      group.add(drop);
-      sheet.rain = drop;
+      // Thin streaks of water that thin out upwards, and a ring where each one lands.
+      const streak = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.002, 0.0085, 0.42, 6, 1).translate(0, 0.21, 0), new THREE.MeshBasicMaterial({ color: '#cfeaff', transparent: true, opacity: 0.62, depthWrite: false, fog: false }), RAIN);
+      const splash = new THREE.InstancedMesh(new THREE.RingGeometry(0.075, 0.1, 20).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: '#e2f3ff', transparent: true, opacity: 0.5, depthWrite: false, fog: false }), RAIN);
+      sheet.rain = [streak, splash];
+      for (const m of sheet.rain) { m.frustumCulled = false; group.add(m); }
       // The bow that comes with the second line.
       const bows = ['#e8503a', '#f59a2e', '#ffd84a', '#6cc04a', '#3f9fd8', '#9a62c8'];
       const arc = new THREE.Group();
@@ -629,7 +631,7 @@ export class Story {
       });
       for (const m of field.list) m.done(field.spots.length);
     }
-    if (sheet.arc) { sheet.arc.scale.y = max(0.001, sheet.arc.scale.x * (1 - down * 0.98)); sheet.rain.visible = !down; }
+    if (sheet.arc) { sheet.arc.scale.y = max(0.001, sheet.arc.scale.x * (1 - down * 0.98)); for (const m of sheet.rain) m.visible = !down; }
     if (on) this[`_${sheet.name}`]?.(sheet, dt);
     sheet.people?.forEach((one) => one.animate(dt, one.speed ?? 0));
     if (on && sheet.held) { sheet.group.updateMatrixWorld(); sheet.held(sheet); }
@@ -668,15 +670,29 @@ export class Story {
     sheet.clouds.forEach((c, i) => { c.position.y = 0.12 * sin(time * 0.9 + i * 2); });
     const dummy = this.dummy;
     const wet = smooth(4.9, 5.5, time) * (second === undefined ? 1 : smooth(second + 1.2, second + 0.3, time));
-    for (let i = 0; i < 90; i++) {
-      const fall = (time * 1.25 + i * 0.6180339) % 1;
-      dummy.position.set(-1.5 + (i * 37 % 90) / 90 * 5.6, 4.1 - fall * 3.9, -1.7 + (i * 61 % 90) / 90 * 2.8);
-      dummy.rotation.set(0, 0, 0);
-      dummy.scale.setScalar(i / 90 < wet ? 1 : 0);
+    const [streaks, splashes] = sheet.rain;
+    for (let i = 0; i < RAIN; i++) {
+      // Each drop comes down somewhere else every time.
+      const turn = time * (1.5 + random(i, 1) * 0.35) + random(i, 2);
+      const fall = turn % 1;
+      const n = i + RAIN * (Math.floor(turn) % 50);
+      const [x, z] = [-1.7 + random(n, 3) * 6.0, -1.9 + random(n, 4) * 3.3];
+      const on = i / RAIN < wet;
+      const down = min(1, fall / 0.86);
+      dummy.rotation.set(0, 0, -0.07);
+      dummy.position.set(x - (1 - down) * 0.27, 0.24 + (1 - down) * 3.85, z);
+      dummy.scale.setScalar(on && fall < 0.86 ? 0.8 + random(i, 5) * 0.5 : 0);
       dummy.updateMatrix();
-      sheet.rain.setMatrixAt(i, dummy.matrix);
+      streaks.setMatrixAt(i, dummy.matrix);
+      const wide = (fall - 0.86) / 0.14;
+      dummy.rotation.set(0, 0, 0);
+      dummy.position.set(x, 0.27, z);
+      dummy.scale.setScalar(on && wide > 0 ? 0.3 + wide * 0.9 : 0);
+      dummy.updateMatrix();
+      splashes.setMatrixAt(i, dummy.matrix);
     }
-    sheet.rain.instanceMatrix.needsUpdate = true;
+    for (const m of sheet.rain) m.instanceMatrix.needsUpdate = true;
+    sheet.clouds.forEach((c) => { c.material.color.setRGB(1 - 0.34 * wet, 1 - 0.27 * wet, 1 - 0.17 * wet); c.material.emissiveIntensity = 0.3 - 0.2 * wet; });
     const [patch, flowers] = sheet.fields;
     patch.spots.forEach(([x, z], k) => {
       if (time > (second === undefined ? 6.9 + k * 0.24 : 0) && patch.luck[k] === 0) this.#turnTo(sheet, patch, k, 1, x, z, '#ffd45e');
