@@ -1,6 +1,6 @@
 {
   "project": "alhwyn/grandpas-ranch",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "channel": "private",
   "files": "dist",
   "recipe": {
