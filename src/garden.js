@@ -1,7 +1,7 @@
 // The fields: what is planted where, how far along it is, and drawing it all.
 import * as THREE from 'three';
 import { PLOTS, FIELDS, FIELD, ROWS, plotX, plotZ, plotField, random } from './place.js';
-import { CROPS, SPRINKLED, bears, roll, rollSize, swellTime, touch, addMark, weathered, look, RARE_MARKS } from './economy.js';
+import { BEDS, CROPS, SPRINKLED, bears, roll, rollSize, swellTime, touch, bedPrice, addMark, weathered, look, RARE_MARKS } from './economy.js';
 import { items, plants, soil, weed, cropMesh, cropMaterial } from './produce.js';
 import { skinMaterial } from './models.js';
 import { art } from './art.js';
@@ -28,12 +28,14 @@ export class Garden {
   // Each plot: crop (-1 for none), age from 0 to 1, water, luck, size, times left to pick.
   // Once ripe, `over` runs from 0 to 1 as it grows on to full size, and `wait` counts the seconds after that.
   // `part` is the first plot of the giant it has joined, or -1.
-  plots = Array.from({ length: PLOTS }, () => ({ crop: -1, age: 0, wet: false, luck: 0, marks: 0, size: 1, left: 1, over: 0, wait: 0, part: -1, tug: 0, pop: 0, busy: null }));
+  plots = Array.from({ length: PLOTS }, () => ({ crop: -1, age: 0, wet: false, luck: 0, marks: 0, size: 1, left: 1, over: 0, wait: 0, part: -1, tug: 0, pop: 0, busy: null, pull: 0 }));
   raining = false;
   rainbow = false;
   touching = 0; // the mark that the weather is leaving now
+  staked = -1; // the bed marked out to be dug next
   near = 9; // metres from the eye within which plants are drawn in full
   shown = 1; // fields cleared, sliding up to the real number as weeds go
+  dug = BEDS.map(() => 0); // how far each bed of the first field has come out of the grass
   #dummy = new THREE.Object3D();
   #time = 0;
 
@@ -59,6 +61,10 @@ export class Garden {
     scene.add(...this.beds, this.weeds);
   }
 
+  // The first field opens bed by bed, the others all at once.
+  opened(i) { return i >= BEDS.length || this.game.fields > 1 || BEDS.indexOf(i) < this.game.beds; }
+  get next() { return bedPrice(this.game) === null ? -1 : BEDS[this.game.beds]; }
+
   get count() { return this.game.fields * ROWS * ROWS; }
 
   state(i) {
@@ -71,6 +77,7 @@ export class Garden {
     let best = -1;
     let near = reach;
     for (let i = 0; i < this.count; i++) {
+      if (!this.opened(i)) continue;
       const d = Math.hypot(plotX(i) - x, plotZ(i) - z);
       if (d < near) { near = d; best = i; }
     }
@@ -80,7 +87,7 @@ export class Garden {
   around(index, reach) {
     if (!reach) return [index];
     const list = [];
-    for (let i = 0; i < this.count; i++) if (Math.hypot(plotX(i) - plotX(index), plotZ(i) - plotZ(index)) <= reach) list.push(i);
+    for (let i = 0; i < this.count; i++) if (this.opened(i) && Math.hypot(plotX(i) - plotX(index), plotZ(i) - plotZ(index)) <= reach) list.push(i);
     return list;
   }
 
@@ -89,7 +96,7 @@ export class Garden {
     let best = -1;
     let near = Infinity;
     for (let i = 0; i < this.count; i++) {
-      if (this.plots[i].busy || !wanted(i, this.plots[i])) continue;
+      if (!this.opened(i) || this.plots[i].busy || !wanted(i, this.plots[i])) continue;
       const d = Math.hypot(plotX(i) - x, plotZ(i) - z);
       if (d < near) { near = d; best = i; }
     }
@@ -114,6 +121,13 @@ export class Garden {
     const { crop } = this.plots[i];
     if (crop < 0 || this.plots[i].part >= 0) return null;
     return this.#squares(i).find((four) => four.every((k) => this.plots[k].crop === crop && this.plots[k].part < 0) && four.some((k) => this.plots[k].luck)) ?? null;
+  }
+
+  // Seconds until it is ripe, `pace` times as fast as usual.
+  left(i, pace) {
+    const { crop, age, wet } = this.plots[i];
+    const sprinkled = plotField(i) < this.game.machines.sprinkler ? SPRINKLED : 1;
+    return (1 - age) * CROPS[crop].time / (tune.grow * pace * (wet ? 2 : 1) * sprinkled);
   }
 
   isGiant(i) { return this.plots[i].part >= 0; }
@@ -202,7 +216,7 @@ export class Garden {
     return true;
   }
 
-  // `on` hears of what happens: lucky(i, plot), marked(i, plot), full(i), giant(i, plot).
+  // `on` hears of what happens: ripe(i), lucky(i, plot), marked(i, plot), full(i), giant(i, plot).
   grow(dt, on) {
     for (let i = 0; i < this.count; i++) {
       const plot = this.plots[i];
@@ -214,6 +228,7 @@ export class Garden {
         if (plot.age < 1) continue;
         plot.luck = roll(this.game, this.rainbow);
         plot.pop = 1;
+        on.ripe(i);
         if (plot.luck) on.lucky(i, plot);
         continue;
       }
@@ -238,12 +253,14 @@ export class Garden {
     const d = this.#dummy;
     const used = this.kinds.map(() => ({ plant: [0, 0], fruit: [0, 0], giant: 0, rest: [] }));
     const beds = [0, 0];
+    BEDS.forEach((i) => { this.dug[i] = this.opened(i) ? Math.min(1, this.dug[i] + dt * 2.2) : 0; });
     for (let i = 0; i < this.count; i++) {
+      if (!this.opened(i)) continue;
       const plot = this.plots[i];
       const x = plotX(i);
       const z = plotZ(i);
       const turn = random(i, 3) * 6.28;
-      const fresh = plotField(i) < Math.floor(this.shown + 0.001) ? 1 : ease(0.5, 1, this.shown % 1);
+      const fresh = i < BEDS.length ? ease(0.1, 0.9, this.dug[i]) : plotField(i) < Math.floor(this.shown + 0.001) ? 1 : ease(0.5, 1, this.shown % 1);
       d.position.set(x, 0, z);
       d.rotation.set(0, turn, 0);
       d.scale.setScalar(Math.max(0.001, fresh * (plot.crop < 0 ? 0.92 : 1)));
@@ -279,8 +296,11 @@ export class Garden {
       const big = (1 + (plot.size - 1) * 0.55) * (1 + 0.62 * plot.over);
       const body = (0.13 + 0.87 * ease(0, 0.72, plot.age)) * (0.92 + random(i, 5) * 0.16) * (1 + 0.16 * plot.over);
       const facing = CROPS[plot.crop].id === 'sunflower' ? (random(i, 3) - 0.5) * 0.7 : LEVEL.includes(CROPS[plot.crop].id) ? (i % 2) * Math.PI : turn;
-      d.position.set(x, 0.09, z);
-      d.rotation.set(0, facing, 0);
+      // A hand is at it: it shakes, and gives a little.
+      const heave = plot.pull * plot.pull;
+      const shiver = Math.sin(this.#time * 44) * plot.pull * 0.075;
+      d.position.set(x, 0.09 + heave * 0.17, z);
+      d.rotation.set(shiver, facing, shiver * 0.8 + plot.pull * 0.05);
       d.scale.set(body / Math.sqrt(spring), body * spring, body / Math.sqrt(spring));
       d.updateMatrix();
       const far = Number(off > this.near);
@@ -298,7 +318,7 @@ export class Garden {
       const tall = plants[CROPS[plot.crop].id].tall > 0.6;
       const s = (tall ? body : 1) * fruit * breathe * (tall ? 1 + (big - 1) * 0.5 : big);
       d.scale.set(s, s * spring, s);
-      if (!tall) d.position.y = 0.09 + (ripe && plot.luck ? Math.abs(Math.sin(this.#time * 2 + i)) * 0.05 : 0);
+      if (!tall) d.position.y = 0.09 + heave * 0.17 + (ripe && plot.luck ? Math.abs(Math.sin(this.#time * 2 + i)) * 0.05 : 0);
       d.updateMatrix();
       if (shade) shade.fruit = SPARE[i * 2 + 1].copy(d.matrix);
       if (!seen) continue;
@@ -320,11 +340,13 @@ export class Garden {
 
     let wild = 0;
     FIELDS.forEach(([fx, fz], f) => {
-      const left = 1 - ease(0, 0.75, this.shown - f);
-      if (left <= 0) return;
+      const clear = f ? 1 - ease(0, 0.75, this.shown - f) : Number(this.next >= 0);
+      if (clear <= 0) return;
       for (let i = 0; i < WEEDS; i++) {
         const n = f * 100 + i;
         d.position.set(fx + (random(n, 21) - 0.5) * FIELD * 1.9, -0.02, fz + (random(n, 22) - 0.5) * FIELD * 1.9);
+        const left = f ? clear : 1 - this.#dugAt(d.position.x, d.position.z);
+        if (left <= 0.01) continue;
         d.rotation.set(0, random(n, 23) * 6, 0);
         d.scale.setScalar(left * (0.75 + random(n, 24) * 0.6));
         d.updateMatrix();
@@ -332,6 +354,14 @@ export class Garden {
       }
     });
     this.weeds.done(wild);
+  }
+
+  // How far the nearest bed of the first field is dug.
+  #dugAt(x, z) {
+    let best = 0;
+    let near = Infinity;
+    for (const i of BEDS) { const d = Math.hypot(plotX(i) - x, plotZ(i) - z); if (d < near) { near = d; best = i; } }
+    return best === this.staked ? 1 : this.dug[best];
   }
 
   save() { return this.plots.map(({ crop, age, wet, luck, size, left, over, part, marks }) => [crop, Math.round(age * 1000) / 1000, Number(wet), luck, Math.round(size * 100) / 100, left, Math.round(over * 100) / 100, part, marks]); }

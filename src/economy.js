@@ -5,7 +5,7 @@ import { tune } from './tuning.js';
 // packet: to unlock. seed: each planting. pays: at the truck; the stand pays STAND times as much.
 // time: seconds to grow. again: seconds until it bears once more, for plants that are picked TIMES times.
 export const CROPS = [
-  { id: 'carrot', name: 'Carrot', many: 'carrots', packet: 0, seed: 0, pays: 5, time: 11 },
+  { id: 'carrot', name: 'Carrot', many: 'carrots', packet: 0, seed: 0, pays: 5, time: 14 },
   { id: 'strawberry', name: 'Strawberry', many: 'strawberries', packet: 80, seed: 12, pays: 11, time: 18, again: 9 },
   { id: 'corn', name: 'Corn', many: 'corn', packet: 600, seed: 14, pays: 42, time: 22 },
   { id: 'tomato', name: 'Tomato', many: 'tomatoes', packet: 7500, seed: 130, pays: 105, time: 26, again: 12 },
@@ -225,7 +225,8 @@ export const WAKES = [1000, 50000, 1500000, 60000000];
 export const VALLEY = 100; // people to get to know
 
 export const newGame = () => ({
-  money: 20, earned: 0, time: 0, picked: 0, served: 0, lucky: 0, known: 0, visits: 0,
+  beds: 1, // dug so far in the first field, see BEDS
+  money: 0, earned: 0, time: 0, picked: 0, served: 0, lucky: 0, known: 0, visits: 0,
   seeds: 1, seed: 0, fields: 1, stand: false, jobs: { keeper: 0, waterer: 0, picker: 0, planter: 0 },
   supplies: { boots: 0, reach: 0, soil: 0, tune: 0 }, barn: 0, robots: 0, shop: 0, folk: [],
   // Dishes on their way, dishes on the table, how many of each were ever made, and the dish of the day.
@@ -262,6 +263,19 @@ export const ready = (game) => game.parts === PARTS.length && crew(game) && (fre
 // Every farm that wakes shares its seed: crops grow this much faster.
 export const pace = (game) => 1 + 0.08 * game.debt.won;
 
+// The first field is dug one bed at a time, in this order, from the corner by the gate outwards. The price of each.
+export const BEDS = [12, 13, 8, 9, 14, 10, 4, 5, 6, 15, 11, 7, 0, 1, 2, 3];
+const BED_PRICES = [0, 4, 6, 10, 10, 15, 15, 20, 20, 25, 25, 30, 30, 35, 35, 40];
+export const bedPrice = (game) => (game.fields > 1 ? null : BED_PRICES[game.beds] ?? null);
+
+// The catalogue starts small: each page turns up once there is a use for it.
+export const turnedUp = (game, page) => ({
+  seeds: game.stand, ranch: game.stand, cart: game.seeds > 1, help: game.seeds > 1, kitchen: game.barn > 1,
+  machines: game.fields > 1 || game.debt.won > 0 || game.barn > 0 || game.machines.sprinkler + game.machines.tractor > 0,
+  animals: game.debt.won > 0 || game.animals.length > 0 || Boolean(game.nest),
+  balloon: game.debt.won > 0 || game.parts > 0,
+})[page];
+
 // Everything for sale, in the order the catalogue shows it. `price` is null once there is no more to buy.
 export function offers(game) {
   const list = [];
@@ -295,7 +309,7 @@ export function offers(game) {
   list.push({ page: 'ranch', id: 'stand', name: 'Roadside stand', about: `People pay ${STAND} times what the truck does.`, price: game.stand ? null : STAND_PRICE });
   const shop = SHOPS[game.shop] ?? SHOPS.at(-1);
   list.push({ page: 'ranch', id: 'shop', picture: `shop${Math.min(3, game.shop + 1)}`, name: shop.name, about: shop.about, count: game.shop, most: SHOPS.length, price: SHOPS[game.shop]?.price ?? null, locked: !game.stand, why: 'Fix the stand first' });
-  list.push({ page: 'ranch', id: 'field', name: 'Clear a field', about: 'Room for 16 more plants.', count: game.fields, most: FIELD_PRICES.length, price: FIELD_PRICES[game.fields] ?? null });
+  list.push({ page: 'ranch', id: 'field', name: 'Clear a field', about: 'Room for 16 more plants.', count: game.fields, most: FIELD_PRICES.length, price: FIELD_PRICES[game.fields] ?? null, locked: bedPrice(game) !== null, why: 'Dig every bed first' });
   const barn = BARNS[game.barn] ?? BARNS[1];
   list.push({ page: 'machines', id: 'barn', picture: `barn${Math.min(2, game.barn + 1)}`, name: game.barn < 2 ? barn.name : 'The factory', about: barn.about, count: game.barn, most: 2, price: BARNS[game.barn]?.price ?? null, locked: !game.stand, why: 'Fix the stand first' });
   const next = game.robots;
@@ -362,6 +376,7 @@ export const known = (game) => CROPS.map((_, i) => i).filter((i) => (isFruit(i) 
 
 // One picked thing. `size` is 1 for an ordinary one.
 export function roll(game, rainbow) {
+  if (!game.stand) return 0; // plain ones first, so that each new bed is earned
   if (++game.ripened === 24) return 1; // the first golden one is a promise
   const lucky = tune.luck * supply(game, 'soil') * (has(game, 'bloom') ? 2 : 1);
   const pick = Math.random();

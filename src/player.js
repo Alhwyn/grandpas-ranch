@@ -15,6 +15,7 @@ export class Player {
   pitch = 0;
   grounded = true;
   obstacles = []; // { x, z, r }
+  onStep = () => {}; // hears every footfall
   #bob = 0;
   #kick = new THREE.Vector2();
   #shake = 0;
@@ -77,7 +78,9 @@ export class Player {
     if (this.grounded) {
       p.y = floor;
       v.y = 0;
+      const before = Math.floor(this.#bob / Math.PI);
       this.#bob += Math.hypot(v.x, v.z) * dt * 1.7;
+      if (Math.floor(this.#bob / Math.PI) !== before) this.onStep();
     }
   }
 

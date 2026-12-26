@@ -1,6 +1,6 @@
 // The sky, the weather, the ground, the grass and everything that stands around the ranch.
 import * as THREE from 'three';
-import { FIELDS, FIELD, HOUSE, BARN, MILL, STAND, TRUCK, MAILBOX, HILL, ROAD, FARMS, FARM, height, heightGLSL, pathGLSL, wild, random, GATE, CART, TREE } from './place.js';
+import { FIELDS, FIELD, ROWS, GAP, HOUSE, BARN, MILL, STAND, TRUCK, MAILBOX, HILL, ROAD, FARMS, FARM, height, heightGLSL, pathGLSL, wild, random, GATE, CART, TREE } from './place.js';
 import { LOOK, glsl, hazeGLSL, noiseGLSL } from './look.js';
 import { tune } from './tuning.js';
 import { cabin, sign, cloud, reflect, mesh, trees, props, leafMaterial, wind, Scatter } from './models.js';
@@ -77,6 +77,7 @@ const skyShader = {
 
 const landColorGLSL = `
 uniform float uOpen[${FIELDS.length}];
+uniform float uBeds[${ROWS * ROWS}]; // of the first field, which is dug bed by bed
 uniform float uSnow;
 ${heightGLSL}
 ${pathGLSL}
@@ -86,7 +87,21 @@ float pathAt(vec2 p) { return 1.0 - smoothstep(0.9, 1.5, pathDistance(p) + noise
 // How much a spot is dug, and how much it has gone wild.
 vec2 fieldAt(vec2 p) {
   vec2 found = vec2(0.0);
-  ${FIELDS.map(([x, z], i) => `{ float d = max(abs(p.x - ${x.toFixed(1)}), abs(p.y - ${z.toFixed(1)})) - ${FIELD.toFixed(1)}; float in_ = 1.0 - smoothstep(-0.25, 0.15, d + noise2(p * 2.1) * 0.35 - 0.17); found += vec2(uOpen[${i}], 1.0 - uOpen[${i}]) * in_; }`).join('\n  ')}
+  ${FIELDS.map(([x, z], i) => (i ? '' : `{
+    vec2 at = p - vec2(${x.toFixed(1)}, ${z.toFixed(1)});
+    if (max(abs(at.x), abs(at.y)) < ${(FIELD + 0.6).toFixed(1)}) {
+      float dug = 0.0;
+      for (int k = 0; k < ${ROWS * ROWS}; k++) {
+        vec2 bed = (vec2(float(k % ${ROWS}), float(k / ${ROWS})) - ${((ROWS - 1) / 2).toFixed(1)}) * ${GAP.toFixed(2)};
+        float d = max(abs(at.x - bed.x), abs(at.y - bed.y)) - ${(GAP / 2 + 0.3).toFixed(2)};
+        dug = max(dug, uBeds[k] * (1.0 - smoothstep(-0.25, 0.15, d + noise2(p * 2.1) * 0.35 - 0.17)));
+      }
+      float d = max(abs(at.x), abs(at.y)) - ${FIELD.toFixed(1)};
+      float in_ = 1.0 - smoothstep(-0.25, 0.15, d + noise2(p * 2.1) * 0.35 - 0.17);
+      found += vec2(dug, max(0.0, in_ - dug));
+    }
+  }`)).join('')}
+  ${FIELDS.map(([x, z], i) => !i ? '' : `{ float d = max(abs(p.x - ${x.toFixed(1)}), abs(p.y - ${z.toFixed(1)})) - ${FIELD.toFixed(1)}; float in_ = 1.0 - smoothstep(-0.25, 0.15, d + noise2(p * 2.1) * 0.35 - 0.17); found += vec2(uOpen[${i}], 1.0 - uOpen[${i}]) * in_; }`).join('\n  ')}
   return found;
 }
 vec3 landColor(vec2 p) {
@@ -147,6 +162,7 @@ const CLOUDS = 13;
 const DROPS = 1400;
 
 export class World {
+  beds = { value: Array(ROWS * ROWS).fill(0) }; // the same for each bed of the first field
   open = { value: FIELDS.map(() => 0) }; // 0 while a field is wild, 1 once cleared
   free = { value: FARMS.map(() => 0) }; // 1 once a neighboring farm is home
   turning = 1; // the windmill
@@ -231,7 +247,7 @@ export class World {
       return target;
     };
     const brush = (result) => new THREE.ShaderMaterial({
-      uniforms: { uOpen: this.open, uFree: this.free, uSnow: { value: 0 } }, depthTest: false, depthWrite: false,
+      uniforms: { uOpen: this.open, uBeds: this.beds, uFree: this.free, uSnow: { value: 0 } }, depthTest: false, depthWrite: false,
       vertexShader: 'varying vec2 vAt; void main() { vAt = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `varying vec2 vAt;\n${landColorGLSL}\n${lawnGLSL}\nvoid main() { vec2 p = (vAt - 0.5) * ${MAP.size.toFixed(1)} + vec2(${MAP.x.toFixed(1)}, ${MAP.z.toFixed(1)}); gl_FragColor = ${result}; }`,
     });
@@ -244,7 +260,7 @@ export class World {
 
   // Paints the map again once a field is cleared or a farm comes home; every few frames while it is still changing.
   #repaint() {
-    const now = [...this.open.value, ...this.free.value].map((v) => v.toFixed(2)).join();
+    const now = [...this.open.value, ...this.beds.value, ...this.free.value].map((v) => v.toFixed(2)).join();
     if (now === this.painted || (this.painted && this.#frames % 5)) return;
     this.painted = now;
     const { renderer } = this;
@@ -268,6 +284,7 @@ export class World {
     const material = new THREE.MeshLambertMaterial();
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uOpen = this.open;
+      shader.uniforms.uBeds = this.beds;
       shader.uniforms.uFree = this.free;
       Object.assign(shader.uniforms, { uSnow: this.white, uLand: this.land, uLawn: this.lawn });
       shader.vertexShader = shader.vertexShader
@@ -443,7 +460,7 @@ export class World {
     this.tall = { value: 1 };
     const material = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     material.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, { uOpen: this.open, uFree: this.free, uSnow: this.white, uLand: this.land, uLawn: this.lawn, uCentre: this.centre, uTime: wind, uHeight: this.tall });
+      Object.assign(shader.uniforms, { uOpen: this.open, uBeds: this.beds, uFree: this.free, uSnow: this.white, uLand: this.land, uLawn: this.lawn, uCentre: this.centre, uTime: wind, uHeight: this.tall });
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>\nattribute vec4 spot;\nuniform vec2 uCentre;\nuniform float uHeight;\nuniform float uTime;\nvarying vec3 vGrass;\n${landColorGLSL}\n${landMapGLSL}\n${lawnGLSL}`)
         .replace('#include <begin_vertex>', `

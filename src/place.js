@@ -56,7 +56,7 @@ float landHeight(vec2 p) {
 const PATHS = [
   [0, 15, 0, -46], [0, 7, 15, 5.4], [0, 14, -9, 15.5], [0, -8.5, 13, -7], [0, -8.5, -16, -7.5],
 ];
-function pathDistance(x, z) {
+export function pathDistance(x, z) {
   let near = 1e5;
   for (const [ax, az, bx, bz] of PATHS) {
     const t = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)));

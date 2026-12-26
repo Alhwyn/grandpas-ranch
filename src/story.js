@@ -1,5 +1,5 @@
 // Grandpa's letters, and what to do next.
-import { ready, crew, freed, BILL, PARTS, JOBS } from './economy.js';
+import { STAND_PRICE, ready, crew, freed, BILL, PARTS, JOBS } from './economy.js';
 
 // The pages of the book, told by you. Each `lines` entry is one click; `scene` names what stands on the page (src/intro.js).
 export const TALE = [
@@ -67,21 +67,24 @@ export const SKY = [
 export const SKY_BOTH = [...SKY.slice(0, 5), 'It was this. And whoever is standing next to you.', 'Is that the tax man? Well. There is room.', SKY[7]];
 
 // Which letters have arrived.
-export const mail = (game) => (game.parts > 0 ? 3 + game.parts : crew(game) || game.jobs.keeper + game.jobs.waterer + game.jobs.picker + game.jobs.planter > 0 ? 3 : game.stand ? 2 : 1);
+export const mail = (game) => (game.parts > 0 ? 3 + game.parts : crew(game) || game.jobs.keeper + game.jobs.waterer + game.jobs.picker + game.jobs.planter > 0 ? 3 : game.stand ? 2 : game.beds > 3 || game.fields > 1 ? 1 : 0);
 
 // The first minutes, one thing at a time. `at` points the way.
 const FIRST = [
-  { text: 'Plant carrots in the soil', of: 6, done: (g, s) => s.planted, at: 'field' },
-  { text: 'Water them so they grow faster', of: 6, done: (g, s) => s.watered, at: 'field' },
-  { text: 'Pick the ripe carrots', of: 6, done: (g) => g.picked, at: 'field' },
-  { text: 'Sell them at the old truck', of: 1, done: (g) => Number(g.earned > 0), at: 'truck' },
-  { text: 'See what the man with the desk wants', of: 1, done: (g) => g.debt.heard, at: 'gate' },
-  { text: 'Leave a ripe one until it is full grown, then pick it', of: 1, done: (g) => g.full, at: 'field' },
-  { text: 'Save up to fix the roadside stand', of: 1, done: (g) => Number(g.stand), at: 'stand' },
+  { text: 'Plant one carrot', of: 1, done: (g, s) => s.planted, at: 'bed' },
+  { text: 'Your carrot is growing', of: 1, done: (g, s) => (g.picked ? 1 : s.grown), at: 'bed', bar: true },
+  { text: 'It is ready. Pull it up!', of: 1, done: (g) => g.picked, at: 'bed' },
+  { text: 'Sell it at the old truck', of: 1, done: (g) => Number(g.earned > 0), at: 'truck' },
+  { text: 'Dig a second bed', of: 2, done: (g) => g.beds, at: 'next' },
+  { text: 'Plant more and water it, to grow twice as fast', of: 1, done: (g, s) => s.watered, at: 'bed' },
+  { text: 'Grow, sell, and dig more beds', of: 4, done: (g) => g.beds, at: 'next' },
+  { text: 'Leave a ripe carrot until it is huge. It sells for three times as much', of: 1, done: (g) => g.full },
+  { text: 'Save up to fix the roadside stand', of: 1, done: (g) => Number(g.stand), at: 'stand', price: STAND_PRICE },
   { text: 'Fill the stand with your crops', of: 1, done: (g, s) => Number(s.stocked > 0 || g.served > 0), at: 'stand' },
   { text: 'Serve your first neighbors', of: 5, done: (g) => g.served, at: 'stand' },
-  { text: 'Earn $1,000 in all, and Nora\'s farm wakes up', of: 1, done: (g) => g.debt.won },
   { text: 'Buy a new kind of seed', of: 1, done: (g) => g.seeds - 1 },
+  { text: 'See what the man with the desk wants', of: 1, done: (g) => g.debt.heard, at: 'gate' },
+  { text: 'Earn $1,000 in all, and Nora\'s farm wakes up', of: 1, done: (g) => g.debt.won },
   { text: 'Plant a fruit from the seed cart', of: 1, done: (g) => g.fruited, at: 'cart' },
   { text: 'Hire someone to help you', of: 1, done: (g) => Object.values(g.jobs).reduce((a, b) => a + b, 0) },
   { text: 'See what is on the hill', of: 1, done: (g, s) => Number(s.hill || g.parts > 0), at: 'hill' },
@@ -92,7 +95,8 @@ export function goal(game, seen) {
   if (game.money >= BILL && !freed(game) && game.debt.heard) return { text: 'You have a billion dollars. Pay Mr. Pinch', have: 1, of: 1, at: 'gate' };
   while (game.step < FIRST.length && FIRST[game.step].done(game, seen) >= FIRST[game.step].of) game.step++;
   const first = FIRST[game.step];
-  if (first) return { text: first.text, have: Math.min(first.of, first.done(game, seen)), of: first.of, at: first.at };
+  if (first?.price) return { text: first.text, have: game.money, of: first.price, money: true, at: first.at };
+  if (first) return { text: first.text, have: Math.min(first.of, first.done(game, seen)), of: first.of, at: first.at, bar: first.bar };
   if (game.flown) return { text: 'Nothing you have to do', have: 1, of: 1 };
   if (ready(game)) return { text: 'Your balloon is waiting on the hill', have: 1, of: 1, at: 'hill' };
   const part = PARTS[game.parts];

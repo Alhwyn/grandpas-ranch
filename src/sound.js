@@ -1,0 +1,150 @@
+// The sounds: real recordings cut by art/sounds.py, played with a little variation so no two are quite the same.
+import { settings } from './settings.js';
+
+const files = import.meta.glob('./sound/*.mp3', { query: '?url', import: 'default', eager: true });
+const LOOPS = ['day', 'rain'];
+const EDGE = 0.1; // seconds at each end of a loop that are only there to spare its seam
+const any = (list) => list[Math.floor(Math.random() * list.length)];
+
+async function bytes(url) {
+  // The one-file build carries its files as data addresses, which some hosts will not fetch.
+  if (url.startsWith('data:')) return Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0)).buffer;
+  return (await fetch(url)).arrayBuffer();
+}
+
+export class Sound {
+  #takes = {}; // name: decoded takes
+  #last = {};
+  #recent = 0;
+
+  resume() {
+    if (!this.context) {
+      this.context = new AudioContext();
+      this.master = new GainNode(this.context, { gain: settings.volume });
+      this.master.connect(new DynamicsCompressorNode(this.context, { threshold: -14, ratio: 3 })).connect(this.context.destination);
+      this.tunes = new GainNode(this.context, { gain: settings.music });
+      this.tunes.connect(this.master);
+      this.#load();
+    }
+    this.context.resume().catch(() => {});
+  }
+
+  #load() {
+    for (const [path, url] of Object.entries(files)) {
+      const name = path.match(/([^/]+)\.mp3$/)[1];
+      bytes(url).then((data) => this.context.decodeAudioData(data)).then((take) => {
+        if (LOOPS.includes(name)) this.#loop(name, take);
+        else (this.#takes[name.replace(/-\d+$/, '')] ??= []).push(take);
+      }).catch((error) => console.warn(`No sound for ${name}`, error));
+    }
+  }
+
+  #loop(name, buffer) {
+    const gain = this[name] = new GainNode(this.context, { gain: 0 });
+    const source = new AudioBufferSourceNode(this.context, { buffer, loop: true, loopStart: EDGE, loopEnd: buffer.duration - EDGE });
+    source.connect(gain).connect(this.master);
+    source.start();
+    if (name === 'day') gain.gain.setTargetAtTime(0.5, this.context.currentTime, 1.5);
+  }
+
+  suspend() { this.context?.suspend().catch(() => {}); }
+
+  setVolume() {
+    if (!this.master) return;
+    this.master.gain.value = settings.volume;
+  }
+
+  update(dt) { this.#recent = Math.max(0, this.#recent - dt * 24); }
+
+  // Plays one take, never the same twice in a row. `vary` is how far the speed may drift.
+  play(name, { volume = 1, rate = 1, vary = 0.06, delay = 0, to = this.master } = {}) {
+    const takes = this.#takes[name];
+    if (!takes) return null;
+    const take = takes.length > 1 ? any(takes.filter((t) => t !== this.#last[name])) : takes[0];
+    this.#last[name] = take;
+    const source = new AudioBufferSourceNode(this.context, { buffer: take, playbackRate: rate * (1 + (Math.random() - 0.5) * 2 * vary) });
+    source.connect(new GainNode(this.context, { gain: volume })).connect(to);
+    source.start(this.context.currentTime + delay);
+    return source;
+  }
+
+  // ---- The field ----
+
+  plant() { this.play('plant', { volume: 0.8 }); }
+  dig() { this.play('plant', { volume: 1.3, rate: 0.85 }); this.play('tear', { volume: 0.7, rate: 0.75, delay: 0.12 }); }
+  water() { this.play('splash', { volume: 0.8 }); }
+  // A hand closes round the leaves and pulls.
+  grab() { this.play('grab', { volume: 0.7 }); }
+  // It comes away: out of the earth with its roots, or off the stem. A bigger one sounds deeper.
+  pick(root, grown = 0) {
+    const rate = 1.08 - grown * 0.22;
+    if (root) this.play('tear', { volume: 1 + grown * 0.3, rate });
+    else this.play('grab', { volume: 1.2, rate });
+    this.play('pop', { volume: root ? 0.7 : 0.9, rate, delay: root ? 0.05 : 0.02 });
+  }
+  // It lands in the basket.
+  drop(grown = 0) { if (this.#allow()) this.play('drop', { volume: 0.75, rate: 1.1 - grown * 0.25, vary: 0.1 }); }
+  ripe() { this.play('grab', { volume: 0.5, rate: 1.25 }); this.play('chime', { volume: 0.22, rate: 1.3 }); }
+  tug() { this.grab(); this.play('tear', { volume: 0.7, rate: 0.7, delay: 0.05 }); }
+  giant() { this.play('tear', { volume: 1.4, rate: 0.55 }); this.play('thump', { volume: 0.9, rate: 0.8, delay: 0.1 }); this.lucky(2); }
+  lucky(level) { this.play('chime', { volume: 0.45 + level * 0.2, rate: 1 + level * 0.06, vary: 0.02 }); }
+  glint(step) { this.play('chime', { volume: 0.16, rate: 0.9 + (step % 8) * 0.07 }); }
+  // Quiets the guitar while something loud goes on.
+  hush(quiet) { this.tunes?.gain.setTargetAtTime(quiet ? 0 : settings.music, this.context.currentTime, 0.35); }
+  step(path) { this.play(path ? 'path' : 'step', { volume: 0.42, vary: 0.1 }); }
+
+  // ---- Weather ----
+
+  raining(amount) {
+    if (!this.rain) return;
+    this.rain.gain.setTargetAtTime(amount * 0.9, this.context.currentTime, 0.8);
+    this.day?.gain.setTargetAtTime(0.5 * (1 - Math.min(1, amount) * 0.7), this.context.currentTime, 2);
+  }
+  // Louder and sooner the closer it hit.
+  thunder(far) { this.play('thunder', { volume: Math.max(0.2, 1.2 - far / 70), rate: far < 22 ? 1.1 : 0.85, delay: Math.min(1.4, far / 60) }); }
+  star() { this.play('chime', { volume: 0.7, rate: 0.8 }); }
+  ice() { this.play('chime', { volume: 0.4, rate: 1.5 }); }
+  bird() { this.play('bird', { volume: 0.5 + Math.random() * 0.5, vary: 0.08 }); }
+
+  // ---- Everything else ----
+
+  stamp() { this.play('stamp'); this.play('thump', { volume: 0.5 }); }
+  plop() { this.play('pop', { volume: 1.1, rate: 0.8 }); }
+  // What an animal says. A rabbit only rustles, and a dragon breathes out.
+  call(kind) {
+    if (kind === 'rabbit') this.play('grab', { volume: 0.7, rate: 1.3 });
+    else if (kind === 'dragon') { this.play('fire', { volume: 0.5, rate: 1.5 }); this.play('pig', { volume: 0.5, rate: 0.6 }); }
+    else this.play(kind, { volume: kind === 'hen' ? 1.6 : 1 });
+  }
+  bell() { for (const delay of [0, 0.28, 0.56]) this.play('bell', { delay, vary: 0.01 }); }
+  home() { this.play('cheer', { vary: 0 }); this.play('chime', { volume: 0.5, delay: 0.5 }); }
+  bought() { this.play('coins'); this.play('stamp', { volume: 0.4, delay: 0.08 }); }
+  till() { this.play('coins', { volume: 1.1 }); }
+  coin() { if (this.#allow()) this.play('coin'); }
+  burner() { this.play('fire', { volume: 1.2 }); }
+  no() { this.play('no'); }
+  page() { this.play('page', { volume: 0.8 }); }
+  click() { this.play('drop', { volume: 0.5, rate: 1.3 }); }
+
+  free() { return this.#allow(); }
+  // A few sounds a moment is plenty when the whole crew is busy.
+  #allow() { return this.#recent < 5 && Boolean(++this.#recent); }
+}
+
+// Two guitar tunes, taking turns, with room in between to hear the birds.
+const TUNES = ['morning', 'porch'];
+const REST = [14, 30]; // seconds
+
+export class Music {
+  #next = 0;
+  #wait = 2.5;
+
+  update(dt, sound) {
+    this.#wait -= dt;
+    if (this.#wait > 0) return;
+    const playing = sound.play(TUNES[this.#next % TUNES.length], { vary: 0, volume: 1.6, to: sound.tunes });
+    if (!playing) { this.#wait = 0.5; return; } // still being read
+    this.#next++;
+    this.#wait = playing.buffer.duration + REST[0] + Math.random() * (REST[1] - REST[0]);
+  }
+}

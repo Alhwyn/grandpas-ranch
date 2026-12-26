@@ -26,3 +26,16 @@ A first-person browser game: inherit a ranch, grow and sell crops, open a stand,
 - `src/beast.js` draws an animal: one skin over bones, with real fur near by; `art/animals.py` models the seven, `art/beast.py` has the tools for it, `art/nest.py` makes the nest and eggs
 - `src/weather.js` has the wild weather, `MARKS` in `src/economy.js` what it does to prices
 - `src/pace.js` keeps the frame rate up; `art/lighter.py` makes the light versions of finished models, run it again after changing one it lists
+
+## Sounds
+
+`src/sound.js` plays the recordings in `src/sound/`. `art/sounds.py` cuts them from two free libraries, and plays the two guitar tunes note by note.
+
+- "Oculus Audio Pack 01" by Oculus VR, LLC (https://developers.meta.com/vr/downloads/package/oculus-audio-pack-1/), licensed under CC BY 4.0. Trimmed, filtered and mixed: leaves, footsteps, water, wind and birds, rain, some coins, animals, chimes and guitar flourishes. The credit in the settings menu has to stay.
+- Nylon guitar notes from Meta Open Sound (https://github.com/facebookincubator/meta-open-sound), CC0.
+- Mud, coins, books, bells and thunder from CC0 packs, some by Kenney, gathered in https://github.com/robj1925/free-sfx-library.
+- The cow is a sheep played slowly, since no free cow turned up.
+
+## The first field
+
+It opens one bed at a time: `BEDS` and `BED_PRICES` in `src/economy.js`. `turnedUp` there says when each page of the catalogue appears, and `FIRST` in `src/story.js` holds the first goals.

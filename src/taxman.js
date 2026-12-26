@@ -114,7 +114,8 @@ export class TaxMan {
     const { person, game } = this;
     const { debt } = game;
     if (this.state === 'away') {
-      if (game.flown || debt.heard || !game.earned || (this.wait -= dt) > 0) return;
+      // Not before there is a stand and something new to grow: one thing at a time.
+      if (game.flown || debt.heard || !game.stand || (game.seeds < 2 && game.earned < 1000) || (this.wait -= dt) > 0) return;
       this.state = 'coming';
       person.position.set(ROAD, 0, 30);
       person.visible = true;

@@ -491,7 +491,7 @@ export class Story {
     field.luck[k] = luck;
     field.pop[k] = 1;
     this.bits.burst(x, TOP + high, z, 15, { color: tone(color), size: 0.06, speed: 3.6, lift: 1.6, float: 0.55, span: 1.1 });
-    this.sound.chain(k + luck * 3);
+    this.sound.glint(k + luck * 3);
   }
 
   _bloom(sheet) {
