@@ -112,7 +112,7 @@ def hoof(b, bone, at, r, high, color, split=0.12):
         b.add(bone, finish(make('hoof', *loft(rows)), lambda p, n: linear(color) * (0.8 + 0.5 * p[1] / high + 0.12 * wobble(p, 60, 1)), 0.55, 0.3))
 
 
-def leaf_ear(b, side, root, tip, wide, front, back_color, inside_color, fur=0.006, deep=0.55, droop=0.0, tag=None):
+def leaf_ear(b, side, root, tip, wide, front, back_color, inside_color, fur=0.006, deep=0.55, droop=0.0, point=3.2):
     """A cupped ear from `root` to `tip`, open towards `front`."""
     root, tip, front = (np.array((side * v[0], v[1], v[2]), float) for v in (root, tip, front))
     along = tip - root
@@ -121,7 +121,7 @@ def leaf_ear(b, side, root, tip, wide, front, back_color, inside_color, fur=0.00
     across = np.cross(along / np.linalg.norm(along), front)
     rows = []
     for t in np.linspace(0, 1, 12):
-        w = wide * (0.42 + 0.58 * math.sin(min(1, t * 1.7) * math.pi / 2)) * (1 - t ** 3.2) ** 0.62 + 0.002
+        w = wide * (0.42 + 0.58 * math.sin(min(1, t * 1.7) * math.pi / 2)) * (1 - t ** point) ** 0.62 + 0.002
         c = root + along * t + np.array((0, -droop * t * t, 0))
         cup = [(math.cos(a), math.sin(a)) for a in np.linspace(math.radians(165), math.radians(375), 10)]
         d = w * deep * (1.25 - t * 0.6)
@@ -602,6 +602,6 @@ def dragon():
 
 
 ALL = {'rabbit': rabbit, 'cow': cow, 'sheep': sheep, 'pig': pig, 'hen': hen, 'duck': duck, 'dragon': dragon}
-only = sys.argv[3:] or list(ALL)
-for one in only:
-    ALL[one]().save(sys.argv[1])
+if __name__ == '__main__':
+    for one in sys.argv[3:] or list(ALL):
+        ALL[one]().save(sys.argv[1])

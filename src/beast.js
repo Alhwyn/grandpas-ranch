@@ -11,7 +11,7 @@ const NEAR = 3.6, AFAR = 9.5; // metres
 export const fur = { reach: 1 }; // less on slower computers, see src/pace.js
 
 // How fine the fur is, in hairs per metre, and what share of the skin it covers.
-const FUR = { sheep: { hairs: 210 }, cow: { hairs: 380 }, pig: { hairs: 420, cover: 0.22 }, hen: { hairs: 250 }, duck: { hairs: 270 } };
+const FUR = { sheep: { hairs: 210 }, cow: { hairs: 380 }, pig: { hairs: 420, cover: 0.22 }, hen: { hairs: 250 }, duck: { hairs: 270 }, rooster: { hairs: 260 }, horse: { hairs: 420 }, goat: { hairs: 420 }, dog: { hairs: 430 }, cat: { hairs: 640 } };
 
 const furs = new Map();
 function furMaterial(longest, { hairs = 470, cover = 1 }) {

@@ -1,5 +1,6 @@
 // Reads the models made in Blender: the hands from A Million Trees, and the ones from art/*.py.
 import * as THREE from 'three';
+import { restore } from './squeeze.js';
 
 const files = import.meta.glob('./art/*.bin', { query: '?url', import: 'default', eager: true });
 const HANDS = 1.3; // metres that the older files cover each way; newer ones carry their own
@@ -9,7 +10,9 @@ async function bytes(url) {
   if (url.startsWith('data:')) {
     const data = Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0));
     // It also packs them, see single.mjs. The third byte of a plain file is always 0.
-    return data[2] ? new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : data.buffer;
+    if (!data[2]) return data.buffer;
+    const opened = await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    return restore(new Uint8Array(opened)).buffer;
   }
   const answer = await fetch(url);
   if (!answer.ok) throw new Error(`Could not load ${url}`);

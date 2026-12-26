@@ -458,6 +458,7 @@ function cooking(dt) {
   const best = kitchen.best(stock);
   if (best) cook(best.id, best.items);
 }
+let crowed = 0; // seconds left of the rooster's wake-up call
 const pets = new Pets(scene, game, garden, {
   hatched(id, egg) {
     const { name, kind, about } = ANIMALS.find((one) => one.id === id);
@@ -489,6 +490,22 @@ const pets = new Pets(scene, game, garden, {
     game.bag[id] = (game.bag[id] ?? 0) + 1;
     bits.burst(pet.position.x, 0.2, pet.position.z, 9, { color: colors.soil, size: 0.05, speed: 3, lift: 1.2 });
     toast(`${petName(pet.who)} scratched up a ${name.toLowerCase()} seed`, 'friend');
+  },
+  // Everyone looks up, and gets on with it.
+  crow(pet) {
+    if (near(pet.position, 45)) sound.call('rooster');
+    if (!team.workers.length) return;
+    crowed = 30;
+    for (const w of team.workers) puffs.burst(w.position.x, w.position.y + 2, w.position.z, 2, { color: colors.gold, size: 0.16, speed: 1.2, lift: 1.4, float: 0.95, span: 0.7 });
+    if (near(pet.position, 30)) toast(`${petName('rooster')} crows, and everyone works twice as fast`, 'friend', 4);
+  },
+  fetch(pet) {
+    if (near(pet.position, 40)) sound.call('dog');
+    if (game.stand) visitors.crowd(3);
+  },
+  butt(pet, i) {
+    if (near(pet.position, 16)) { sound.call('goat'); sound.knock(); }
+    bits.burst(plotX(i), 0.6, plotZ(i), 10, { color: colors.leaf, size: 0.05, speed: 3.2, lift: 1.4, float: 0.4 });
   },
   petted(pet) {
     sound.call(pet.who);
@@ -572,6 +589,11 @@ const HOLD = () => ({ keyboard: 'Hold E', pad: 'Hold A', touch: 'Hold Use' }[inp
 function look() {
   if (flight) return { kind: 'burner', text: `${KEY()}: fire the burner` };
   if (tractor.riding) return { kind: 'hop', text: riding() };
+  if (pets.ridden) {
+    // From the saddle you can still sell, serve and pay.
+    const there = atPlace(player.position.x, player.position.z);
+    return there && !['none', 'fly', 'fix'].includes(there.kind) ? there : { kind: 'dismount', text: `${KEY()}: get off ${petName('horse')}` };
+  }
   if (tractor.near(player.position)) return { kind: 'climb', text: `${KEY()}: drive the tractor` };
   camera.getWorldDirection(direction);
   const { x, z } = player.position;
@@ -605,8 +627,16 @@ function look() {
     const short_ = name.split(',')[0];
     return folk.hired(friend) ? { kind: 'chat', index: friend, text: `${KEY()}: talk to ${short_}` } : { kind: 'chat', index: friend, text: game.money >= price ? `${KEY()}: hire ${short_} for $${number(price)}` : `${short_} will work for you for $${number(price)}` };
   }
+  const there = atPlace(x, z);
+  if (there && there.kind !== 'none') return there;
   const pet = pets.near(player.position);
+  if (pet?.who === 'horse' && pet.grown >= 1) return { kind: 'ride', index: pet, text: `${KEY()}: ride ${petName('horse')}` };
   if (pet && pet.cheer <= 0) return { kind: 'pat', index: pet, text: `${KEY()}: pat ${petName(pet.who)}` };
+  return there;
+}
+
+// What there is to do where the player stands, at the barn, the stand, the truck and so on.
+function atPlace(x, z) {
   if (turnedUp(game, 'animals') && Math.hypot(x - NEST.x, z - NEST.z) < 2.6) return game.nest ? { kind: 'none', text: 'Something is moving in there' } : game.animals.length < ANIMALS.length ? { kind: 'nest', text: `${KEY()}: find an egg for the nest` } : null;
   if (kitchen.open && Math.hypot(x - POT.x, z - POT.z) < 3.3) return { kind: 'kitchen', text: `${KEY()}: cook something` };
   if (Math.hypot(x - DOOR.x, z - DOOR.z) < 4.2) {
@@ -712,7 +742,7 @@ function work(dt) {
 
 function act({ kind, index }) {
   wait = Math.max(wait, WORK[kind] ? 0.05 : 0.35);
-  const deed = { plant: plantAt, water: waterAt, pick: pickAt, dig, fix: () => shopFor('stand'), serve, sell, mail: readMail, bill: openBill, pay, seed: plantSeed, fly: () => { if (inflated > 0.98) takeOff(); }, balloon: () => openShop('balloon'), burner, cart: () => openShop('cart'), workshop: () => openShop('machines'), kitchen: () => openShop('kitchen'), nest: () => openShop('animals'), pat: (pet) => { pets.pat(pet); wait = 0.4; }, chat, climb, hop }[kind];
+  const deed = { plant: plantAt, water: waterAt, pick: pickAt, dig, fix: () => shopFor('stand'), serve, sell, mail: readMail, bill: openBill, pay, seed: plantSeed, fly: () => { if (inflated > 0.98) takeOff(); }, balloon: () => openShop('balloon'), burner, cart: () => openShop('cart'), workshop: () => openShop('machines'), kitchen: () => openShop('kitchen'), nest: () => openShop('animals'), pat: (pet) => { pets.pat(pet); wait = 0.4; }, chat, climb, hop, ride, dismount }[kind];
   deed?.(index);
 }
 
@@ -808,6 +838,33 @@ function sow(i) {
 
 function chat(friend) {
   if (folk.hired(friend) || game.money < FOLK.find((one) => one.id === friend.who).price) folk.talk(friend); else shopFor(friend.id);
+}
+
+// Up on the horse. It goes where you go, and jumps when you do.
+function ride(pet) {
+  pets.ridden = pet;
+  player.position.set(pet.position.x, player.position.y, pet.position.z);
+  player.yaw = pet.rotation.y - Math.PI;
+  sound.call('horse');
+  sound.tug();
+  wait = 0.5;
+}
+function dismount() {
+  pets.ridden.idle = 6;
+  pets.ridden = null;
+  player.position.x -= Math.cos(player.yaw) * 1.2;
+  player.position.z += Math.sin(player.yaw) * 1.2;
+  wait = 0.5;
+}
+function carry(dt) {
+  const { ridden: pet } = pets;
+  player.lift += ((pet ? 0.46 : 0) - player.lift) * Math.min(1, dt * 9);
+  if (!pet) return;
+  const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
+  pet.position.set(player.position.x - sin * 0.34, player.position.y, player.position.z - cos * 0.34);
+  pet.rotation.y = player.yaw + Math.PI;
+  pet.bow += (0 - pet.bow) * Math.min(1, dt * 7);
+  pet.animate(dt, Math.min(4.2, Math.hypot(player.velocity.x, player.velocity.z) * 0.38));
 }
 
 let climbed = 0;
@@ -1863,7 +1920,7 @@ let centered = null; // the seed that the row of seeds has slid to
 // What a job looks like, for the tag at the bottom.
 function pictureOf({ kind, index }) {
   const at = garden.plots[index]?.crop;
-  return { plant: CROPS[game.seed].id, seed: 'sprout', water: 'can', pick: at >= 0 ? CROPS[at].id : null, dig: 'trowel', sell: 'basket', serve: 'coin', fix: 'stand', bill: 'letter', pay: 'coin', chat: FOLK[index]?.id, pat: index?.who, nest: EGGS[0].id, kitchen: `dish-${DISHES[0].id}`, workshop: `barn${Math.max(1, game.barn)}`, cart: 'sow3', mail: 'letter', climb: 'tractor', balloon: 'burner' }[kind];
+  return { plant: CROPS[game.seed].id, seed: 'sprout', water: 'can', pick: at >= 0 ? CROPS[at].id : null, dig: 'trowel', sell: 'basket', serve: 'coin', fix: 'stand', bill: 'letter', pay: 'coin', chat: FOLK[index]?.id, pat: index?.who, nest: EGGS[0].id, kitchen: `dish-${DISHES[0].id}`, workshop: `barn${Math.max(1, game.barn)}`, cart: 'sow3', mail: 'letter', climb: 'tractor', ride: 'horse', dismount: 'horse', balloon: 'burner' }[kind];
 }
 // The tag that says what your hands would do: a key, a picture and a few words.
 function prompt(text, job) {
@@ -1948,7 +2005,7 @@ function hud(dt) {
     slot.classList.toggle('now', i === game.seed);
     slot.classList.toggle('poor', CROPS[i].seed > game.money);
   });
-  $('#seeds').hidden = Boolean(flight) || !game.woke || choices(game).length < 2;
+  $('#seeds').hidden = Boolean(flight || pets.ridden) || !game.woke || choices(game).length < 2;
   $('#seeds').classList.toggle('many', choices(game).length > 12);
   $('#seeds').classList.toggle('thumb', input.device === 'touch');
   if (centered !== game.seed) {
@@ -2099,7 +2156,7 @@ function poseHands(dt) {
   gesture = Math.max(0, gesture - dt * 4.2);
   const g = Math.sin(gesture * Math.PI);
   const sway = Math.sin(performance.now() / 700) * 0.006;
-  const show = started && !flight && !shot && !tractor.riding;
+  const show = started && !flight && !shot && !tractor.riding && !pets.ridden;
   const p = task ? Math.min(1, task.time / task.span) : 0;
   const atBed = task && ['plant', 'water', 'dig'].includes(task.kind);
   if (atBed) lastBed = task.index;
@@ -2188,7 +2245,8 @@ function simulate(dt) {
   growing(dt);
   world.turning += (Number(game.woke && sprout > 3) - world.turning) * Math.min(1, dt);
   world.valley.update(dt, game.debt.won, world.frustum);
-  team.update(dt);
+  crowed -= dt;
+  team.update(crowed > 0 ? dt * 2 : dt);
   robots.update(dt, player.position);
   cooking(dt);
   pets.update(dt, player.position);
@@ -2278,8 +2336,9 @@ function tick(dt) {
     else if (tractor.riding && !shot) tractor.drive(dt, input, player);
     else if (!shot) {
       const steps = Math.ceil(dt * 40);
-      for (let i = 0; i < steps; i++) player.step(dt / steps, input, supply(game, 'boots'));
+      for (let i = 0; i < steps; i++) player.step(dt / steps, input, supply(game, 'boots') * (pets.ridden ? 1.65 : 1));
     }
+    carry(dt);
     if (tractor.riding) player.placeBehind(camera, 7.2, 1.7); else player.placeCamera(camera, dt);
     simulate(dt);
     if (shot) watch(dt);

@@ -163,8 +163,8 @@ export function nextToday(game) {
 
 // Eggs hatch into animals you do not have yet, and each animal helps in a small way of its own.
 export const EGGS = [
-  { id: 'egg-speckled', name: 'Speckled egg', about: 'Small and warm. Something with a beak, or big ears.', prices: [2500, 14000, 60000], holds: ['hen', 'duck', 'rabbit'] },
-  { id: 'egg-striped', name: 'Striped egg', about: 'As big as a pumpkin. Nobody knows how.', prices: [180000, 1200000, 5000000], holds: ['pig', 'sheep', 'cow'] },
+  { id: 'egg-speckled', name: 'Speckled egg', about: 'Small and warm. Something with a beak, or whiskers.', prices: [2500, 9000, 28000, 80000, 200000], holds: ['hen', 'cat', 'duck', 'rooster', 'rabbit'] },
+  { id: 'egg-striped', name: 'Striped egg', about: 'As big as a pumpkin. Nobody knows how.', prices: [180000, 500000, 1200000, 2800000, 6000000, 12000000], holds: ['dog', 'pig', 'goat', 'sheep', 'cow', 'horse'] },
   { id: 'egg-golden', name: 'Golden egg', about: 'It hums. Keep it away from hay.', prices: [18000000], holds: ['dragon'] },
 ];
 export const HATCH = 22; // seconds in the nest
@@ -175,6 +175,11 @@ export const ANIMALS = [
   { id: 'pig', name: 'Truffle', kind: 'pig', about: 'Digs up buried coins.' },
   { id: 'sheep', name: 'Cloud', kind: 'sheep', about: 'Everyone loves her. People pay 10% more.' },
   { id: 'cow', name: 'Buttercup', kind: 'cow', about: 'Her milk makes every dish worth a quarter more.' },
+  { id: 'cat', name: 'Marmalade', kind: 'cat', about: 'Keeps people company at the stand. Everyone buys one thing more.' },
+  { id: 'rooster', name: 'Captain', kind: 'rooster', about: 'Crows, and all your helpers work twice as fast for a while.' },
+  { id: 'dog', name: 'Scout', kind: 'farm dog', about: 'Runs to the road and brings three neighbors along.' },
+  { id: 'goat', name: 'Pickles', kind: 'goat', about: 'Butts a young plant, and it comes up much bigger.' },
+  { id: 'horse', name: 'Juniper', kind: 'horse', about: 'Climb on and ride. Nothing on the ranch is faster.' },
   { id: 'dragon', name: 'Ember', kind: 'little dragon', about: 'Her warm breath turns a ripe crop golden.' },
 ];
 export const owns = (game, id) => game.animals.includes(id);
@@ -426,7 +431,7 @@ export const weathered = () => TOUCH;
 export const worth = (item) => Math.max(1, Math.round(CROPS[item.crop].pays * item.size * times(item) * (1 + (FULL - 1) * (item.grown ?? 0)) * (item.giant ? GIANT : 1) * fame.more * (item.more ?? 1)));
 
 export const arrivalGap = (game) => Math.max(1.1, 9 / (1 + game.known / 7)) / tune.visitors / bustle(game);
-export const orderSize = (game) => 1 + Math.floor(Math.random() * (2.5 + game.known / 14));
+export const orderSize = (game) => 1 + Math.floor(Math.random() * (2.5 + game.known / 14)) + Number(owns(game, 'cat'));
 
 export function short(n) {
   if (n < 10000) return Math.floor(n).toLocaleString('en-US');

@@ -14,6 +14,8 @@ A first-person browser game: inherit a ranch, grow and sell crops, open a stand,
 - `src/bill.js` has grandpa's bill and what the Tax Department writes; `BILL` in `src/economy.js` is the debt, paid in one go at the mailbox
 - `art/gui.py` renders the wood, paper and rope the interface is made of into `src/gui`
 - `src/voice` holds the lines read aloud, one file for each line of the story
+- `art/barnyard.py` models the rooster, horse, goat, dog and cat
+- `src/squeeze.js` packs the models smaller for the one-file build
 - `src/wake.js` and `awake` in `src/look.js` decide how far the land has its color; `src/tree.js` is the tree from grandpa's last seed
 - `src/valley.js` has the five neighboring farms, which wake up as the ranch earns more (`WAKES` in `src/economy.js`) and when the bill is paid
 - `src/wishes.js` has the neighbors' wishes

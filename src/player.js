@@ -14,6 +14,7 @@ export class Player {
   yaw = 0;
   pitch = 0;
   grounded = true;
+  lift = 0; // how much higher you sit on a horse
   obstacles = []; // { x, z, r }
   onStep = () => {}; // hears every footfall
   #bob = 0;
@@ -111,7 +112,7 @@ export class Player {
     this.#kick.multiplyScalar(Math.exp(-11 * dt));
     const jitter = () => (Math.random() - 0.5) * this.#shake;
     camera.rotation.set(this.pitch + this.#kick.x + jitter(), this.yaw + jitter(), this.#kick.y + jitter(), 'YXZ');
-    camera.position.set(p.x, p.y + EYE + Math.sin(this.#bob) * 0.04, p.z);
+    camera.position.set(p.x, p.y + EYE + this.lift + Math.sin(this.#bob) * 0.04, p.z);
   }
 
   #pushOut(x, z, radius) {

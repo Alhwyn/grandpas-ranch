@@ -119,7 +119,10 @@ class Beast:
         def color(p, n):
             q = p / r
             a = math.acos(max(-1, min(1, q[2])))
-            if a < pupil - 0.01 if slot is None else abs(q[0]) < slot * (1 - (q[1] / 0.72) ** 2): return linear('#070506')
+            if slot is None: black = a < pupil - 0.01
+            elif slot > 0: black = abs(q[0]) < slot * (1 - (q[1] / 0.72) ** 2)  # a cat's
+            else: black = abs(q[1]) < -slot and abs(q[0]) < 0.60 and q[2] > 0  # a goat's lies flat
+            if black: return linear('#070506')
             if a < 1.07:
                 glow = step(0.5, -0.7, q[1]) * 0.9 + 0.22
                 streak = 0.85 + 0.3 * abs(math.sin(math.atan2(q[1], q[0]) * 9))

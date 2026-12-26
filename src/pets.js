@@ -1,6 +1,6 @@
 // The farm animals: the nest where their eggs hatch, how they move, and the small thing each does to help.
 import * as THREE from 'three';
-import { FIELDS, NEST, plotX, plotZ, height } from './place.js';
+import { FIELDS, NEST, STAND, plotX, plotZ, height } from './place.js';
 import { ANIMALS, CROPS, HATCH, isFruit } from './economy.js';
 import { art } from './art.js';
 import { sculpture } from './models.js';
@@ -19,9 +19,20 @@ const BUILD = {
   sheep: { size: 1.25, pace: 1.0, beat: 6.5, rest: 1e9 },
   cow: { size: 1.3, pace: 1.0, beat: 5, rest: 1e9 },
   dragon: { size: 1.35, pace: 2.4, beat: 7, rest: 45 },
+  cat: { size: 1.35, pace: 1.3, beat: 8.5, rest: 1e9 },
+  rooster: { size: 1.45, pace: 1.3, beat: 10, rest: 75 },
+  dog: { size: 1.4, pace: 2.6, beat: 10, rest: 45 },
+  goat: { size: 1.3, pace: 1.3, beat: 7.5, rest: 14 },
+  horse: { size: 1.55, pace: 1.5, beat: 5.5, rest: 1e9 },
 };
 // Where they like to be when there is nothing to do: mostly on the paths, where the grass does not hide them.
 const SPOTS = [[-3, -8.6], [-9, -8.0], [-13, -7.8], [0.3, -4], [0, 1], [2, 6.6], [6, 6.4], [0, -13], [0.2, -19.5], [6, -8.2], [-11.6, 0.4], [-2, 11], [-3, 14.6], [10.5, -7.6]];
+// The cat stays near the people.
+const PORCH = [[-4.2, 3.6], [-4.6, -0.6], [-3.4, 5.4], [-6, 1.6]].map(([x, z]) => [STAND.x + x, STAND.z + z]);
+// How a dog or a cat folds itself to sit.
+const SIT = { root: 0.58, leg: 0.64, shin: 1.05, foot: 0.45, arm: 0.58, neck: 0.42, drop: 0.105 };
+const smooth = (a, b, v) => { const t = min(1, max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+const SITS = { dog: 1, cat: 1 };
 const SIDES = [['L', 1], ['R', -1]];
 
 export class Animal extends THREE.Group {
@@ -30,6 +41,7 @@ export class Animal extends THREE.Group {
   time = random() * 9;
   bow = 0; // 1 with its head down
   cheer = 0;
+  sit = 0; // 1 sitting on its haunches, for those that do
   grown = 1;
 
   constructor(id) {
@@ -61,14 +73,14 @@ export class Animal extends THREE.Group {
     // A blink every few seconds, slow when it is being loved.
     beast.blink(cheer ? 0.55 : max(0, 1 - abs((time % 3.7) - 0.09) / 0.09));
 
-    if (id === 'hen' || id === 'duck') {
+    if (id === 'hen' || id === 'duck' || id === 'rooster') {
       const step = sin(phase) * swing;
       for (const [k, s] of SIDES) {
         const lift = max(0, cos(phase) * -s) * swing;
         beast.turn(`leg${k}`, step * s * 0.55 - lift * 0.35);
         beast.turn(`foot${k}`, lift * 1.05 - min(0, step * s) * -0.25);
         // Wings lift a little for balance, and flap for joy.
-        beast.turn(`wing${k}`, 0, 0, s * (0.02 + swing * 0.03 + (cheer ? 0.55 + sin(cheer * 34) * 0.5 : 0)));
+        beast.turn(`wing${k}`, 0, 0, s * (0.02 + swing * 0.03 + (cheer ? 0.55 + sin(cheer * 34) * 0.5 : 0) + max(0, -bow) * (0.35 + sin(time * 26) * 0.25)));
       }
       whole.rotation.z = step * (id === 'duck' ? 0.13 : 0.06);
       whole.position.y = abs(cos(phase)) * 0.008 * swing;
@@ -118,37 +130,45 @@ export class Animal extends THREE.Group {
       beast.turn('jaw', bow * 0.3 + (cheer ? 0.22 : 0));
     } else {
       // Four legs, one after the other: back left, front left, back right, front right.
-      const reach = id === 'pig' ? 0.42 : 0.36;
+      const reach = { pig: 0.42, goat: 0.42, dog: 0.55, cat: 0.48, horse: 0.42 }[id] ?? 0.36;
+      // Quick ones trot, with opposite feet together.
+      const trot = id === 'dog' || id === 'cat' ? 1 : id === 'horse' ? smooth(3, 6, speed) : 0;
+      const sit = this.sit = SITS[id] ? this.sit + ((swing < 0.1 && !cheer && this.sitting ? 1 : 0) - this.sit) * min(1, dt * 5) : 0;
       for (const [k, s] of SIDES) {
-        const back = phase + (s > 0 ? 0 : PI), front = back + PI / 2;
+        const back = phase + (s > 0 ? 0 : PI), front = back + PI / 2 * (1 + trot);
         const up = max(0, -cos(back)) * swing, high = max(0, -cos(front)) * swing;
-        beast.turn(`leg${k}`, sin(back) * reach * swing - up * 0.22);
-        beast.turn(`shin${k}`, up * 0.55);
-        beast.turn(`foot${k}`, up * 0.35);
-        beast.turn(`arm${k}`, sin(front) * reach * swing - high * 0.25);
+        beast.turn(`leg${k}`, sin(back) * reach * swing - up * 0.22 - sit * SIT.leg);
+        beast.turn(`shin${k}`, up * 0.55 + sit * SIT.shin);
+        beast.turn(`foot${k}`, up * 0.35 - sit * SIT.foot);
+        beast.turn(`arm${k}`, sin(front) * reach * swing - high * 0.25 + sit * SIT.arm);
         beast.turn(`fore${k}`, high * 0.95);
         beast.turn(`hand${k}`, high * 0.45);
         beast.turn(`ear${k}`, 0, flick(s * 2) * 0.2, s * (flick(s) * 0.35 - bow * 0.15));
       }
       whole.position.y = abs(sin(phase)) * 0.010 * swing;
       whole.rotation.z = sin(phase) * 0.022 * swing;
-      const down = { cow: [1.15, 0.05], sheep: [1.05, 0.15], pig: [0.62, 0.25] }[id];
+      const down = { cow: [1.15, 0.05], sheep: [1.05, 0.15], pig: [0.62, 0.25], goat: [1.15, 0.15], horse: [1.2, 0.1], dog: [0.55, 0.3], cat: [0.75, 0.25] }[id];
       const chew = bow > 0.6 ? sin(time * 5) * 0.05 : 0;
+      beast.turn('root', -sit * SIT.root);
+      whole.position.y -= sit * SIT.drop * (id === 'cat' ? 0.66 : 1);
       beast.turn('chest', breath * 0.006);
-      beast.turn('neck', bow * down[0] + chew + sin(phase * 2) * 0.035 * swing, look * 0.45);
+      beast.turn('neck', bow * down[0] + sit * SIT.neck + chew + sin(phase * 2) * 0.035 * swing, look * 0.45);
       beast.turn('head', bow * down[1] - chew * 0.5, look * 0.5, look * 0.12);
-      beast.turn('tail', 0, 0, sin(time * 1.4) * 0.22 + flick(5) * 0.5);
+      if (id === 'dog') beast.turn('tail', sit * 0.5 - swing * 0.3, sin(time * (cheer ? 19 : 9)) * (0.25 + 0.2 * flick(1) + (cheer ? 0.4 : 0)));
+      else if (id === 'cat') beast.turn('tail', sit * 0.7 + sin(time * 0.9) * 0.10, 0, sin(time * 1.3) * 0.22);
+      else beast.turn('tail', id === 'horse' ? -swing * trot * 0.4 : 0, 0, sin(time * 1.4) * (id === 'horse' ? 0.12 : 0.22) + flick(5) * 0.5);
     }
     if (cheer) { whole.position.y += abs(sin(cheer * 9)) * 0.08; whole.rotation.y = sin(cheer * 9) * 0.22; }
-    beast.ground.material.opacity = 1 / (1 + whole.position.y * 9);
+    beast.ground.material.opacity = 1 / (1 + max(0, whole.position.y) * 9);
   }
 }
 
 export class Pets {
+  ridden = null; // the horse, while you are on it
   all = [];
   #time = 0;
 
-  // `on`: hatched(id), seed(pet, crop), water(i), grow(pet, i), coins(pet), gold(pet, i), petted(pet).
+  // `on`: hatched(id), crow(pet), fetch(pet), butt(pet, i), seed(pet, crop), water(i), grow(pet, i), coins(pet), gold(pet, i), petted(pet).
   constructor(scene, game, garden, on) {
     Object.assign(this, { scene, game, garden, on });
     this.nest = new THREE.Group();
@@ -175,9 +195,10 @@ export class Pets {
   clear() {
     for (const pet of this.all) { this.#drop(pet); this.scene.remove(pet); }
     this.all.length = 0;
+    this.ridden = null;
   }
 
-  near({ x, z }) { return this.all.find((pet) => hypot(pet.position.x - x, pet.position.z - z) < 1.9); }
+  near({ x, z }) { return this.all.find((pet) => pet !== this.ridden && hypot(pet.position.x - x, pet.position.z - z) < 1.9); }
 
   // A pat makes it happy, and it gets on with its good deed sooner.
   pat(pet) {
@@ -207,7 +228,7 @@ export class Pets {
         this.on.hatched(nest.id, nest.egg);
       }
     }
-    for (const pet of this.all) this.#live(pet, dt, player);
+    for (const pet of this.all) if (pet !== this.ridden) this.#live(pet, dt, player);
   }
 
   #live(pet, dt, player) {
@@ -218,10 +239,12 @@ export class Pets {
     const dx = player.x - pet.position.x;
     const dz = player.z - pet.position.z;
     let down = 0;
+    pet.sitting = !pet.cheer && pet.work <= 0 && (hypot(dx, dz) < 2.6 || sin(pet.time * 0.23) > -0.3);
     if (pet.cheer) { pet.face(dx, dz, dt); this.#stand(pet, dt); } else if (pet.work > 0) {
       // In the middle of its deed.
       pet.work -= dt;
-      down = pet.who === 'dragon' ? 0.25 : 1;
+      // A rooster stretches up to crow, a dog barks, a goat butts.
+      down = { dragon: 0.25, rooster: -1, dog: sin(pet.work * 12) > 0.3 ? -0.35 : 0.1, goat: 0.4 + 0.6 * abs(sin(pet.work * 5)) }[pet.who] ?? 1;
       this.#stand(pet, dt);
       if (pet.work <= 0) this.#deed(pet);
     } else if (pet.rest <= 0 && this.#seek(pet)) {
@@ -231,10 +254,11 @@ export class Pets {
       else { pet.face(x - pet.position.x, z - pet.position.z, dt); this.#stand(pet, dt); pet.work = pet.who === 'duck' ? 0.35 : pet.who === 'rabbit' ? 0.7 : 1.5; }
     } else if (pet.idle > 0) {
       this.#stand(pet, dt);
-      if (hypot(dx, dz) < 2.6) pet.face(dx, dz, dt); else if (pet.who !== 'dragon') down = sin(pet.time * 0.9) > 0.1 ? 1 : 0; // a bite to eat
+      if (hypot(dx, dz) < 2.6) pet.face(dx, dz, dt); else if (pet.who !== 'dragon' && !SITS[pet.who]) down = sin(pet.time * 0.9) > 0.1 ? 1 : 0; // a bite to eat
     } else {
-      pet.goal ??= SPOTS[Math.floor(random() * SPOTS.length)].map((v) => v + (random() - 0.5) * 1.8);
-      if (walk(pet, ...pet.goal, pet.build.pace, dt)) { pet.goal = null; pet.idle = 3 + random() * 6; }
+      const spots = pet.who === 'cat' ? PORCH : SPOTS;
+      pet.goal ??= spots[Math.floor(random() * spots.length)].map((v) => v + (random() - 0.5) * 1.8);
+      if (walk(pet, ...pet.goal, pet.build.pace, dt)) { pet.goal = null; pet.idle = (SITS[pet.who] ? 8 : 3) + random() * 6; }
     }
     pet.bow += (down - pet.bow) * min(1, dt * 7);
   }
@@ -250,9 +274,10 @@ export class Pets {
     const wants = {
       duck: (i, plot) => !plot.wet && garden.state(i) === GROWING,
       rabbit: (i, plot) => garden.state(i) === GROWING && plot.age < 0.8,
+      goat: (i, plot) => garden.state(i) === GROWING && plot.size < 1.3,
       dragon: (i, plot) => garden.state(i) === RIPE && !plot.luck && plot.part < 0,
     }[pet.who];
-    if (!wants) { if (pet.who === 'sheep' || pet.who === 'cow') return false; pet.dig ??= this.#ground(); return true; }
+    if (!wants) { if (pet.build.rest === 1e9) return false; pet.dig ??= pet.who === 'dog' ? [STAND.x - 3.4, STAND.z + 6.5] : this.#ground(); return true; }
     if (pet.target >= 0 && !wants(pet.target, garden.plots[pet.target])) this.#drop(pet);
     if (pet.target < 0) {
       pet.target = garden.find(pet.position.x, pet.position.z, wants);
@@ -280,6 +305,9 @@ export class Pets {
     pet.dig = null;
     this.#drop(pet);
     if (pet.who === 'duck') this.on.water(i);
+    else if (pet.who === 'rooster') this.on.crow(pet);
+    else if (pet.who === 'dog') this.on.fetch(pet);
+    else if (pet.who === 'goat') { Object.assign(this.garden.plots[i], { size: 1.6, pop: 1 }); this.on.butt(pet, i); }
     else if (pet.who === 'rabbit') { this.garden.plots[i].age = min(1 - 1e-4, this.garden.plots[i].age + 0.35); this.garden.plots[i].pop = 1; this.on.grow(pet, i); }
     else if (pet.who === 'dragon') { Object.assign(this.garden.plots[i], { luck: 1, pop: 1 }); this.on.gold(pet, i); }
     else if (pet.who === 'pig') this.on.coins(pet);
