@@ -115,7 +115,7 @@ export class Weather {
   // Somewhere worth hitting: mostly a plant in the fields.
   #target() {
     const planted = [];
-    for (let i = 0; i < this.garden.count; i++) if (this.garden.plots[i].crop >= 0) planted.push(i);
+    for (const i of this.garden.in()) if (this.garden.plots[i].crop >= 0) planted.push(i);
     return planted.length && Math.random() < 0.8 ? any(planted) : -1;
   }
   #place(i, spot) {

@@ -195,8 +195,8 @@ export class Visitors {
 }
 
 // Seconds a helper needs for one bed.
-const TASK = { planter: 1.9, picker: 1.35, waterer: 1.3 };
-const DEED = { waterer: 'water', picker: 'pick', planter: 'plant' };
+export const TASK = { planter: 1.9, picker: 1.35, waterer: 1.3 };
+export const DEED = { waterer: 'water', picker: 'pick', planter: 'plant' };
 const HOME = { keeper: [STAND.x - 1.1, STAND.z - 1.6], waterer: [2, 3], picker: [12, 2], planter: [-2, 3] };
 
 export class Crew {

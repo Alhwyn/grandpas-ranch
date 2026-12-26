@@ -124,7 +124,7 @@ export class Tractor {
     const { x, z } = this.model.position;
     const fx = -sin(this.yaw);
     const fz = -cos(this.yaw);
-    for (let i = 0; i < this.garden.count; i++) {
+    for (const i of this.garden.in(null)) {
       const dx = plotX(i) - x;
       const dz = plotZ(i) - z;
       const along = dx * fx + dz * fz;

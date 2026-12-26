@@ -1,5 +1,6 @@
 // Grandpa's letters, and what to do next.
-import { STAND_PRICE, ready, crew, freed, BILL, offers, advise, bedPrice } from './economy.js';
+import { FARMS, CLUMPS, ROWS } from './place.js';
+import { CROPS, favorOf, STAND_PRICE, ready, crew, freed, BILL, offers, advise, bedPrice } from './economy.js';
 
 // The pages of the book, told by you. Each line is one click; `scene` names what stands on the page (src/intro.js).
 // A line's recording is named after it: gold-1, gold-2, bloom-1 and so on.
@@ -87,9 +88,9 @@ export const mail = (game) => (game.parts > 0 ? 3 + game.parts : crew(game) || g
 
 // What each kind of control is called, for the lines under a mission.
 const HANDS = {
-  keyboard: { move: 'Walk with W A S D and look with the mouse.', use: 'hold E', shop: 'Press Q' },
-  touch: { move: 'Drag on the left to walk and on the right to look.', use: 'hold Use', shop: 'Tap the shop button' },
-  pad: { move: 'Walk with the left stick and look with the right one.', use: 'hold A', shop: 'Press Y' },
+  keyboard: { move: 'Walk with W A S D and look with the mouse.', use: 'hold E', tap: 'press E', shop: 'Press Q' },
+  touch: { move: 'Drag on the left to walk and on the right to look.', use: 'hold Use', tap: 'tap Use', shop: 'Tap the shop button' },
+  pad: { move: 'Walk with the left stick and look with the right one.', use: 'hold A', tap: 'press A', shop: 'Press Y' },
 };
 const count = (list) => Object.values(list).reduce((a, b) => a + b, 0);
 
@@ -135,11 +136,26 @@ export function goal(game, seen, device = 'keyboard') {
   if (next.have < next.of || !next.money) next.ready = '';
   return next;
 }
+// What to do about the farms, for the mission sign: the first one awake that still needs you.
+function errand(game, seen, hands) {
+  const open = game.lands.map((_, k) => k).filter((k) => k < game.debt.won && !(game.lands[k].open && game.lands[k].sown));
+  if (!open.length) return null;
+  // One who waits for crops you do not have yet can wait a little longer.
+  const i = open.find((k) => { const favor = game.lands[k].met && favorOf(game, k); return !favor || seen.held?.[favor.crop]; }) ?? open[0];
+  const land = game.lands[i];
+  const { name } = FARMS[i];
+  const at = `farm${i}`;
+  if (!land.met) return { text: `Say hello to ${name}`, have: 0, of: 1, at, picture: 'friend', how: `Grandpa's magic woke the farm. Follow the compass, and ${hands.tap} next to ${name}.` };
+  if (!land.gave) { const { crop, many, all } = favorOf(game, i); const { many: called } = CROPS[crop]; return { text: `Bring ${name} ${all} ${called}`, have: all - many, of: all, at, quiet: true, picture: CROPS[crop].id, how: 'From your basket or your stand, it does not matter.' }; }
+  if (!land.open) return { text: `Clear the weeds with ${name}`, have: CLUMPS.filter((_, k) => land.pulled >> k & 1).length, of: CLUMPS.length, at, quiet: true, picture: 'glove1', how: `Look at a clump and ${hands.use}. Then there is room for ${ROWS * ROWS} more plants.` };
+  return { text: `Plant something at ${name}'s`, have: 0, of: 1, at, quiet: true, picture: 'sow1', how: `${name} waters it for you and brings the crops to your stand.` };
+}
 function plain(game, seen, hands) {
   if (!game.woke) return { text: 'Plant grandpa\'s last seed', have: 0, of: 1, at: 'tree', how: `${hands.move} At the bare soil, ${hands.use}.` };
   if (game.money >= BILL && !freed(game) && game.debt.heard) return { text: 'Pay grandpa\'s bill at the mailbox', have: 1, of: 1, at: 'mail', how: 'You have a billion dollars.' };
   while (game.step < FIRST.length && FIRST[game.step].done(game, seen) >= FIRST[game.step].of) game.step++;
   const first = FIRST[game.step];
+  if ((!first || first.at === 'hill') && !ready(game) && !game.flown) { const job = errand(game, seen, hands); if (job) return job; }
   if (first?.buy) {
     const offer = offers(game).find((o) => o.id === first.buy);
     if (offer && offer.price !== null) return purchase(offer, hands);

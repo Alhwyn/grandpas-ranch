@@ -196,7 +196,7 @@ export const JOBS = [
 
 // Your own work, done by holding the button. `time` is how many seconds each one takes with bare hands.
 // A line of tools for each: the first two make it faster, the second also does the beds beside it, and the third does it by itself.
-export const WORK = { plant: 1.3, water: 1, pick: 1, giant: 0.8, dig: 2.2, sell: 1.1, serve: 0.7, fix: 3, seed: 1.8, nest: 0.8 };
+export const WORK = { plant: 1.3, water: 1, pick: 1, giant: 0.8, dig: 2.2, sell: 1.1, serve: 0.7, fix: 3, seed: 1.8, nest: 0.8, weed: 1.1 };
 export const TOOLS = [
   { id: 'glove', job: 'pick', steps: [
     { name: 'Work gloves', about: 'A better grip. You pull crops up twice as fast.', price: 6 },
@@ -254,6 +254,10 @@ export const PARTS = [
 export const BILL = 1e9;
 // What the ranch has to have earned, all told, before its magic reaches each neighboring farm. The last one wakes when the bill is paid.
 export const WAKES = [1000, 50000, 1500000, 60000000];
+// How many crops each neighbor asks for before the weeding. The first only wants a hand.
+const ASKED = [0, 8, 8, 10, 10];
+// What that is, and how many are still to come: whatever you were growing when you met. Null once they have it.
+export const favorOf = (game, i) => { const { gave, given, crop } = game.lands[i]; return gave || !ASKED[i] ? null : { crop: crop ?? game.plain, all: ASKED[i], many: ASKED[i] - given }; };
 export const VALLEY = 100; // people to get to know
 
 export const newGame = () => ({
@@ -275,6 +279,8 @@ export const newGame = () => ({
   woke: false, // whether grandpa's last seed is in the ground
   // `won` farms are awake, `heard` once the bill has been read, `done` once the bill is paid.
   debt: { won: 0, heard: 0, done: false },
+  // The neighbors' farms: `met` them, `gave` all they asked for, `given` of that `crop` so far, which clumps of weeds are `pulled`, `open` to plant, `sown` by you.
+  lands: FARMS.map(() => ({ met: false, gave: false, given: 0, crop: null, pulled: 0, open: false, sown: false })),
 });
 
 export const supply = (game, id) => SUPPLIES.find((s) => s.id === id).values[game.supplies[id]];

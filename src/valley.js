@@ -1,7 +1,7 @@
 // The five neighboring farms, asleep and grey since the dry year. Grandpa's magic reaches them one by one.
 import * as THREE from 'three';
 import { FARMS, FARM, height } from './place.js';
-import { barn, cottage, fence, Person } from './ranch.js';
+import { barn, cottage, fence } from './ranch.js';
 import { part, join, box, puff, each, sign, trees } from './models.js';
 import { plants, cropMaterial, cropMesh } from './produce.js';
 import { LOOK } from './look.js';
@@ -65,13 +65,8 @@ export class Valley {
       notice.rotation.y = Math.atan2(3 - farm.x, -5 - farm.z);
       notice.scale.setScalar(1.7);
       group.add(notice);
-      const person = new Person(farm.who);
-      person.position.set(1.6, ground(1.6, -4.4), -4.4);
-      person.rotation.y = Math.atan2(3 - farm.x, -5 - farm.z);
-      person.wave = 1;
-      group.add(person);
       scene.add(group);
-      return { group, amount, rows, notice, person, ground, shown: -1 };
+      return { group, amount, rows, notice, ground, shown: -1 };
     });
   }
 
@@ -83,21 +78,19 @@ export class Valley {
       // A farm out of sight is not drawn at all.
       SPHERE.center.copy(farm.group.position);
       farm.group.visible = !frustum || frustum.intersectsSphere(SPHERE);
-      if (free === 1 && farm.group.visible) farm.person.animate(dt, 0);
       if (farm.shown === free) return;
       farm.shown = free;
       farm.amount.value = free;
       farm.notice.visible = free < 0.15;
-      farm.person.visible = free > 0.5;
       const count = COLUMNS * LINES;
       for (let k = 0; k < count; k++) {
         const x = (k % COLUMNS - (COLUMNS - 1) / 2) * 3.6;
         const z = -0.6 + Math.floor(k / COLUMNS) * 3.8;
-        // They come up in a wave.
+        // They come up in a wave, on both sides of the field that you may share.
         const t = Math.min(1, Math.max(0, free * 2.2 - k / count * 1.2));
         dummy.position.set(x, farm.ground(x, z), z);
         dummy.rotation.set(0, k * 2.4, 0);
-        dummy.scale.setScalar(Math.max(0.001, 2.1 * t * (1 + 0.35 * Math.sin(t * Math.PI))));
+        dummy.scale.setScalar(Math.max(0.001, (Math.abs(x) < 5 ? 0 : 2.1) * t * (1 + 0.35 * Math.sin(t * Math.PI))));
         dummy.updateMatrix();
         for (const m of farm.rows) { m.setMatrixAt(k, dummy.matrix); m.setLuck(k, 0); }
       }

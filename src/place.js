@@ -3,11 +3,10 @@ export const FIELDS = [[7, -3], [-7, -3], [7, -14], [-7, -14], [7, -25], [-7, -2
 export const FIELD = 3.7; // half the width of a field
 export const ROWS = 4;
 export const GAP = 1.7; // metres between plants
-export const PLOTS = FIELDS.length * ROWS * ROWS;
 
 export const plotField = (i) => Math.floor(i / (ROWS * ROWS));
-export const plotX = (i) => FIELDS[plotField(i)][0] + (i % ROWS - (ROWS - 1) / 2) * GAP;
-export const plotZ = (i) => FIELDS[plotField(i)][1] + (Math.floor(i / ROWS) % ROWS - (ROWS - 1) / 2) * GAP;
+export const plotX = (i) => GROUNDS[plotField(i)][0] + (i % ROWS - (ROWS - 1) / 2) * GAP;
+export const plotZ = (i) => GROUNDS[plotField(i)][1] + (Math.floor(i / ROWS) % ROWS - (ROWS - 1) / 2) * GAP;
 
 export const HOUSE = { x: -14, z: 17 };
 export const BARN = { x: -21, z: -6 };
@@ -30,6 +29,12 @@ export const FARMS = [
   { name: 'Pearl', x: 58, z: 40, crop: 'sunflower', who: 26 },
 ];
 export const FARM = 15; // half the width of one
+// The field on each of those farms that you share once you have helped out, in the same order. They come after your own FIELDS.
+export const LANDS = FARMS.map(({ x, z }) => [x, z + 5.1]);
+const GROUNDS = [...FIELDS, ...LANDS];
+export const PLOTS = GROUNDS.length * ROWS * ROWS;
+export const CLUMPS = [[-2.4, -1.9], [0.1, -2.3], [2.5, -1.6], [-2.1, 1.6], [0.4, 1.4], [2.6, 2.1]]; // of weeds there, from the middle of the field
+export const clumpAt = (n) => { const [x, z] = LANDS[Math.floor(n / CLUMPS.length)]; const [dx, dz] = CLUMPS[n % CLUMPS.length]; return [x + dx, z + dz]; };
 export const START = { x: 0, z: 13 };
 
 export function random(n, salt = 0) {
@@ -41,16 +46,26 @@ export function random(n, salt = 0) {
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // Level around the ranch, hills beyond it. Same formula as heightGLSL below; keep the two in step.
-export function height(x, z) {
+function rolling(x, z) {
   const out = smooth(0, 70, Math.hypot(Math.max(Math.abs(x - 3) - 31, 0), Math.max(Math.abs(z) - 38, 0)));
   const hills = 5 * Math.sin(x * 0.021 + 1) * Math.cos(z * 0.017) + 3 * Math.sin(x * 0.043 + z * 0.031) + 5;
   return hills * out + 4.5 * (1 - smooth(5, 24, Math.hypot(x - HILL.x, z - HILL.z)));
 }
+const LEVEL = [5.2, 10]; // metres from the middle of a shared field: flat up to the first, as it was from the second
+const LEVELS = LANDS.map(([x, z]) => rolling(x, z));
+export function height(x, z) {
+  let y = rolling(x, z);
+  LANDS.forEach(([lx, lz], i) => { const d = Math.max(Math.abs(x - lx), Math.abs(z - lz)); if (d < LEVEL[1]) y = LEVELS[i] + (y - LEVELS[i]) * smooth(LEVEL[0], LEVEL[1], d); });
+  return y;
+}
+export const plotY = (i) => (plotField(i) < FIELDS.length ? 0 : LEVELS[plotField(i) - FIELDS.length]);
 export const heightGLSL = `
 float landHeight(vec2 p) {
   float outside = smoothstep(0.0, 70.0, length(max(abs(p - vec2(3.0, 0.0)) - vec2(31.0, 38.0), 0.0)));
   float hills = 5.0 * sin(p.x * 0.021 + 1.0) * cos(p.y * 0.017) + 3.0 * sin(p.x * 0.043 + p.y * 0.031) + 5.0;
-  return hills * outside + 4.5 * (1.0 - smoothstep(5.0, 24.0, distance(p, vec2(${HILL.x.toFixed(1)}, ${HILL.z.toFixed(1)}))));
+  float y = hills * outside + 4.5 * (1.0 - smoothstep(5.0, 24.0, distance(p, vec2(${HILL.x.toFixed(1)}, ${HILL.z.toFixed(1)}))));
+  ${LANDS.map(([x, z], i) => `y = mix(${LEVELS[i].toFixed(4)}, y, smoothstep(${LEVEL[0].toFixed(1)}, ${LEVEL[1].toFixed(1)}, max(abs(p.x - ${x.toFixed(1)}), abs(p.y - ${z.toFixed(1)}))));`).join('\n  ')}
+  return y;
 }`;
 
 const PATHS = [

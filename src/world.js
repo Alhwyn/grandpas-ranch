@@ -1,6 +1,6 @@
 // The sky, the weather, the ground, the grass and everything that stands around the ranch.
 import * as THREE from 'three';
-import { FIELDS, FIELD, ROWS, GAP, HOUSE, BARN, MILL, STAND, TRUCK, MAILBOX, HILL, ROAD, FARMS, FARM, height, heightGLSL, pathGLSL, wild, random, CART, TREE } from './place.js';
+import { FIELDS, LANDS, FIELD, ROWS, GAP, HOUSE, BARN, MILL, STAND, TRUCK, MAILBOX, HILL, ROAD, FARMS, FARM, height, heightGLSL, pathGLSL, wild, random, CART, TREE } from './place.js';
 import { LOOK, glsl, hazeGLSL, noiseGLSL } from './look.js';
 import { tune } from './tuning.js';
 import { cabin, sign, cloud, reflect, mesh, trees, props, leafMaterial, wind, Scatter } from './models.js';
@@ -76,7 +76,7 @@ const skyShader = {
 // ---- Ground colour, shared by the ground and the grass so they blend ----
 
 const landColorGLSL = `
-uniform float uOpen[${FIELDS.length}];
+uniform float uOpen[${FIELDS.length + LANDS.length}];
 uniform float uBeds[${ROWS * ROWS}]; // of the first field, which is dug bed by bed
 uniform float uSnow;
 ${heightGLSL}
@@ -102,6 +102,7 @@ vec2 fieldAt(vec2 p) {
     }
   }`)).join('')}
   ${FIELDS.map(([x, z], i) => !i ? '' : `{ float d = max(abs(p.x - ${x.toFixed(1)}), abs(p.y - ${z.toFixed(1)})) - ${FIELD.toFixed(1)}; float in_ = 1.0 - smoothstep(-0.25, 0.15, d + noise2(p * 2.1) * 0.35 - 0.17); found += vec2(uOpen[${i}], 1.0 - uOpen[${i}]) * in_; }`).join('\n  ')}
+  ${LANDS.map(([x, z], i) => `{ float d = max(abs(p.x - ${x.toFixed(1)}), abs(p.y - ${z.toFixed(1)})) - ${FIELD.toFixed(1)}; float in_ = 1.0 - smoothstep(-0.25, 0.15, d + noise2(p * 2.1) * 0.35 - 0.17); float open = uOpen[${FIELDS.length + i}]; found += vec2(open, (1.0 - open) * uFree[${i}]) * in_; }`).join('\n  ')}
   return found;
 }
 vec3 landColor(vec2 p) {
@@ -162,7 +163,7 @@ const DROPS = 1400;
 
 export class World {
   beds = { value: Array(ROWS * ROWS).fill(0) }; // the same for each bed of the first field
-  open = { value: FIELDS.map(() => 0) }; // 0 while a field is wild, 1 once cleared
+  open = { value: [...FIELDS, ...LANDS].map(() => 0) }; // 0 while a field is wild, 1 once cleared
   free = { value: FARMS.map(() => 0) }; // 1 once a neighboring farm is home
   turning = 1; // the windmill
   grey = 0; // 1 in the rain

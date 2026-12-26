@@ -290,3 +290,7 @@ body:has(#shop:not([hidden]), #album:not([hidden])) #toasts { top: auto; bottom:
 .versions.one { grid-template-columns: minmax(0, 260px); justify-content: center; } .versions.one strong { font-size: 17px; }
 @media (max-width: 760px), (max-height: 520px) { .leaf img { height: 34px; } #page { padding: 10px; } #open-book { font-size: 14px; padding: 6px 12px; min-height: 36px; } .versions small { display: none; } }
 @media (max-width: 640px) { #spread { grid-template-columns: minmax(0, 1fr); } #page { order: -1; } }
+#words { position: absolute; left: 50%; transform: translate(-50%, 10px); bottom: calc(180px + env(safe-area-inset-bottom)); width: max-content; max-width: min(560px, 88vw); padding: 12px 22px 14px; border: 0 solid; border-image: var(--sheet); color: var(--ink); font-size: 18px; line-height: 1.35; filter: var(--drop); opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; }
+#words.on { opacity: 1; transform: translate(-50%, 0); }
+#words b { display: block; font-family: var(--display); font-size: 15px; color: #b03a26; }
+@media (max-width: 700px), (max-height: 480px) { #words { bottom: 140px; font-size: 14px; padding: 9px 16px 10px; } }
