@@ -468,7 +468,7 @@ export class Person extends THREE.Group {
     this.blink -= dt;
     if (this.blink < -0.14) this.blink = 1.6 + Math.random() * 3.2;
     const shut = Math.max(eyes, this.blink < 0 ? 1 : 0);
-    this.lids.forEach((lid, i) => { const to = 0.12 + 1.42 * Math.max(shut, i ? 0 : wink); lid.rotation.x += (to - lid.rotation.x) * Math.min(1, dt * 24); });
+    this.lids.forEach((lid, i) => { const to = -0.3 + 1.84 * Math.max(shut, i ? 0 : wink); lid.rotation.x += (to - lid.rotation.x) * Math.min(1, dt * 24); });
   }
 
   // Turns to face a direction, a little at a time.
@@ -584,7 +584,7 @@ export class Person extends THREE.Group {
 
     // Arms, as [forward, out to the side, elbow] for the left and the right. Down and loose to begin with.
     const pose = [0, 1].map((i) => {
-      const held = i && this.carry;
+      const held = i ? this.carry : this.calm && this.gift;
       const s = i ? 1 : -1;
       return [gait * s * (0.62 + stride * 0.35) * pep * swing * (held ? 0.3 : 1) - (held ? 0.12 : 0.02), this.splay + 0.03 * sin(time * 1.7), -0.12 - swing * (0.35 + 0.22 * speed / 3 - gait * s * 0.25) * (held ? 0.5 : 1)];
     });

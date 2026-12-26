@@ -1,6 +1,6 @@
 // How the people in the book act: where they walk, and what they do with their hands, head and eyes, second by second.
 // The seconds are those of the voice, see src/voice/times.json, so that everybody does it on the word.
-const { PI, sin, cos, min, max } = Math;
+const { PI, sin, cos, min, max, floor } = Math;
 const ease = (t) => { const v = min(1, max(0, t)); return v * v * (3 - 2 * v); };
 export const between = (a, b, t) => ease((t - a) / (b - a));
 
@@ -42,6 +42,22 @@ export function act(one, cues, t) {
 }
 
 // ---- Poses ----
+
+// One jump, with `v` from 0 to 1: down with the arms back, off the ground with the knees up, and soft on landing.
+const JUMP = 0.86;
+function leap(v, n) {
+  const up = ease((v - 0.16) / 0.16) * (1 - ease((v - 0.74) / 0.2)); // the arms
+  const air = min(1, max(0, (v - 0.3) / 0.46));
+  const fly = air > 0 && air < 1;
+  const arm = [0.75 - 1.0 * up, 0.35 + 2.1 * up, -0.55 + 0.35 * up];
+  return {
+    left: arm, right: arm,
+    hop: 4 * [0.3, 0.36, 0.26][n % 3] * air * (1 - air),
+    crouch: fly ? 0.17 * sin(air * PI) : v <= 0.3 ? 0.22 * sin(v / 0.3 * PI) : 0.18 * sin((v - 0.76) / 0.24 * PI),
+    lean: 0.3 * (1 - up) - 0.06 * up, nod: 0.1 - 0.36 * up,
+  };
+}
+
 // `left` and `right` are arms, as [forward, out to the side, elbow, wrist to the side]. Minus is forward and up.
 // lean, tilt and twist are the back, look and nod the head, knee and crouch the legs, eyes how far the lids are shut.
 export const POSE = {
@@ -51,7 +67,13 @@ export const POSE = {
   show: (u) => ({ left: [-0.95 - 0.25 * ease(u * 2), 0.35 + 0.65 * ease(u / 1.4), -0.3], right: [-0.3, 0.2, -0.7], look: 0.35 * sin(u * 1.6), twist: 0.25 - 0.4 * ease(u / 1.4) }),
   // Palms up to the rain.
   rain: (u) => ({ left: [-0.95, 0.5, -0.65], right: [-0.95, 0.5, -0.65], lean: -0.14, nod: -0.42, tilt: 0.05 * sin(u * 2) }),
-  hooray: (u) => ({ left: [-0.2, 2.5 + 0.18 * sin(u * 11), -0.25], right: [-0.2, 2.5 - 0.18 * sin(u * 11), -0.25], hop: Math.abs(sin(u * 6.2)) * 0.2, nod: -0.25 }),
+  // Three jumps for joy, then a moment to catch their breath.
+  hooray: (u) => {
+    const v = u % (3 * JUMP + 1.5);
+    return v < 3 * JUMP ? leap((v % JUMP) / JUMP, floor(v / JUMP)) : POSE.joy(v - 3 * JUMP);
+  },
+  // The same for old knees: they bend, and the hat goes no higher.
+  whoop: (u) => ({ left: [-0.2, 2.45 + 0.2 * sin(u * 9), -0.35], right: [-0.2, 2.45 - 0.2 * sin(u * 9), -0.35], crouch: 0.05 + 0.045 * sin(u * 9), nod: -0.2, tilt: 0.05 * sin(u * 4.5) }),
   clap: (u) => { const c = 0.2 * sin(u * 15); return { left: [-1.05, 0.02 + c, -0.9], right: [-1.05, 0.02 + c, -0.9], nod: 0.05, bounce: 0.02 * Math.abs(sin(u * 7.5)) }; },
   ask: (u) => ({ left: [-0.6, 0.55, -1.25 + 0.12 * sin(u * 6)], right: [-0.6, 0.55, -1.25 - 0.12 * sin(u * 6)], nod: -0.34, tilt: 0.1 * ease(u * 3), lean: 0.06 }),
   // Down on a knee to talk to someone small.
@@ -66,6 +88,14 @@ export const POSE = {
   give: (u) => ({ knee: 1, left: [-1.25 + 0.03 * sin(u * 2), 0.04, -0.35], right: [-1.25, 0.04, -0.35], lean: 0.18, nod: 0.12 }),
   hold: (u) => ({ left: [-1.12 + 0.02 * sin(u * 2), -0.04, -0.5], right: [-1.12, -0.04, -0.5], lean: 0.08, nod: 0.28 }),
   comfort: (u) => ({ knee: 1, left: [-0.5, 0.15, -0.9], right: [-1.3 - 0.06 * sin(u * 5), 0.12, -0.12], lean: 0.12, tilt: 0.07 * sin(u * 1.4), nod: 0.06 + 0.05 * sin(u * 2.6) }),
+  // Planting, down on a knee: hands in the earth, the seed let go, the soil pressed flat.
+  dig: (u) => { const c = sin(u * 9); return { knee: 1, left: [-1.05 - 0.28 * c, 0.02, -0.3 - 0.3 * max(0, -c)], right: [-1.05 + 0.28 * c, 0.02, -0.3 - 0.3 * max(0, c)], lean: 0.72 + 0.04 * c, nod: 0.2 }; },
+  ready: () => ({ knee: 1, left: [-1.1, -0.04, -0.75], right: [-1.1, -0.04, -0.75], lean: 0.28, nod: 0.3 }),
+  sow: (u) => { const k = ease(u / 0.5); return { knee: 1, left: [-1.1, -0.04 + 0.1 * ease((u - 0.55) / 0.2), -0.75 + 0.6 * k], right: [-1.1, -0.04 + 0.1 * ease((u - 0.55) / 0.2), -0.75 + 0.6 * k], lean: 0.28 + 0.66 * k, nod: 0.25 }; },
+  press: (u) => { const c = Math.abs(sin(u * 7)); return { knee: 1, left: [-1.02 - 0.3 * c, 0.05, -0.2 - 0.25 * c], right: [-1.02 - 0.3 * c, 0.05, -0.2 - 0.25 * c], lean: 0.92 - 0.05 * c, nod: 0.2 }; },
+  // Waiting with it, chin in the hands, or a hand on the knee.
+  wait: (u) => ({ knee: 1, left: [-1.0, -0.16, -2.05], right: [-1.0, -0.16, -2.05], lean: 0.26, nod: 0.16 + 0.03 * sin(u * 2), look: 0.0, tilt: 0.09 * sin(u * 2.1) }),
+  waitOld: (u) => ({ knee: 1, left: [-0.55, 0.1, -0.6], right: [-0.95, -0.22, -1.95], lean: 0.2, nod: 0.18 + 0.06 * sin(u * 3), tilt: 0.03 }),
   awe: (u) => ({ left: [-0.8, 0.85, -0.8], right: [-0.8, 0.85, -0.8], lean: -0.16 * ease(u * 4), nod: -0.16, bounce: 0.012 * sin(u * 6) }),
   aweLow: (u) => ({ knee: 1, left: [-0.8, 0.7, -0.9], right: [-0.8, 0.7, -0.9], lean: -0.08 * ease(u * 4), nod: -0.12 }),
   // Hand over the eyes, for rain that does not come.
