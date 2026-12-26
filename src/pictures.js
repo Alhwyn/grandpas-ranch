@@ -65,6 +65,13 @@ export function takePictures(renderer) {
     sow1: { model: slant('held-stick', 0, 2.5), from: [0.2, 0.2, 1], near: 2.7 }, sow2: { model: slant('held-drill', 0, 2.7), from: [0.3, 0.3, 1], near: 2.7 }, sow3: { model: group(sculpture(art.pouch)), from: [0.35, 0.45, 1], near: 2.8 },
     pour1: { model: slant('held-hose', 0.2, 0), from: [1, 0.25, 0.1], near: 2.2 }, pour2: { model: slant('held-hose', 0.2, 0), from: [0.7, 0.3, -1], near: 1.6, up: 0.4 }, pour3: { model: group(sculpture(art.jar)), from: [0.3, 0.5, 1], near: 2.7 },
   });
+  Object.assign(all, {
+    trowel: { model: slant('held-trowel', 0, 2.4), from: [0.2, 0.2, 1], near: 2.5 }, can: { model: group(sculpture(art['held-can'])), from: [1, 0.35, 0.3], near: 2.5 },
+    basket: { model: group(sculpture(art['held-basket'])), from: [0.3, 0.6, 1], near: 2.5 }, sprout: { model: group(sculpture(art.sprout)), from: [0.3, 0.4, 1], near: 2.7 },
+  });
+  const friend = new Person(3);
+  friend.animate(0, 0);
+  all.friend = { model: friend, from: [0.25, 0.04, 1], near: 1.0, up: 0.5 };
   all.boots = { model: mesh(bootShape), from: [0.5, 0.35, 1] };
   all.reach = { model: mesh(can()), from: [1, 0.35, -0.2] };
   all.soil = { model: mesh(satchel), from: [0.4, 0.35, 1] };

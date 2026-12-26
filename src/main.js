@@ -38,6 +38,9 @@ import { Input } from './input.js';
 import { Menu } from './menu.js';
 import { settings, saveSettings } from './settings.js';
 import * as store from './save.js';
+import sheetPicture from './gui/sheet.webp';
+import coinPicture from './gui/coin.webp';
+import letterPicture from './gui/letter.webp';
 
 const DOOR = fromBarn(0, 0, 6.6);
 const POT = fromBarn(KETTLE.x, 0, KETTLE.z);
@@ -53,7 +56,11 @@ const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: quali
 renderer.toneMapping = THREE.NeutralToneMapping;
 const pictures = takePictures(renderer);
 renderer.setClearColor('#d3e6ef', 1);
-const pictureURL = Object.fromEntries(Object.entries(pictures).map(([id, c]) => [id, c.toDataURL('image/webp', 0.92)]));
+// What people hold up to say something is the same paper as the menus.
+const notepaper = Object.assign(new Image(), { src: sheetPicture });
+await notepaper.decode().catch(() => {});
+const sheetPattern = (g) => { const p = g.createPattern(notepaper, 'repeat'); p.setTransform(new DOMMatrix().translate(-60, -60)); return p; };
+const pictureURL = { ...Object.fromEntries(Object.entries(pictures).map(([id, c]) => [id, c.toDataURL('image/webp', 0.92)])), coin: coinPicture, letter: letterPicture };
 const scene = new THREE.Scene();
 const world = new World(scene, renderer, quality());
 const camera = new THREE.PerspectiveCamera(tune.view, 1, 0.06, 1800);
@@ -256,10 +263,10 @@ function bubbleFor(crop, many, fond) {
     const c = document.createElement('canvas');
     c.width = 256; c.height = 200;
     const g = c.getContext('2d');
-    g.fillStyle = '#fff6e2';
-    g.strokeStyle = '#3d273440';
-    g.lineWidth = 5;
-    g.beginPath(); g.roundRect(8, 8, 240, 150, 50); g.fill(); g.stroke();
+    g.fillStyle = sheetPattern(g);
+    g.strokeStyle = '#8f5b32';
+    g.lineWidth = 7;
+    g.beginPath(); g.roundRect(8, 8, 240, 150, 26); g.fill(); g.stroke();
     g.beginPath(); g.moveTo(108, 154); g.lineTo(128, 192); g.lineTo(150, 154); g.fill();
     const dish = typeof crop === 'string';
     g.drawImage(pictures[dish ? crop : CROPS[crop].id], dish ? 52 : 14, dish ? 4 : 8, 152, 152);
@@ -304,8 +311,8 @@ function speak(person, text) {
   for (const word of text.split(' ')) { if (g.measureText(`${lines.at(-1)} ${word}`).width > 540) lines.push(''); lines[lines.length - 1] += `${lines.at(-1) ? ' ' : ''}${word}`; }
   const wide = Math.max(...lines.map((line) => g.measureText(line).width)) + 64;
   const tall = lines.length * 46 + 36;
-  g.fillStyle = '#fff6e2';
-  g.beginPath(); g.roundRect(320 - wide / 2, 222 - tall, wide, tall, 34); g.fill();
+  g.fillStyle = sheetPattern(g);
+  g.beginPath(); g.roundRect(320 - wide / 2, 222 - tall, wide, tall, 16); g.fill();
   g.beginPath(); g.moveTo(296, 220); g.lineTo(320, 254); g.lineTo(344, 220); g.fill();
   g.fillStyle = '#3d2734';
   g.textAlign = 'center';
@@ -1874,6 +1881,59 @@ function newPages() {
 }
 
 let centered = null; // the seed that the row of seeds has slid to
+// What a job looks like, for the tag at the bottom.
+function pictureOf({ kind, index }) {
+  const at = garden.plots[index]?.crop;
+  return { plant: CROPS[game.seed].id, seed: 'sprout', water: 'can', pick: at >= 0 ? CROPS[at].id : null, dig: 'trowel', sell: 'basket', serve: 'coin', fix: 'stand', talk: 'taxman', pay: 'coin', chat: FOLK[index]?.id, pat: index?.who, nest: EGGS[0].id, kitchen: `dish-${DISHES[0].id}`, workshop: `barn${Math.max(1, game.barn)}`, cart: 'sow3', mail: 'letter', climb: 'tractor', balloon: 'burner' }[kind];
+}
+// The tag that says what your hands would do: a key, a picture and a few words.
+function prompt(text, job) {
+  const tag = $('#prompt');
+  const id = text && job ? pictureOf(job) : null;
+  const now = `${text}|${id}`;
+  if (tag.dataset.now === now) return;
+  tag.dataset.now = now;
+  tag.hidden = !text;
+  const [, how = '', key = '', words = text] = text.match(/^(Hold |Tap )?(E|A|Use): (.*)$/) ?? [];
+  const [small, cap, image, span] = tag.children;
+  small.textContent = how.trim();
+  cap.textContent = key;
+  image.hidden = !pictureURL[id];
+  if (pictureURL[id]) image.src = pictureURL[id];
+  span.textContent = words[0]?.toUpperCase() + words.slice(1);
+}
+// The sign with your next job. The old one is stamped, the new one drops into the middle of the view, and then it is hoisted to the top. False while the stamp is on.
+const job = { text: '', since: 0, state: 'up' };
+function mission(next) {
+  const sign = $('#goal');
+  const now = performance.now();
+  const show = (state) => { job.state = state; job.since = now; sign.classList.remove('done', 'fresh', 'up'); void sign.offsetWidth; sign.classList.add(state); };
+  const waiting = now - job.since;
+  if (next.text !== job.text && job.state !== 'done') {
+    if (job.text && !flight) { show('done'); sound.stamp?.(); } else job.state = 'done';
+    job.text = next.text;
+  }
+  if (job.state === 'done') {
+    if (waiting < 950 && sign.classList.contains('done')) return false;
+    if (sign.querySelector('span').textContent !== next.text) sign.querySelector('span').textContent = next.text;
+    const id = next.picture ?? { bed: 'carrot', truck: 'basket', next: 'trowel', stand: 'stand', gate: 'taxman', cart: 'sow3', hill: 'burner', tree: 'sprout' }[next.at] ?? (next.money ? 'coin' : 'letter');
+    sign.querySelector('img').src = pictureURL[id] ?? pictureURL.carrot;
+    show('fresh');
+  } else if (job.state === 'fresh' && waiting > 2600 + next.text.length * 22) show('up');
+  return true;
+}
+const vine = Array.from({ length: 11 }, (_, i) => {
+  const leaf = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  leaf.setAttribute('d', 'M0 0C1.2-2.6 3.8-3.2 5.6-2.2C4.8.2 2.4 1.4 0 0Z');
+  const turn = ((i + 0.6) / 11) * 360;
+  const side = i % 2 ? 62 : -148;
+  leaf.setAttribute('transform', `rotate(${turn} 18 18) translate(32 18) rotate(${side})`);
+  $('#ring').append(leaf);
+  return leaf;
+});
+$('#basket img').src = pictureURL.basket;
+$('#known img').src = pictureURL.friend;
+
 function hud(dt) {
   shownMoney += (game.money - shownMoney) * Math.min(1, dt * 10);
   if (Math.abs(shownMoney - game.money) < 1) shownMoney = game.money;
@@ -1893,14 +1953,15 @@ function hud(dt) {
   $('#money').hidden = !game.earned;
   if ($('#money b').textContent !== money) $('#money b').textContent = money;
   $('#basket').hidden = !basket.length;
-  if (basket.length) $('#basket').textContent = `${basket.length} in your basket`;
+  if (basket.length) $('#basket span').textContent = `${basket.length} in your basket`;
   $('#known').hidden = !game.stand;
-  $('#known').textContent = `${game.known} of ${VALLEY} neighbors know you`;
+  $('#known span').textContent = `${game.known} of ${VALLEY} neighbors know you`;
   $('#goal').hidden = Boolean(flight);
-  $('#goal span').textContent = next.text;
-  $('#goal em').textContent = next.money ? `$${short(Math.min(next.have, next.of))} of $${short(next.of)}` : next.of > 1 ? `${next.have} of ${next.of}` : '';
-  $('#goal i').style.width = `${Math.min(100, Math.max(0, next.have) / next.of * 100)}%`;
-  $('#goal div').hidden = next.of <= 1 && !next.bar;
+  if (mission(next)) {
+    $('#goal em').textContent = next.money ? `$${short(Math.min(next.have, next.of))} of $${short(next.of)}` : next.of > 1 ? `${next.have} of ${next.of}` : '';
+    $('#goal i').style.width = `${Math.min(100, Math.max(0, next.have) / next.of * 100)}%`;
+    $('#goal div').hidden = next.of <= 1 && !next.bar;
+  }
   [...$('#seeds').children].forEach((slot, i) => {
     const held = isFruit(i) ? game.bag[CROPS[i].id] ?? 0 : 0;
     slot.hidden = isFruit(i) ? !held : i >= game.seeds;
@@ -1935,14 +1996,16 @@ function hud(dt) {
   $('#run').hidden = run.time <= 0 || run.count < 3 || Boolean(flight);
   $('#run b').textContent = `${run.count} in a row`;
   $('#run span').textContent = `+${Math.round(Math.min(RUN.most, (run.count - 1) * RUN.each) * 100)}% on each`;
-  $('#can').textContent = { keyboard: 'Q', pad: 'Y', touch: 'Shop' }[input.device] + `: ${open.length === 1 ? `${open[0].name}, $${short(open[0].price)}` : `${open.length} things you can buy`}`;
+  $('#can kbd').textContent = { keyboard: 'Q', pad: 'Y', touch: '' }[input.device];
+  $('#can span').textContent = `${open.length === 1 ? `${open[0].name}, $${short(open[0].price)}` : `${open.length} things you can buy`}`;
   $('#hud').classList.toggle('flying', Boolean(flight || shot));
-  if (flight && !flight.over && flight.time > 7) { $('#prompt').textContent = ''; return; }
-  $('#prompt').textContent = input.device === 'keyboard' && !document.pointerLockElement && !input.freeLook && !tuning.open ? 'Click to look around' : aimed?.text ?? '';
+  if (flight && !flight.over && flight.time > 7) { prompt(''); return; }
+  prompt(input.device === 'keyboard' && !document.pointerLockElement && !input.freeLook && !tuning.open ? 'Click to look around' : aimed?.text ?? '', document.pointerLockElement || input.device !== 'keyboard' || input.freeLook || tuning.open ? aimed : null);
   const ring = $('#ring');
   const far = task ? Math.min(1, task.time / task.span) : 0;
   ring.classList.toggle('on', far > 0);
-  ring.lastElementChild.style.strokeDashoffset = 100 - far * 100;
+  ring.children[2].style.strokeDashoffset = 100 - far * 100;
+  vine.forEach((leaf, i) => leaf.classList.toggle('out', far > (i + 0.6) / vine.length));
   $('#crosshair').classList.toggle('on', Boolean(aimed && aimed.kind !== 'none' && !tractor.riding));
 }
 
