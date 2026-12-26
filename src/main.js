@@ -3,13 +3,13 @@ import '@fontsource-variable/nunito';
 import './style.css';
 import * as THREE from 'three';
 import { pathDistance, STAND, TRUCK, MAILBOX, HILL, TREE, NEST, CART, FIELDS, FARMS, plotX, plotZ, height } from './place.js';
-import { CROPS, BASIC, RARITY, isFruit, bears, choices, JOBS, PARTS, ROBOTS, FOLK, SHOPS, DISHES, TODAY, STAND as MARKUP, fill, brew, nextToday, ANIMALS, EGGS, note, count, stamps, has, turnedUp, bedPrice, BEDS, STAND_PRICE, VALLEY, LUCK, RUN, newGame, supply, WORK, TOOLS, skill, span, width, alone, crew as hasCrew, ready, pace, freed, BILL, WAKES, progress, carryOver, offers, buy, worth, short, times, special, look as looks, MARKS, RARE_MARKS } from './economy.js';
+import { CROPS, BASIC, RARITY, isFruit, bears, choices, JOBS, PARTS, ROBOTS, FOLK, SHOPS, DISHES, TODAY, STAND as MARKUP, fill, brew, nextToday, ANIMALS, EGGS, note, count, stamps, has, turnedUp, bedPrice, BEDS, STAND_PRICE, VALLEY, LUCK, RUN, newGame, supply, WORK, TOOLS, skill, span, width, alone, crew as hasCrew, ready, pace, freed, BILL, WAKES, progress, carryOver, offers, advise, buy, worth, short, times, special, look as looks, MARKS, RARE_MARKS } from './economy.js';
 import { DEMAND, RECEIPT, HOME, due, started as called } from './bill.js';
 import { Story } from './intro.js';
 import { Tree, lastSeed } from './tree.js';
 import { wake, paintWake } from './wake.js';
 import { art } from './art.js';
-import { LETTERS, SKY, mail, goal } from './story.js';
+import { LETTERS, SKY, mail, goal, learning } from './story.js';
 import { Garden, EMPTY, GROWING, RIPE } from './garden.js';
 import { Visitors, Crew, Crowd, nameOf } from './people.js';
 import { Folk, CHAT, BEEPS } from './folk.js';
@@ -69,7 +69,7 @@ scene.add(camera);
 const game = newGame();
 const basket = [];
 const stock = CROPS.map(() => []);
-const seen = { planted: 0, watered: 0, stocked: 0, hill: false, grown: 0 };
+const seen = { planted: 0, sown: 0, watered: 0, stocked: 0, hill: false, grown: 0 };
 const player = new Player();
 player.onStep = () => sound.step(pathDistance(player.position.x, player.position.z) < 1.3);
 player.obstacles.push(...world.obstacles);
@@ -1056,7 +1056,6 @@ function pullGiant(index) {
 
 function sell() {
   const total = basket.reduce((sum, item) => sum + worth(item), 0);
-  if (!game.earned) toast('Your first sale! Now there is money to dig a second bed', 'gold', 7);
   const back = new THREE.Vector3(TRUCK.x - 0.4, 1.5, TRUCK.z - 1.2);
   basket.slice(-14).forEach((item, i) => pickups.add(item.crop, eye, back, { delay: i * 0.035, size: 0.9 }));
   for (let i = 0; i < 6; i++) pickups.add(COIN, back, eye, { delay: 0.35 + i * 0.05, arrive: i ? undefined : () => sound.till() });
@@ -1095,7 +1094,7 @@ function grant() {
 
 // A new wish some time after the last one.
 function wishing(dt) {
-  if (game.wish || !game.stand || game.served < 5 || flight) return;
+  if (game.wish || !game.stand || game.served < 12 || flight) return;
   wishWait -= dt;
   if (wishWait > 0) return;
   game.wish = newWish(game, [...new Set(garden.plots.filter((plot) => plot.left > 3 && isFruit(plot.crop)).map((plot) => plot.crop))]);
@@ -1105,7 +1104,7 @@ function wishing(dt) {
 
 // Now and then a whole crowd comes down the road, whatever you have to sell.
 function crowds(dt) {
-  if (!game.stand || game.served < 8 || flight) return;
+  if (!game.stand || game.served < 16 || flight) return;
   crowdWait -= dt;
   if (crowdWait > 0) return;
   crowdWait = (110 + Math.random() * 80) * (has(game, 'crier') ? 0.5 : 1);
@@ -1151,7 +1150,6 @@ function shopFor(id) {
     showStand();
     for (let i = 0; i < 5; i++) puffs.burst(STAND.x, 0.6, STAND.z - 2.4 + i * 1.2, 6, { color: colors.dust, size: 0.5, speed: 4, lift: 0.8, float: 0.93, span: 1.1 });
     toast('The stand is open. Three neighbors are curious already.', 'friend');
-    toast(`Grandpa's catalogue is yours too: ${{ keyboard: 'press Q', pad: 'press Y', touch: 'tap Shop' }[input.device]}`, 'gold', 9);
   }
   if (isFruit(CROPS.findIndex((crop) => crop.id === id))) cart.draw();
   if (id === 'tractor') {
@@ -1648,14 +1646,23 @@ $('#open-story').addEventListener('click', () => tellStory(openBook));
 $('#tell').addEventListener('click', () => tellStory(showMenu));
 
 let page = 'tools';
-function openShop(to = page) {
+// Opens at the page asked for, or else at the one with the thing to buy next.
+function openShop(to) {
   if (!playing || flight || !turnedUp(game, 'tools')) return;
   stop();
+  const tip = nextBuy();
+  to ??= tip?.page ?? page;
   page = turnedUp(game, to) ? to : 'tools';
   sound.page();
   fillShop();
   shop.show();
-  shop.focus(pages().indexOf(page) + 1);
+  const card = tip?.page === page ? shop.items.findIndex((item) => item.classList.contains('next')) : -1;
+  shop.focus(card >= 0 ? card : pages().indexOf(page) + 1);
+}
+// What the mission asks for, or else what helps most for its price.
+function nextBuy() {
+  const { buy: id } = goal(game, seen, input.device);
+  return id ? offers(game).find((o) => o.id === id) : advise(game);
 }
 
 const PAGES = { tools: ['Tools', 'Better tools for your own hands. The last of each line works by itself.'], seeds: ['Seeds', 'New things to grow. You keep each kind for good.'], cart: ['Seed cart', ''], machines: ['Barn', 'Machines and robots, for when your hands are full.'], help: ['Help', 'People who would love to work here. They stay for good.'], animals: ['Animals', 'Eggs for the nest by the barn. Every one hatches into someone new.'], ranch: ['Ranch', 'More room and better tools.'], kitchen: ['Kitchen', ''], balloon: ['Balloon', 'What grandpa started. Finish it, hire one person for every job, and go.'] };
@@ -1690,6 +1697,7 @@ function cartText() {
   return `Fruit seeds, a few at a time. New stock in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} of ranch time. What comes in changes every time.`;
 }
 function fillShop() {
+  const tip = nextBuy();
   $('#shop-money').textContent = number(game.money);
   $('#open-book').textContent = `Collection book, ${stamps(game)}`;
   $('#tabs').replaceChildren(...pages().map((id) => {
@@ -1697,14 +1705,14 @@ function fillShop() {
     const tab = document.createElement('button');
     tab.className = `item ${id === page ? 'now' : ''}`;
     tab.textContent = name;
-    if (offers(game).some((o) => o.page === id && o.price !== null && !o.locked && o.price <= game.money)) tab.classList.add('can');
+    if (tip?.page === id) tab.classList.add('can');
     tab.addEventListener('click', () => { page = id; sound.page(); fillShop(); shop.focus(pages().indexOf(id) + 1); });
     return tab;
   }));
   $('#about').textContent = page === 'cart' ? cartText() : page === 'kitchen' ? kitchenText() : PAGES[page][1];
   $('#offers').dataset.page = page;
   if (page === 'kitchen') { $('#offers').replaceChildren(...dishCards()); return; }
-  $('#offers').replaceChildren(...offers(game).filter((o) => o.page === page).map((offer) => {
+  $('#offers').replaceChildren(...offers(game).filter((o) => o.page === page).sort((a, b) => Number(b.id === tip?.id) - Number(a.id === tip?.id)).map((offer) => {
     const button = document.createElement('button');
     const have = offer.price === null;
     const can = !have && !offer.locked && game.money >= offer.price;
@@ -1725,6 +1733,7 @@ function fillShop() {
       words.prepend(tag);
       words.append(left);
     }
+    if (offer.id === tip?.id) { button.classList.add('next'); button.append(Object.assign(document.createElement('b'), { className: 'next', textContent: can ? 'Buy this next' : 'Save up for this' })); }
     if (offer.most > 1) {
       const dots = document.createElement('i');
       dots.className = 'dots';
@@ -1736,7 +1745,10 @@ function fillShop() {
     button.append(image, words, price);
     button.addEventListener('click', () => {
       if (have) return;
+      const { step } = game;
       if (!shopFor(offer.id) || playing) return;
+      goal(game, seen);
+      if (learning(game) && game.step > step) { play(); return; } // out again, to see what it does
       if (offer.page === 'balloon') { shop.hide(); letter(2 + game.parts); return; }
       fillShop();
       shop.refocus();
@@ -1769,7 +1781,7 @@ function restart() {
   store.erase();
   if (flight) land();
   Object.assign(game, newGame());
-  Object.assign(seen, { planted: 0, watered: 0, stocked: 0, hill: false, gold: 0, grown: 0 });
+  Object.assign(seen, { planted: 0, sown: 0, watered: 0, stocked: 0, hill: false, gold: 0, grown: 0 });
   wishWait = 6;
   basket.length = 0;
   stock.forEach((list) => { list.length = 0; });
@@ -1937,7 +1949,7 @@ function newPages() {
   const now = pages();
   const added = known_ ? now.filter((id) => !known_.includes(id) && !['seeds', 'ranch', 'cart', 'kitchen'].includes(id)) : [];
   known_ = now;
-  for (const id of added) toast(`New in the catalogue: ${{ tools: 'better tools, press Q to look', machines: 'machines for the barn', help: 'people to hire', animals: 'eggs for the nest', balloon: 'grandpa\'s balloon' }[id]}`, 'gold', 7);
+  if (!learning(game)) for (const id of added) toast(`New in the catalogue: ${{ tools: 'better tools, press Q to look', machines: 'machines for the barn', help: 'people to hire', animals: 'eggs for the nest', balloon: 'grandpa\'s balloon' }[id]}`, 'gold', 7);
 }
 
 let centered = null; // the seed that the row of seeds has slid to
@@ -1978,8 +1990,10 @@ function mission(next) {
     if (sign.querySelector('span').textContent !== next.text) sign.querySelector('span').textContent = next.text;
     const id = next.picture ?? { bed: 'carrot', truck: 'basket', next: 'trowel', stand: 'stand', mail: 'letter', cart: 'sow3', hill: 'burner', tree: 'sprout' }[next.at] ?? (next.money ? 'coin' : 'letter');
     sign.querySelector('img').src = pictureURL[id] ?? pictureURL.carrot;
-    show('fresh');
-  } else if (job.state === 'fresh' && waiting > 2600 + next.text.length * 22) show('up');
+    sign.classList.toggle('quiet', Boolean(next.quiet));
+    sign.querySelector('p').textContent = next.how ?? '';
+    show(next.quiet ? 'up' : 'fresh');
+  } else if (job.state === 'fresh' && waiting > 2400 + (next.text.length + (next.how ?? '').length) * 26) show('up');
   return true;
 }
 const vine = Array.from({ length: 11 }, (_, i) => {
@@ -1998,7 +2012,8 @@ function hud(dt) {
   shownMoney += (game.money - shownMoney) * Math.min(1, dt * 10);
   if (Math.abs(shownMoney - game.money) < 1) shownMoney = game.money;
   seen.grown = game.picked ? 1 : garden.plots.reduce((most, plot) => (plot.crop < 0 ? most : Math.max(most, plot.age)), 0);
-  const next = goal(game, seen);
+  seen.sown = garden.plots.reduce((sum, plot) => sum + Number(plot.crop >= 0), 0);
+  const next = goal(game, seen, input.device);
   // Points the way in the world, or to a waiting letter.
   const inField = next.at === 'bed' || next.at === 'next' ? spotInField(next.at) : null;
   const place = inField === 'truck' ? PLACES.truck : inField !== null ? [plotX(inField), 1.35, plotZ(inField)] : next.at ? PLACES[next.at] : unread() >= 0 ? [MAILBOX.x, 2.4, MAILBOX.z] : null;
@@ -2006,8 +2021,9 @@ function hud(dt) {
   if (place) marker.position.set(place[0], place[1] + Math.sin(performance.now() / 260) * 0.18, place[2]);
   marker.rotation.y += dt * 2;
   if (place) marker.scale.setScalar(smooth(0, 9, marker.position.distanceTo(camera.position)) * 0.75 + 0.25);
-  // With nowhere to be, the compass still knows the way home, to where the money is made.
-  const [to, name] = place ? [place, inField === 'truck' ? NAMES.truck : inField !== null ? 'The field' : NAMES[next.at] ?? NAMES.mail] : game.stand && !flight ? [PLACES.stand, NAMES.stand] : [null];
+  // While you save up it points to where the money is made, and there is nothing to walk to for what is in the catalogue.
+  const home = game.stand ? 'stand' : 'truck';
+  const [to, name] = next.at ? [place, inField === 'truck' ? NAMES.truck : inField !== null ? 'The field' : NAMES[next.at]] : next.money && !next.ready ? [PLACES[home], NAMES[home]] : next.buy || !place ? [null] : [place, NAMES.mail];
   showCompass(dt, flight ? null : to, name);
   hudWait -= dt;
   if (hudWait > 0) return;
@@ -2021,9 +2037,10 @@ function hud(dt) {
   $('#known span').textContent = `${game.known} of ${VALLEY} neighbors know you`;
   $('#goal').hidden = Boolean(flight);
   if (mission(next)) {
-    $('#goal em').textContent = next.money ? `$${short(Math.min(next.have, next.of))} of $${short(next.of)}` : next.of > 1 ? `${next.have} of ${next.of}` : '';
+    $('#goal').classList.toggle('can', Boolean(next.ready));
+    $('#goal em').textContent = next.ready ? next.ready : next.money || next.dollars ? `$${short(Math.min(next.have, next.of))} of $${short(next.of)}` : next.of > 1 ? `${next.have} of ${next.of}` : '';
     $('#goal i').style.width = `${Math.min(100, Math.max(0, next.have) / next.of * 100)}%`;
-    $('#goal div').hidden = next.of <= 1 && !next.bar;
+    $('#goal div').hidden = Boolean(next.ready) || (next.of <= 1 && !next.bar);
   }
   [...$('#seeds').children].forEach((slot, i) => {
     const held = isFruit(i) ? game.bag[CROPS[i].id] ?? 0 : 0;
@@ -2040,9 +2057,10 @@ function hud(dt) {
     const [row, slot] = [$('#seeds'), $('#seeds').children[game.seed]];
     row.scrollTo({ left: slot.offsetLeft - (row.clientWidth - slot.offsetWidth) / 2, behavior: 'smooth' });
   }
-  const open = flight ? [] : offers(game).filter((o) => o.price !== null && !o.locked && o.price <= game.money && o.id !== 'stand' && o.page !== 'cart' && turnedUp(game, o.page));
+  // One thing to buy at a time, and only if the sign does not already say it.
+  const tip = flight || !game.stand ? null : advise(game);
   const shopping = turnedUp(game, 'tools');
-  $('#can').hidden = !open.length || !shopping;
+  $('#can').hidden = !tip || tip.price > game.money || next.money || !shopping;
   $('#touch .shop').hidden = !shopping;
   newPages();
   const owing = called(game) && !freed(game);
@@ -2060,7 +2078,7 @@ function hud(dt) {
   $('#run b').textContent = `${run.count} in a row`;
   $('#run span').textContent = `+${Math.round(Math.min(RUN.most, (run.count - 1) * RUN.each) * 100)}% on each`;
   $('#can kbd').textContent = { keyboard: 'Q', pad: 'Y', touch: '' }[input.device];
-  $('#can span').textContent = `${open.length === 1 ? `${open[0].name}, $${short(open[0].price)}` : `${open.length} things you can buy`}`;
+  if (tip) $('#can span').textContent = `Buy next: ${tip.name}, $${short(tip.price)}`;
   $('#hud').classList.toggle('flying', Boolean(flight || shot));
   if (flight && !flight.over && flight.time > 7) { prompt(''); return; }
   prompt(input.device === 'keyboard' && !document.pointerLockElement && !input.freeLook && !tuning.open ? 'Click to look around' : aimed?.text ?? '', document.pointerLockElement || input.device !== 'keyboard' || input.freeLook || tuning.open ? aimed : null);
@@ -2440,6 +2458,7 @@ if (saved) {
   if (!saved.game.tools && game.stand) game.tools = { glove: 1, sow: 1, pour: 1 }; // from before there were any
   game.tools = { ...newGame().tools, ...game.tools };
   Object.assign(seen, saved.seen);
+  if (saved.game.guide === undefined) game.step = 0; // the missions have changed since. The ones already done are passed over.
   basket.push(...saved.basket);
   saved.stock.forEach((list, i) => stock[i].push(...list));
   garden.load(saved.plots);
@@ -2499,7 +2518,7 @@ renderer.setAnimationLoop((now) => {
 if (import.meta.env.DEV) {
   window.__game = { held: hold,
     game, seen, player, garden, input, renderer, camera, world, visitors, team, crowd, folk, pets, speak, kitchen, cook, basket, stock, tick, play, letter, takeOff, land, story, tellStory, endStory, sign, tree, wake, paid, offers, pictures, scene, THREE,
-    openBook, buy: shopFor, openShop, look, choose, drawStock, hasCrew, ready,
+    openBook, buy: shopFor, seen, goal: () => goal(game, seen, input.device), openShop, look, choose, drawStock, hasCrew, ready,
     get playing() { return playing; },
     get flight() { return flight; },
     worth, cart, tractor, sprinklers, climb, hop,

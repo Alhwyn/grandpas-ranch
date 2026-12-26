@@ -270,7 +270,7 @@ export const newGame = () => ({
   // Fruit seeds you hold, fruit you have picked before, and what the seed cart has.
   skies: [], // the kinds of weather that have come, the latest last
   bag: {}, grown: [], fruited: 0, plain: 0, cart: { left: 0, visits: 0, goods: [], missed: {} },
-  read: [], flown: false, step: 0,
+  read: [], flown: false, step: 0, guide: 2,
   ripened: 0, full: 0, giants: 0, bestRun: 0, wishes: 0, wish: null,
   woke: false, // whether grandpa's last seed is in the ground
   // `won` farms are awake, `heard` once the bill has been read, `done` once the bill is paid.
@@ -364,6 +364,15 @@ export function offers(game) {
   }
   PARTS.forEach((part, i) => list.push({ page: 'balloon', id: part.id, name: part.name, about: part.about, price: i < game.parts ? null : part.price, locked: i > game.parts || Boolean(part.after && !freed(game)), why: i > game.parts ? 'One piece at a time' : 'After the bill' }));
   return list;
+}
+
+// The one thing to buy next: the cheapest that is open to you. Seeds from the cart come and go, so they are never it.
+export function advise(game) {
+  const list = offers(game).filter((o) => o.price !== null && !o.locked && !o.hidden && o.page !== 'cart' && turnedUp(game, o.page));
+  const crewed = crew(game);
+  // Once the bill is paid, what the balloon still needs goes before anything else.
+  if (freed(game)) return list.filter((o) => o.page === 'balloon' || (!crewed && JOBS.some((job) => job.id === o.id && !game.jobs[job.id]))).sort((a, b) => a.price - b.price)[0] ?? null;
+  return list.filter((o) => o.price < BILL / 5).sort((a, b) => a.price - b.price)[0] ?? null;
 }
 
 export function buy(game, id) {

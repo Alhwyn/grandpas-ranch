@@ -1,5 +1,5 @@
 // Grandpa's letters, and what to do next.
-import { STAND_PRICE, ready, crew, freed, BILL, PARTS, JOBS } from './economy.js';
+import { STAND_PRICE, ready, crew, freed, BILL, offers, advise, bedPrice } from './economy.js';
 
 // The pages of the book, told by you. Each line is one click; `scene` names what stands on the page (src/intro.js).
 // A line's recording is named after it: gold-1, gold-2, bloom-1 and so on.
@@ -85,41 +85,77 @@ export const SKY = [
 // Which letters have arrived.
 export const mail = (game) => (game.parts > 0 ? 3 + game.parts : crew(game) || game.jobs.keeper + game.jobs.waterer + game.jobs.picker + game.jobs.planter > 0 ? 3 : game.stand ? 2 : game.beds > 3 || game.fields > 1 ? 1 : 0);
 
-// The first minutes, one thing at a time. `at` points the way.
-const FIRST = [
-  { text: 'Plant one carrot', of: 1, done: (g, s) => s.planted, at: 'bed' },
-  { text: 'Your carrot is growing', of: 1, done: (g, s) => (g.picked ? 1 : s.grown), at: 'bed', bar: true },
-  { text: 'It is ready. Pull it up!', of: 1, done: (g) => g.picked, at: 'bed' },
-  { text: 'Sell it at the old truck', of: 1, done: (g) => Number(g.earned > 0), at: 'truck' },
-  { text: 'Dig a second bed', of: 2, done: (g) => g.beds, at: 'next' },
-  { text: 'Plant more and water it, so it grows faster', of: 1, done: (g, s) => s.watered, at: 'bed' },
-  { text: 'Grow, sell, and dig more beds', of: 4, done: (g) => g.beds, at: 'next' },
-  { text: 'Buy a tool, and your work goes twice as fast', of: 1, done: (g) => Object.values(g.tools).reduce((a, b) => a + b, 0) },
-  { text: 'Leave a ripe carrot until it is huge. It sells for three times as much', of: 1, done: (g) => g.full },
-  { text: 'Save up to fix the roadside stand', of: 1, done: (g) => Number(g.stand), at: 'stand', price: STAND_PRICE },
-  { text: 'Fill the stand with your crops', of: 1, done: (g, s) => Number(s.stocked > 0 || g.served > 0), at: 'stand' },
-  { text: 'Serve your first neighbors', of: 5, done: (g) => g.served, at: 'stand' },
-  { text: 'Buy a new kind of seed', of: 1, done: (g) => g.seeds - 1 },
-  { text: 'Hire someone to plant the empty beds again', of: 1, done: (g) => Object.values(g.jobs).reduce((a, b) => a + b, 0) },
-  { text: 'Open the letter from the Tax Department', of: 1, done: (g) => g.debt.heard, at: 'mail' },
-  { text: 'Earn $1,000 in all, and Nora\'s farm wakes up', of: 1, done: (g) => g.debt.won },
-  { text: 'Plant a fruit from the seed cart', of: 1, done: (g) => g.fruited, at: 'cart' },
-  { text: 'See what is on the hill', of: 1, done: (g, s) => Number(s.hill || g.parts > 0), at: 'hill' },
-];
+// What each kind of control is called, for the lines under a mission.
+const HANDS = {
+  keyboard: { move: 'Walk with W A S D and look with the mouse.', use: 'hold E', shop: 'Press Q' },
+  touch: { move: 'Drag on the left to walk and on the right to look.', use: 'hold Use', shop: 'Tap the shop button' },
+  pad: { move: 'Walk with the left stick and look with the right one.', use: 'hold A', shop: 'Press Y' },
+};
+const count = (list) => Object.values(list).reduce((a, b) => a + b, 0);
 
-export function goal(game, seen) {
-  if (!game.woke) return { text: 'Plant grandpa\'s last seed', have: 0, of: 1, at: 'tree' };
-  if (game.money >= BILL && !freed(game) && game.debt.heard) return { text: 'You have a billion dollars. Pay grandpa\'s bill at the mailbox', have: 1, of: 1, at: 'mail' };
+// The first minutes, one thing at a time. `at` points the way, `how` says how it is done, and `buy` is something from the catalogue.
+const FIRST = [
+  { text: 'Plant a carrot', of: 1, done: (g, s) => g.picked || s.planted, at: 'bed', how: (h) => `Go to the orange arrow, look at the soil and ${h.use}.` },
+  { text: 'Your carrot is growing', of: 1, done: (g, s) => (g.picked ? 1 : s.grown), at: 'bed', bar: true, how: () => 'Watch it come up. It only takes a moment.' },
+  { text: 'It is ready. Pull it up!', of: 1, done: (g) => g.picked, at: 'bed', how: (h) => `Look at it and ${h.use} until it comes out.` },
+  { text: 'Sell it at the blue truck', of: 1, done: (g) => Number(g.earned > 0), at: 'truck', how: (h) => `Follow the compass, then ${h.use} at the truck.` },
+  { text: 'Dig a second bed', of: 2, done: (g) => g.beds, at: 'next', how: (h) => `Look at the stakes with the price on them and ${h.use}.` },
+  { text: 'Plant a carrot in both beds', of: 2, done: (g, s) => (g.beds > 2 ? 2 : s.sown), at: 'bed', how: (h) => `Two carrots earn twice as much. Look at the soil and ${h.use}.` },
+  { text: 'Water a carrot', of: 1, done: (g, s) => (g.beds > 4 ? 1 : s.watered), at: 'bed', how: (h) => `Look at a growing one and ${h.use}. In wet soil it grows much faster.` },
+  { text: 'Dig two more beds', of: 4, done: (g) => g.beds, at: 'next', how: () => 'Pull up, sell, plant again, and dig with what you earn.' },
+  { buy: 'glove', of: 1, done: (g) => g.tools.glove },
+  { text: 'Grow to eight beds', of: 8, done: (g) => g.beds, at: 'next', how: () => 'The more beds you have, the faster the money comes in.' },
+  { buy: 'sow', of: 1, done: (g) => g.tools.sow },
+  { buy: 'pour', of: 1, done: (g) => g.tools.pour },
+  { text: 'Fix the roadside stand', of: 1, done: (g) => Number(g.stand), at: 'stand', price: STAND_PRICE, how: () => 'Save up for it. People there pay twice what the truck does.' },
+  { text: 'Fill the stand with crops', of: 1, done: (g, s) => Number(s.stocked > 0 || g.served > 0), at: 'stand', how: () => 'Pull up a few and walk to the stand. They go into the crates by themselves.' },
+  { text: 'Serve your neighbors', of: 3, done: (g) => g.served, at: 'stand', how: (h) => `When somebody waits at the counter, ${h.use}.` },
+  { buy: 'strawberry', of: 1, done: (g) => g.seeds - 1 },
+  { text: 'Read the letter from the Tax Department', of: 1, done: (g) => g.debt.heard, at: 'mail', how: () => 'It is in the mailbox. Follow the compass.' },
+  { text: 'Grow to twelve beds', of: 12, done: (g) => g.beds, at: 'next', how: () => 'You will want room for what comes next.' },
+  { text: 'Plant a fruit', of: 1, done: (g) => g.fruited, at: 'cart', how: () => 'Buy a seed at the cart. One plant bears many times.' },
+  { buy: 'planter', of: 1, done: (g) => count(g.jobs) },
+  { text: 'Let one crop grow huge', of: 1, done: (g) => g.full, how: () => 'Leave a ripe one in the ground a little longer. It sells for three times as much.' },
+  { text: 'Earn $1,000 in all', of: 1000, done: (g) => (g.debt.won ? 1000 : g.earned), dollars: true, at: 'stand', how: () => 'Then grandpa\'s magic reaches the farm next door, and it wakes up.' },
+  { text: 'See what is on the hill', of: 1, done: (g, s) => Number(s.hill || g.parts > 0 || g.debt.won > 1), at: 'hill', how: () => 'Follow the compass. It is something grandpa started.' },
+];
+export const learning = (game) => game.step < FIRST.length;
+
+// Something to buy: what it is, what it does for you, and how far the money goes.
+const LOWER = /^(?!Grandpa|Rusty|Bucket|Pixel|Nova|Comet)/;
+function purchase(offer, hands, quiet) {
+  const name = LOWER.test(offer.name) ? offer.name[0].toLowerCase() + offer.name.slice(1) : offer.name;
+  const text = { help: `Hire ${offer.name}`, seeds: `Buy ${name} seeds`, balloon: `Balloon: ${name}` }[offer.page] ?? (['barn', 'field'].includes(offer.id) ? offer.name : `Buy ${name}`);
+  return { text, how: offer.about, have: 0, of: offer.price, money: true, buy: offer.id, picture: offer.picture ?? offer.id, ready: `${hands.shop} to buy it`, quiet };
+}
+export function goal(game, seen, device = 'keyboard') {
+  const hands = HANDS[device];
+  const next = plain(game, seen, hands);
+  if (next.money) next.have = game.money;
+  if (next.have < next.of || !next.money) next.ready = '';
+  return next;
+}
+function plain(game, seen, hands) {
+  if (!game.woke) return { text: 'Plant grandpa\'s last seed', have: 0, of: 1, at: 'tree', how: `${hands.move} At the bare soil, ${hands.use}.` };
+  if (game.money >= BILL && !freed(game) && game.debt.heard) return { text: 'Pay grandpa\'s bill at the mailbox', have: 1, of: 1, at: 'mail', how: 'You have a billion dollars.' };
   while (game.step < FIRST.length && FIRST[game.step].done(game, seen) >= FIRST[game.step].of) game.step++;
   const first = FIRST[game.step];
-  if (first?.price) return { text: first.text, have: game.money, of: first.price, money: true, at: first.at };
-  if (first) return { text: first.text, have: Math.min(first.of, first.done(game, seen)), of: first.of, at: first.at, bar: first.bar };
+  if (first?.buy) {
+    const offer = offers(game).find((o) => o.id === first.buy);
+    if (offer && offer.price !== null) return purchase(offer, hands);
+  }
+  if (first) {
+    const how = first.how(hands);
+    if (first.price) return { text: first.text, of: first.price, money: true, at: first.at, how, ready: `Go there and ${hands.use}` };
+    return { text: first.text, have: Math.min(first.of, first.done(game, seen)), of: first.of, at: first.at, bar: first.bar, dollars: first.dollars, how };
+  }
   if (game.flown) return { text: 'Nothing you have to do', have: 1, of: 1 };
   if (ready(game)) return { text: 'Your balloon is waiting on the hill', have: 1, of: 1, at: 'hill' };
-  const part = PARTS[game.parts];
-  if (part?.after && !freed(game)) return { text: 'Save up for grandpa\'s bill', have: game.money, of: BILL, money: true };
-  if (part) return { text: `Balloon: ${part.name.toLowerCase()}`, have: game.money, of: part.price, money: true };
-  if (crew(game) && !freed(game)) return { text: 'Save up for grandpa\'s bill', have: game.money, of: BILL, money: true };
-  const missing = JOBS.find((job) => !game.jobs[job.id]);
-  return { text: `Hire a ${missing.name.toLowerCase()} so the ranch can run without you`, have: game.money, of: missing.price, money: true };
+  // From here on, whatever helps most for its price. When only huge things are left, the bill comes first.
+  const offer = advise(game);
+  const bed = bedPrice(game);
+  if (bed !== null && (!offer || bed <= offer.price)) return { text: 'Dig another bed', of: bed, money: true, at: 'next', quiet: true, how: 'More room for more crops.', ready: `Go there and ${hands.use}` };
+  if (offer) return purchase(offer, hands, true);
+  if (!freed(game)) return { text: 'Save up for grandpa\'s bill', of: BILL, money: true, quiet: true, how: 'One payment, and the whole valley is free.', ready: 'Pay it at the mailbox' };
+  return { text: 'Enjoy the ranch', have: 1, of: 1 };
 }
