@@ -158,7 +158,7 @@ export function balloon() {
     part(ring(0.3, 0.025), LOOK.steel, { at: [0, 3.0, 0], turn: [PI / 2, 0, 0] }), ...each(4, (i, a) => part(cylinder(0.02, 0.02, 0.5, 6), LOOK.gold, { at: [cos(a) * 0.26, 3.05, sin(a) * 0.26] })),
   ));
   const flame = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.7, 14, 6, true).translate(0, 0.85, 0),
-    new THREE.MeshBasicMaterial({ color: '#ffc45c', transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    new THREE.MeshBasicMaterial({ color: '#ffc45c', fog: false, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
   flame.position.y = 3.35;
   flame.visible = false;
 
@@ -681,6 +681,10 @@ export class Person extends THREE.Group {
       nod = part.nod ?? nod;
       rig.position.y += (part.hop ?? 0) + (part.bounce ?? 0);
       if (part.crouch) this.#crouch(part.crouch);
+      if (part.sit) { // on a chair as high as the shins are long
+        rig.position.y -= KNEE;
+        legs.forEach((leg, i) => { leg.rotation.x = -1.5; leg.rotation.z = (i ? 1 : -1) * 0.07; knees[i].rotation.x = 1.42 + 0.1 * i; });
+      }
     }
     if (this.lids) this.#wink(dt);
 

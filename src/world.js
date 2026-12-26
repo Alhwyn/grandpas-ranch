@@ -169,6 +169,8 @@ export class World {
   grey = 0; // 1 in the rain
   snow = 0; // 1 while it snows; lies on the ground
   dusk = 0; // 1 under the falling stars
+  gold = 0; // 1 in the light above the clouds, see src/heaven.js
+  ground = 0; // how high the ground is that shadows fall on
   flash = 0; // of lightning
   white = { value: 0 };
   land = { value: null };
@@ -222,7 +224,7 @@ export class World {
   relight() {
     const up = THREE.MathUtils.degToRad(tune.sunHeight);
     this.sunward.set(-0.86 * Math.cos(up), Math.sin(up), 0.51 * Math.cos(up)).normalize();
-    this.#sunColor.set(tune.hazeColor).lerp(new THREE.Color('#aab4b8'), Math.min(1, this.grey) * 0.8).lerp(new THREE.Color('#4b3a72'), this.dusk);
+    this.#sunColor.set(tune.hazeColor).lerp(new THREE.Color('#aab4b8'), Math.min(1, this.grey) * 0.8).lerp(new THREE.Color('#ffdca4'), this.gold * 0.8).lerp(new THREE.Color('#4b3a72'), this.dusk);
     this.white.value = this.snow;
     const { uniforms } = this.sky.material;
     uniforms.uHaze.value.copy(this.#sunColor);
@@ -233,10 +235,10 @@ export class World {
     this.scene.fog.color.copy(this.#sunColor);
     this.scene.fog.near = this.far * tune.hazeStart * (1 - this.grey * 0.6);
     this.scene.fog.far = this.far * (1 - this.grey * 0.45);
-    this.sun.color.set(tune.sunColor).lerp(new THREE.Color('#9fb0ff'), this.dusk);
+    this.sun.color.set(tune.sunColor).lerp(new THREE.Color('#ffc987'), this.gold).lerp(new THREE.Color('#9fb0ff'), this.dusk);
     this.sun.intensity = tune.sunPower * (1 - Math.min(1, this.grey) * 0.75) * (1 - this.dusk * 0.62) + this.flash * 3.5;
     this.fill.intensity = tune.shade * (1 - this.grey * 0.12) * (1 - this.dusk * 0.25) + this.flash * 1.2;
-    this.fill.color.set(LOOK.fillSky).lerp(new THREE.Color('#8a7be0'), this.dusk);
+    this.fill.color.set(LOOK.fillSky).lerp(new THREE.Color('#ffe3c4'), this.gold).lerp(new THREE.Color('#8a7be0'), this.dusk);
     if (this.clouds) this.clouds.material.emissiveIntensity = 0.55 * (1 - this.dusk * 0.85) * (1 - Math.max(0, this.grey - 0.4) * 0.4);
   }
 
@@ -568,7 +570,7 @@ export class World {
     this.drops.material.uniforms.uEye.value.copy(camera.position);
     this.drops.material.uniforms.uAmount.value = amount;
     // Step the shadow with the player in whole metres so its edges stay still.
-    this.sun.target.position.set(Math.round(focus.x), 0, Math.round(focus.z));
+    this.sun.target.position.set(Math.round(focus.x), this.ground, Math.round(focus.z));
     this.sun.position.copy(this.sunward).multiplyScalar(140).add(this.sun.target.position);
     for (let i = 0; i < CLOUDS; i++) {
       const a = i * 2.4 + this.#time * 0.0016;

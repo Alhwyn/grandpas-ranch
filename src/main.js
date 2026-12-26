@@ -2,13 +2,13 @@ import '@fontsource-variable/fraunces/full.css';
 import '@fontsource-variable/nunito';
 import './style.css';
 import * as THREE from 'three';
-import { pathDistance, STAND, TRUCK, MAILBOX, HILL, TREE, NEST, CART, FIELDS, FARMS, LANDS, CLUMPS, clumpAt, plotX, plotY, plotZ, plotField, height } from './place.js';
+import { pathDistance, HOUSE, STAND, TRUCK, MAILBOX, HILL, TREE, NEST, CART, FIELDS, FARMS, LANDS, CLUMPS, clumpAt, plotX, plotY, plotZ, plotField, height } from './place.js';
 import { Neighbors } from './neighbors.js';
 import { TIPS } from './tips.js';
 import { owns, sendHome, owned, usable, useSeed, HAND, packOf, stow, tidy, stockUp, isNight, untilTurn, dayOf, shelfSlots, SHELF_AT, room, hired, SUPPLIES, CROPS, BASIC, RARITY, isFruit, bears, choices, JOBS, PARTS, ROBOTS, FOLK, SHOPS, DISHES, TODAY, STAND as MARKUP, fill, brew, nextToday, ANIMALS, EGGS, note, count, stamps, has, turnedUp, bedPrice, BEDS, STAND_PRICE, VALLEY, LUCK, RUN, newGame, supply, WORK, TOOLS, skill, span, width, alone, crew as hasCrew, ready, pace, freed, BILL, WAKES, progress, carryOver, offers, advise, buy, worth, short, times, special, look as looks, MARKS, RARE_MARKS } from './economy.js';
 import { DEMAND, RECEIPT, HOME, due, started as called } from './bill.js';
 import { Story } from './intro.js';
-import { Tree, lastSeed } from './tree.js';
+import { Tree, glow, lastSeed } from './tree.js';
 import { wake, paintWake } from './wake.js';
 import { art } from './art.js';
 import { LETTERS, SKY, mail, goal, learning, chapter } from './story.js';
@@ -34,6 +34,7 @@ import { mesh, sculpture } from './models.js';
 import { Player } from './player.js';
 import { Bits, Pickups } from './effects.js';
 import { Sound, Music, wordTimes } from './sound.js';
+import { Heaven, BASE, atHome, cups } from './heaven.js';
 import { World } from './world.js';
 import { takePictures } from './pictures.js';
 import { LOOK } from './look.js';
@@ -1403,15 +1404,16 @@ function pay() {
 
 let sprout = 99; // seconds since the seed went into the ground
 let after = null; // what follows the story
+// Words come up as they are spoken, or at a steady pace if nobody reads the line.
+function narrate(text, id) {
+  const root = $('#told');
+  sound.read(id);
+  const at = wordTimes[id];
+  root.replaceChildren(...text.split(/(?<= )/).map((word, i) => { const span = document.createElement('span'); span.textContent = word; span.style.animationDelay = `${at?.[i] !== undefined ? at[i] + 0.1 : 0.25 + i * 0.075}s`; return span; }));
+  $('#turn-page').classList.remove('on');
+}
 const story = new Story(renderer, sound, {
-  // Words come up as they are spoken, or at a steady pace if nobody reads the line.
-  say(text, id) {
-    const root = $('#told');
-    sound.read(id);
-    const at = wordTimes[id];
-    root.replaceChildren(...text.split(/(?<= )/).map((word, i) => { const span = document.createElement('span'); span.textContent = word; span.style.animationDelay = `${at?.[i] !== undefined ? at[i] + 0.1 : 0.25 + i * 0.075}s`; return span; }));
-    $('#turn-page').classList.remove('on');
-  },
+  say: narrate,
   bill() {
     $('#told').replaceChildren();
     $('#bill').hidden = false;
@@ -1432,8 +1434,63 @@ function tellStory(then) {
   smoothness.rest();
   story.start();
 }
+// The opening is a film of the ranch. Then you sign for it, and it is yours.
+const film = $('#film');
+let filming = false;
+function showFilm(then) {
+  after = then;
+  for (const screen of [menu, shop, sheet, album, satchel]) screen.hide();
+  $('#hud').hidden = $('#vignette').hidden = $('#bill').hidden = true;
+  $('#bill').classList.remove('signed');
+  $('#told').replaceChildren();
+  $('#turn-page').classList.remove('on');
+  $('#story').classList.add('filmed');
+  $('#story').hidden = film.hidden = false;
+  filming = true;
+  sound.resume();
+  sound.scene('film');
+  film.src ||= './intro.mp4';
+  film.currentTime = 0;
+  film.volume = settings.volume;
+  // Where it cannot be played, the book tells the story.
+  const instead = () => { if (!filming || film.ended || !film.paused && film.currentTime > 0) return; shutFilm(); tellStory(then); };
+  film.onerror = instead;
+  film.play().catch(instead);
+  clearTimeout(film.patience);
+  film.patience = setTimeout(instead, 12000);
+}
+function shutFilm() {
+  filming = false;
+  clearTimeout(film.patience);
+  film.onerror = null;
+  film.pause();
+  film.hidden = true;
+  $('#bill').hidden = true;
+  $('#story').hidden = true;
+  $('#story').classList.remove('filmed');
+  $('#vignette').hidden = false;
+  sound.scene(null);
+}
+// To the bill, which stays until it is signed.
+function filmOver() {
+  if (!filming || !$('#bill').hidden) return;
+  clearTimeout(film.patience);
+  film.pause();
+  film.classList.add('over');
+  $('#sign').textContent = 'Sign here';
+  $('#bill').hidden = false;
+  sound.page();
+}
+film.addEventListener('ended', filmOver);
+function filmSigned() {
+  $('#wash').classList.add('on');
+  setTimeout(() => { film.classList.remove('over'); shutFilm(); $('#wash').classList.remove('on'); after(); }, 850);
+}
+
 let leaving = false;
 function endStory() {
+  if (filming) { filmOver(); return; }
+  if (heaven.playing) { heaven.on.end(); return; }
   if (!story.playing || leaving) return;
   leaving = true;
   $('#wash').classList.add('on');
@@ -1453,16 +1510,18 @@ function sign() {
   $('#bill').classList.add('signed');
   sound.page();
   setTimeout(() => sound.stamp(), 1050);
-  setTimeout(() => { if (!story.playing || leaving) return; $('#bill').hidden = true; story.close(); }, 1500);
+  if (filming) setTimeout(filmSigned, 1900);
+  else setTimeout(() => { if (!story.playing || leaving) return; $('#bill').hidden = true; story.close(); }, 1500);
 }
-$('#story').addEventListener('click', () => story.go());
+const goOn = () => { if (story.playing) story.go(); else if (heaven.playing) heaven.go(); };
+$('#story').addEventListener('click', goOn);
 $('#skip').addEventListener('click', (e) => { e.stopPropagation(); endStory(); });
 $('#sign').addEventListener('click', (e) => { e.stopPropagation(); sign(); });
 $('#bill').addEventListener('click', (e) => e.stopPropagation());
 addEventListener('keydown', (e) => {
-  if (!story.playing || e.repeat) return;
+  if (!(story.playing || filming || heaven.playing) || e.repeat) return;
   if (e.code === 'Escape') endStory();
-  else if (['Space', 'Enter', 'KeyE', 'ArrowRight'].includes(e.code)) { e.preventDefault(); if ($('#bill').hidden) story.go(); else sign(); }
+  else if (['Space', 'Enter', 'KeyE', 'ArrowRight'].includes(e.code)) { e.preventDefault(); if ($('#bill').hidden) goOn(); else sign(); }
 });
 
 // Out of the book and onto the sleeping ranch, with the seed in your hand.
@@ -1651,20 +1710,130 @@ function fly(dt) {
   if (line !== f.line && line >= 0) {
     f.line = line;
     if (line < SKY.length) say(SKY[line], `sky-${line + 1}`); else $('#sky').classList.remove('on');
-    if (line === SKY.length + 1) theEnd();
+    if (line === SKY.length) ascend(false);
   }
 }
 
+// ---- Above the clouds ----
+
+const heaven = new Heaven(scene, sound, { flying, flame, home: world.balloon.position }, wordTimes, {
+  say: narrate,
+  end() { if (heaven.over) return; heaven.over = true; $('#wash').classList.add('on'); setTimeout(comeDown, 900); },
+});
+let left = null; // where you were
+function ascend(early) {
+  if (left) return;
+  left = { at: player.position.clone(), yaw: player.yaw, pitch: player.pitch, far: world.far, fov: camera.fov };
+  $('#sky').classList.remove('on');
+  $('#wash').classList.add('on');
+  setTimeout(() => {
+    for (const screen of [menu, shop, sheet, album, satchel]) screen.hide();
+    playing = false;
+    if (document.pointerLockElement) document.exitPointerLock();
+    $('#hud').hidden = $('#vignette').hidden = $('#bill').hidden = true;
+    $('#told').replaceChildren();
+    $('#turn-page').classList.remove('on');
+    $('#story').classList.add('above');
+    $('#story').hidden = false;
+    sound.resume();
+    player.position.copy(BASE);
+    Object.assign(world.sun.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13 });
+    world.sun.shadow.camera.updateProjectionMatrix();
+    Object.assign(world, { grey: 0, bow: 0, snow: 0, flash: 0, far: 1300, ground: BASE.y });
+    heaven.over = false;
+    heaven.start(early);
+    $('#wash').classList.remove('on');
+  }, 850);
+}
+const porch = { table: cups() }; // the two cups you set out at home
+{
+  // In front of the house, which looks away from the fields.
+  const turn = Math.PI - 0.95;
+  const out = (x, z) => new THREE.Vector3(HOUSE.x + x * Math.cos(turn) + z * Math.sin(turn), 0, HOUSE.z - x * Math.sin(turn) + z * Math.cos(turn));
+  Object.assign(porch, { out, turn, lamp: glow(3.4, '#ffb24d', 0) });
+  porch.table.position.copy(out(-1.7, -3.5)).setY(height(...['x', 'z'].map((k) => out(-1.7, -3.5)[k])) + 0.02);
+  porch.table.rotation.y = turn;
+  porch.lamp.position.copy(porch.table.position).add({ x: 0, y: 1.15, z: 0 });
+  porch.table.visible = porch.lamp.visible = false;
+  scene.add(porch.table, porch.lamp);
+}
+function above(dt) {
+  if (input.pressed('pad0')) heaven.go();
+  if (input.pressed('pad9') || input.pressed('pad1')) endStory();
+  heaven.update(dt, camera);
+  Object.assign(wake, { x: 0, z: 0, reach: 4000, grey: 0, sky: 0, ring: 0 });
+  world.free.value = FARMS.map(() => 1);
+  world.gold = heaven.gold;
+  world.dusk = heaven.dusk;
+  const home = atHome(heaven);
+  porch.table.visible = porch.lamp.visible = home || Boolean(game.flown);
+  porch.lamp.material.opacity = home ? 0.55 : 0;
+  if (home) heaven.windows.forEach((g) => { g.visible = false; }); // you stand right by them
+  if (home) {
+    const { x, y, z } = porch.table.position;
+    const t = heaven.time;
+    const eye = porch.out(-3.6 + t * 0.09, -8.4 + t * 0.14);
+    camera.position.set(eye.x, y + 1.75, eye.z);
+    camera.lookAt(x, y + 1.05 + 0.06 * t, z);
+    world.gold = 0.5;
+    world.ground = 0;
+    world.far = 420;
+  }
+  world.relight();
+  world.look(camera);
+  camera.updateMatrixWorld();
+  eye.copy(camera.position);
+  poseHands(dt);
+  pieces.forEach((piece) => { piece.visible = true; });
+  frame.visible = false;
+  envelope.scale.setScalar(1);
+  envelope.position.y = 0;
+  garden.draw(dt, camera.position, world.frustum);
+  bits.update(dt);
+  puffs.update(dt);
+  world.update(dt, camera, home ? porch.table.position : BASE);
+}
+function comeDown() {
+  const { early } = heaven;
+  heaven.stop();
+  $('#story').classList.remove('above');
+  sound.read(null);
+  $('#story').hidden = true;
+  $('#vignette').hidden = false;
+  $('#wash').classList.remove('on');
+  $('#told').replaceChildren();
+  Object.assign(world, { gold: 0, ground: 0, far: 420, dusk: early ? 0 : world.dusk });
+  world.relight();
+  camera.fov = left.fov;
+  land();
+  if (early) {
+    player.position.copy(left.at);
+    player.yaw = left.yaw;
+    player.pitch = left.pitch;
+    porch.table.visible = porch.lamp.visible = Boolean(game.flown);
+    left = null;
+    showMenu();
+    return;
+  }
+  left = null;
+  // Home, by your own two cups.
+  const at = porch.out(-3.4, -5.6);
+  player.position.set(at.x, height(at.x, at.z), at.z);
+  player.yaw = Math.atan2(at.x - porch.table.position.x, at.z - porch.table.position.z);
+  player.pitch = -0.16;
+  theEnd();
+}
+
 function theEnd() {
-  flight.over = true;
   game.flown = true;
+  porch.table.visible = true;
   save();
   const helpers = Object.values(game.jobs).reduce((a, b) => a + b, 0);
   paper('The whole valley', `Grandpa never got to see it. You did, in ${clock(game.time)}.
 
 Not a dollar owed, and five farms wide awake. ${number(game.picked)} crops picked. ${number(game.served)} people served. ${game.giants} giants pulled up, and ${game.wishes} wishes granted. ${game.known} neighbors who know your name, and ${helpers} friends minding the ranch.
 
-There is nothing left you have to do.`, [['Stay up here a while', play], ['Back to the ranch', () => { land(); play(); }]]);
+There is nothing left you have to do, and all the time in the world to do it.`, [['Keep farming', play]]);
 }
 
 function land() {
@@ -1788,7 +1957,7 @@ function play() {
   playing = started = true;
   for (const screen of [menu, shop, sheet, album, satchel]) screen.hide();
   sound.resume();
-  if (first && fresh()) { playing = false; tellStory(wakeUp); return; }
+  if (first && fresh()) { playing = false; showFilm(wakeUp); return; }
   input.reset();
   input.locksPointer = true;
   wait = 0.25;
@@ -1844,6 +2013,7 @@ function showTips(on) {
 $('#open-tips').addEventListener('click', () => { sound.page(); showTips($('#tips').hidden); });
 $('#open-story').addEventListener('click', () => tellStory(openBook));
 $('#tell').addEventListener('click', () => tellStory(showMenu));
+$('#ending').addEventListener('click', () => ascend(true));
 
 // Everything you carry: your tools, what is in the basket, the seeds at hand, and the box with the rest of them.
 const satchel = new Menu($('#bag'));
@@ -2426,6 +2596,7 @@ addEventListener('resize', resize);
 
 let frames = 0;
 function draw() {
+  if (filming) return;
   if (story.playing) { renderer.shadowMap.needsUpdate = true; paintWake(renderer, story.wake); renderer.render(story.scene, story.camera); return; }
   wake.vale = world.free.value;
   paintWake(renderer);
@@ -2511,7 +2682,7 @@ function poseHands(dt) {
   gesture = Math.max(0, gesture - dt * 4.2);
   const g = Math.sin(gesture * Math.PI);
   const sway = Math.sin(performance.now() / 700) * 0.006;
-  const show = started && !flight && !shot && !tractor.riding && !pets.ridden;
+  const show = started && !heaven.playing && !flight && !shot && !tractor.riding && !pets.ridden;
   const p = task ? Math.min(1, task.time / task.span) : 0;
   const atBed = task && ['plant', 'water', 'dig'].includes(task.kind);
   if (atBed) lastBed = task.index;
@@ -2678,6 +2849,17 @@ function tick(dt) {
     input.endFrame();
     return;
   }
+  if (filming || heaven.playing || left) {
+    if (filming && !$('#bill').hidden && input.pressed('pad0')) sign();
+    if (filming && (input.pressed('pad9') || input.pressed('pad1'))) endStory();
+    noise.quiet();
+    if (heaven.playing) above(dt);
+    sound.update(dt);
+    sound.hush(true);
+    music.update(dt, sound);
+    input.endFrame();
+    return;
+  }
   const open = [menu, shop, sheet, album, satchel].find((screen) => screen.open);
   if (open) {
     noise.quiet();
@@ -2824,6 +3006,7 @@ shownMoney = game.money;
 if (game.parts === PARTS.length) inflated = 1;
 team.sync(true);
 world.barn.show(game.barn);
+porch.table.visible = Boolean(game.flown);
 robots.sync(true);
 folk.sync(true);
 pets.sync();
@@ -2864,6 +3047,6 @@ if (import.meta.env.DEV) {
     hold: () => { running = false; },
     get task() { return task; }, span, skill, alone, get aimed() { return aimed; }, get prize() { return prize; }, sound, music, turnedUp, bedPrice,
     draw: () => { if (story.playing) { draw(); return; } wake.vale = world.free.value; paintWake(renderer); renderer.shadowMap.needsUpdate = true; world.look(camera); for (const x of world.scatters) x.update(world.frustum, camera.position); garden.draw(0, camera.position, world.frustum); renderer.render(scene, camera); },
-    smoothness, Robot, robots, neighbors,
+    smoothness, Robot, robots, neighbors, heaven, ascend, pieceCount: PARTS.length, get inflated() { return inflated; }, render: draw, get filming() { return filming; },
   };
 }

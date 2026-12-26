@@ -88,6 +88,19 @@ export const SKY = [
 ];
 
 // Which letters have arrived.
+// Up on grandpa's porch, after the flight. Lines 2, 4, 5, 7 and 8 are his, the rest are yours.
+export const AFTER = [
+  'The wind didn\'t go anywhere. It only went up.',
+  'There you are. I kept yours warm.',
+  'I had a hundred things to tell him. All that came out was, "I\'m sorry I\'m late."',
+  'Late? Oh, kiddo. Some things only need somebody to wait with them.',
+  'Your grandma saw the strawberries. She says they\'re finally big enough.',
+  'So we sat, he and I. And down in the valley, the lights came on, one by one.',
+  'Look at that. Every window.',
+  'Go on, now. They need you down there. I\'ll leave the cups out.',
+  'Every evening now, I set out two cups. Just in case.',
+];
+
 export const mail = (game) => (game.parts > 0 ? 3 + game.parts : crew(game) || game.jobs.keeper + game.jobs.waterer + game.jobs.picker > 0 ? 3 : game.stand ? 2 : game.beds > 3 || game.fields > 1 ? 1 : 0);
 
 // What each kind of control is called, for the lines under a mission.
