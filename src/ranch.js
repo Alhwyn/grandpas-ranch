@@ -225,6 +225,8 @@ const TOPS = ['#d2452f', '#2f8f9c', '#f0a52a', '#6fa63a', '#8f5fa8', '#f0dcae', 
 const LEGS = ['#3f6396', '#7a5638', '#4a4460', '#8f7a4c'];
 const CREW = { keeper: '#f3e2b8', waterer: '#2f8f9c', picker: '#d2452f', planter: '#f0a52a' };
 const at = (list, n) => list[Math.floor(n) % list.length];
+// Two of the five neighbors look the way they talk, whatever their number would give them.
+const NEIGHBORS = { 19: { skin: '#744529', eyes: 'brown', hair: '#221c22' }, 18: { skin: '#f2b98d', eyes: 'blue', old: true } };
 const LOOKS = 50; // as many as there are names
 const small = (n) => n % LOOKS % 11 === 5; // the children
 const made = new Map();
@@ -331,19 +333,20 @@ function parts(n, job) {
     const i = Math.floor(k / 2); // counts within each half of the names
     const soft = k % 2 === 0;
     const tone = i * 5 + k % 2 * 2 + i / 6;
-    const skin = at(SKINS, tone);
+    const is = (!job && NEIGHBORS[n]) || {};
+    const skin = is.skin ?? at(SKINS, tone);
     const top = CREW[job] ?? at(TOPS, i * 2 + k % 2 * 4);
     const denim = job ? '#3f6aa6' : at(LEGS, i * 3 + k % 2);
     const dress = !job && soft && i % 5 < 3;
-    const old = i % 8 === 4;
+    const old = is.old ?? i % 8 === 4;
     const straw = job ? job !== 'keeper' : i % 4 === 3;
     // What fits under a hat, and what does not.
     const style = at(soft ? (straw ? ['braids', 'bob', 'long'] : ['bun', 'curly', 'bob', 'long', 'braids']) : (straw ? ['short', 'ring'] : ['short', 'curly', 'short', 'ring']), i);
     const dark = Math.floor(tone) % SKINS.length;
-    const hair = old || (style === 'ring' && i % 2) ? '#d5d2d6' : at(dark === 2 || dark === 4 ? ['#221c22', '#3a2219', '#4a2a1c'] : HAIRS, i * 3 + k % 2);
+    const hair = is.hair ?? (old || (style === 'ring' && i % 2) ? '#d5d2d6' : at(dark === 2 || dark === 4 ? ['#221c22', '#3a2219', '#4a2a1c'] : HAIRS, i * 3 + k % 2));
     const beard = soft || (small(n) && !job) ? null : [null, 'beard', 'moustache', null, 'beard'][(i + (style === 'ring')) % 5];
     const overalls = job ? job !== 'keeper' : !dress && i % 3 === 1;
-    const body = [[`face-${at(['round', 'long', 'broad'], i + k % 2)}`, skin], [`eyes-${at(['brown', 'green', 'brown', 'blue'], i + k % 2 * 2)}`], ['brows', hair], [`hair-${style}`, hair]];
+    const body = [[`face-${at(['round', 'long', 'broad'], i + k % 2)}`, skin], [`eyes-${is.eyes ?? at(['brown', 'green', 'brown', 'blue'], i + k % 2 * 2)}`], ['brows', hair], [`hair-${style}`, hair]];
     if (beard) body.push([beard, hair]);
     if (i % 6 === 2) body.push(['glasses']);
     if (straw) body.push(['hat-straw'], ['hat-band', top]);
@@ -556,7 +559,10 @@ export class Person extends THREE.Group {
 
     // What to do with idle hands.
     const idle = still > 0.9 && !doing && !cheer && !this.wave && !this.hello && !this.reach && !this.calm && !stiff;
-    if (!idle) { this.#act = null; this.#free = Math.max(this.#free, 1 + Math.random() * 2); } else if (this.#act) {
+    if (idle && this.chatting) { // telling you something: the hands go along for as long as it takes
+      if (this.#act !== 'talk') { this.#act = 'talk'; this.#since = 0; }
+      this.#since = this.#since > 2.9 ? 0.4 : this.#since + dt;
+    } else if (!idle) { this.#act = null; this.#free = Math.max(this.#free, 1 + Math.random() * 2); } else if (this.#act) {
       this.#since += dt;
       if (this.#since > PASTIMES[this.#act]) { this.#act = null; this.#free = (this.bored ? 0.6 : 3) + Math.random() * 6; }
     } else if ((this.#free -= dt) < 0) {

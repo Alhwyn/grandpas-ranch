@@ -47,7 +47,7 @@ export class Busy {
 
   // A voice without words. `sure` ones may come before the last has had its few seconds of quiet.
   say(what, who, sure) {
-    if (this.#time < this.#next.voice - (sure ? RATES.voice - 1 : 0)) return;
+    if (this.hushed || this.#time < this.#next.voice - (sure ? RATES.voice - 1 : 0)) return;
     const from = this.#from(who.position, 0.75);
     if (!from) return;
     this.#next.voice = this.#time + RATES.voice;

@@ -1,4 +1,5 @@
 // Grandpa's letters, and what to do next.
+import { TALES, GIFT } from './tales.js';
 import { FARMS, CLUMPS, ROWS } from './place.js';
 import { CROPS, favorOf, STAND_PRICE, ready, crew, freed, BILL, offers, advise, bedPrice } from './economy.js';
 
@@ -145,7 +146,7 @@ export function goal(game, seen, device = 'keyboard') {
 // What to do about the farms, for the mission sign: the first one awake that still needs you.
 function errand(game, seen, hands) {
   const open = game.lands.map((_, k) => k).filter((k) => k < game.debt.won && !(game.lands[k].open && game.lands[k].sown));
-  if (!open.length) return null;
+  if (!open.length) return memory(game, hands);
   // One who waits for crops you do not have yet can wait a little longer.
   const i = open.find((k) => { const favor = game.lands[k].met && favorOf(game, k); return !favor || seen.held?.[favor.crop]; }) ?? open[0];
   const land = game.lands[i];
@@ -155,6 +156,26 @@ function errand(game, seen, hands) {
   if (!land.gave) { const { crop, many, all } = favorOf(game, i); const { many: called } = CROPS[crop]; return { text: `Bring ${name} ${all} ${called}`, have: all - many, of: all, at, quiet: true, picture: CROPS[crop].id, how: 'From your basket or your stand, it does not matter.' }; }
   if (!land.open) return { text: `Clear the weeds with ${name}`, have: CLUMPS.filter((_, k) => land.pulled >> k & 1).length, of: CLUMPS.length, at, quiet: true, picture: 'glove1', how: `Look at a clump and ${hands.use}. Then there is room for ${ROWS * ROWS} more plants.` };
   return { text: `Plant something at ${name}'s`, have: 0, of: 1, at, quiet: true, picture: 'sow1', how: `${name} waters it, picks it and brings the crops to your stand.` };
+}
+// What grandpa did for each of them comes out bit by bit, as their field grows and you bring something for the table.
+function memory(game, hands) {
+  const canGrow = (k) => CROPS.findIndex(({ id }) => id === FARMS[k].crop) < game.seeds;
+  const i = game.lands.findIndex((land, k) => k < game.debt.won && (!land.told || (land.told === 1 && canGrow(k))));
+  if (i < 0) return null;
+  const { name, crop } = FARMS[i];
+  const { told, grown, brought } = game.lands[i];
+  const { grow, tales } = TALES[i];
+  const at = `farm${i}`;
+  if (!told && grown < grow) return { text: `Grow ${grow} crops in ${name}'s field`, have: grown, of: grow, at, quiet: true, picture: CROPS[game.plain].id, how: `Keep it planted. ${name} has a story about grandpa for you when it is done.` };
+  if (!told) return { text: `Hear ${name}'s story`, have: 0, of: 1, at, picture: 'letter', how: `${tales[0][0]}. Follow the compass and ${hands.tap} next to ${name}.` };
+  return { text: `Bring ${name} ${GIFT} ${CROPS.find(({ id }) => id === crop).many}`, have: brought, of: GIFT, at, quiet: true, picture: crop, how: `Then you hear the rest of it: ${tales[1][0][0].toLowerCase()}${tales[1][0].slice(1)}.` };
+}
+// Where the story is, for the top of the mission sign.
+export function chapter(game) {
+  if (game.flown) return 'The end, and after';
+  if (!game.stand) return 'Chapter 1: One last seed';
+  const { won } = game.debt;
+  return won ? `Chapter ${won + 2}: ${TALES[won - 1].chapter}` : 'Chapter 2: The roadside stand';
 }
 function plain(game, seen, hands) {
   if (!game.woke) return { text: 'Plant grandpa\'s last seed', have: 0, of: 1, at: 'tree', how: `${hands.move} At the bare soil, ${hands.use}.` };

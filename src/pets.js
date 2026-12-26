@@ -3,21 +3,21 @@ import * as THREE from 'three';
 import { FIELDS, NEST, STAND, plotX, plotZ, height } from './place.js';
 import { ANIMALS, CROPS, HATCH, isFruit } from './economy.js';
 import { art } from './art.js';
-import { sculpture } from './models.js';
+import { sculpture, mesh, part, join, ball, cylinder } from './models.js';
 import { Beast } from './beast.js';
 import { walk } from './people.js';
 import { GROWING, RIPE } from './garden.js';
 
 const { PI, sin, cos, abs, min, max, hypot, random } = Math;
 
-// Size, pace, steps, and seconds between two good deeds.
+// Size, pace, steps, and seconds between two good deeds, or until there is more wool or milk.
 const BUILD = {
   hen: { size: 1.5, pace: 1.3, beat: 11, rest: 80 },
   duck: { size: 1.5, pace: 1.25, beat: 10, rest: 3 },
   rabbit: { size: 1.45, pace: 2.6, beat: 10, rest: 7 },
   pig: { size: 1.3, pace: 1.2, beat: 7.5, rest: 55 },
-  sheep: { size: 1.25, pace: 1.0, beat: 6.5, rest: 1e9 },
-  cow: { size: 1.3, pace: 1.0, beat: 5, rest: 1e9 },
+  sheep: { size: 1.25, pace: 1.0, beat: 6.5, rest: 1e9, gives: 95 },
+  cow: { size: 1.3, pace: 1.0, beat: 5, rest: 1e9, gives: 110 },
   dragon: { size: 1.35, pace: 2.4, beat: 7, rest: 45 },
   cat: { size: 1.35, pace: 1.3, beat: 8.5, rest: 1e9 },
   rooster: { size: 1.45, pace: 1.3, beat: 10, rest: 75 },
@@ -163,12 +163,14 @@ export class Animal extends THREE.Group {
   }
 }
 
+const wool = () => join([[0, 0, 0, 0.17], [0.13, 0.03, 0.04, 0.12], [-0.13, 0.02, -0.03, 0.125], [0.03, 0.12, -0.05, 0.115], [-0.03, -0.09, 0.08, 0.12], [0.04, 0.02, 0.13, 0.11], [0, 0.03, -0.13, 0.115]].map(([x, y, z, r]) => part(ball(r, 2), ['#e2d3bd', '#fffaf0'], { at: [x, y, z] })));
+const milk = () => join(part(cylinder(0.1, 0.115, 0.26, 24), ['#efe9da', '#ffffff']), part(cylinder(0.052, 0.1, 0.08, 24), '#ffffff', { at: [0, 0.17, 0] }), part(cylinder(0.055, 0.052, 0.07, 24), '#ffffff', { at: [0, 0.24, 0] }), part(cylinder(0.064, 0.064, 0.035, 24), '#c4452f', { at: [0, 0.285, 0] }));
 export class Pets {
   ridden = null; // the horse, while you are on it
   all = [];
   #time = 0;
 
-  // `on`: hatched(id), crow(pet), fetch(pet), butt(pet, i), seed(pet, crop), water(i), grow(pet, i), coins(pet), gold(pet, i), petted(pet).
+  // `on`: hatched(id), crow(pet), fetch(pet), butt(pet, i), seed(pet, crop), water(i), grow(pet, i), coins(pet), gold(pet, i), petted(pet), gave(pet).
   constructor(scene, game, garden, on) {
     Object.assign(this, { scene, game, garden, on });
     this.nest = new THREE.Group();
@@ -186,23 +188,42 @@ export class Pets {
   #add(id, [x, z]) {
     const pet = new Animal(id);
     pet.position.set(x, height(x, z), z);
-    Object.assign(pet, { rest: pet.build.rest * 0.4 + 2, idle: 1 + random() * 3, goal: null, target: -1, work: 0, loved: 0 });
+    Object.assign(pet, { rest: pet.build.rest * 0.4 + 2, idle: 1 + random() * 3, goal: null, target: -1, work: 0, loved: 0, milk: 25, full: false });
     this.scene.add(pet);
     this.all.push(pet);
     return pet;
   }
 
   clear() {
-    for (const pet of this.all) { this.#drop(pet); this.scene.remove(pet); }
+    for (const pet of this.all) { this.#drop(pet); this.scene.remove(pet); if (pet.sign) this.scene.remove(pet.sign); }
     this.all.length = 0;
     this.ridden = null;
   }
 
   near({ x, z }) { return this.all.find((pet) => pet !== this.ridden && hypot(pet.position.x - x, pet.position.z - z) < 1.9); }
 
+  // What the wool or the milk sells for: a little more than a good armful of crops.
+  worth() { return Math.round(CROPS[Math.max(0, this.game.seeds - 1)].pays * 14); }
+  // A ball of wool or a bottle of milk, floating over an animal that has some to give.
+  #sign(pet) {
+    if (!pet.sign) {
+      pet.sign = mesh(pet.who === 'sheep' ? wool() : milk());
+      this.scene.add(pet.sign);
+    }
+    pet.sign.visible = pet.full && pet !== this.ridden;
+    pet.sign.position.set(pet.position.x, pet.position.y + pet.build.size * 1.12 + sin(this.#time * 2.4) * 0.06, pet.position.z);
+    pet.sign.rotation.y = this.#time * 1.3;
+  }
+  // Now and then somebody at the stand goes to stroke the cat, and she likes that.
+  sold() {
+    const cat = this.all.find((pet) => pet.who === 'cat');
+    if (cat && cat.loved < 0 && hypot(cat.position.x - STAND.x, cat.position.z - STAND.z) < 9) { cat.cheer = 1; cat.loved = 14; this.on.petted(cat); }
+  }
+
   // A pat makes it happy, and it gets on with its good deed sooner.
   pat(pet) {
     pet.cheer = 1.2;
+    if (pet.full) { pet.full = false; pet.milk = pet.build.gives; this.on.gave(pet); }
     pet.idle = 1.6;
     if (pet.loved <= 0) { pet.loved = 40; pet.rest = min(pet.rest, 2.5); }
     this.on.petted(pet);
@@ -235,6 +256,7 @@ export class Pets {
     pet.rest -= dt;
     pet.idle -= dt;
     pet.loved -= dt;
+    if (pet.build.gives) { pet.full ||= (pet.milk -= dt) < 0; if (pet.full || pet.sign) this.#sign(pet); }
     if (pet.grown < 1) { pet.grown = min(1, pet.grown + dt * 0.7); pet.scale.setScalar(pet.build.size * (pet.grown + sin(pet.grown * PI) * 0.25)); }
     const dx = player.x - pet.position.x;
     const dz = player.z - pet.position.z;

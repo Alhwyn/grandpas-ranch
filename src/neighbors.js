@@ -6,50 +6,18 @@ import { Person, basketShape } from './ranch.js';
 import { join, mesh } from './models.js';
 import { walk, TASK, DEED } from './people.js';
 import { GROWING, RIPE } from './garden.js';
+import { TALES, GIFT, said, taleLines } from './tales.js';
 
 const FULL = 10; // crops they carry at once
 const WAIT = 14; // seconds they leave a full-grown crop for you
 const PULL = 2.6; // seconds they need for one clump
-
-const SAYS = {
-  Nora: {
-    ask: 'You woke my farm! But look at this field. Nothing but weeds. Would you give me a hand?',
-    clear: 'Hold on tight and pull. I will take the other end.',
-    open: 'Look at that soil! It is yours to plant too. I will water it, and bring the crops to your stand.',
-    chat: ['Your grandpa once fixed my roof in the rain. He said he liked rain.', 'I water, you plant. That is the deal.', 'The first strawberry always goes to the birds. The second one is mine.'],
-  },
-  Kofi: {
-    ask: 'I have not had a proper meal since the dry year. Bring me CROPS, and I will find my gloves.',
-    clear: 'Now that is what I call breakfast! Right. Weeds.',
-    open: 'My land is your land. Plant what you like, I will keep an eye on it.',
-    chat: ['The corn was taller than me once. I was shorter then.', 'I sold a hat to a scarecrow. He never paid.', 'Quiet, is it not? I missed this kind of quiet.'],
-  },
-  Edith: {
-    ask: 'Soup first, dear, then weeds. I need CROPS for the pot.',
-    clear: 'The soup is on. Now, let us see about these weeds.',
-    open: 'There. Good as it ever was. Plant away, dear, I will do the watering.',
-    chat: ['Your grandpa had two bowls. Always two.', 'Soup is only a garden that gave up.', 'I talk to the pumpkins. They are good listeners.'],
-  },
-  Omar: {
-    ask: 'My goats ate the fence, the gate and the calendar. CROPS would calm them down.',
-    clear: 'Peace at last. Quick, before they finish chewing!',
-    open: 'A clean field! Do not tell the goats. Plant what you want, I will guard it.',
-    chat: ['What day is it? They ate the calendar.', 'I have nine goats. I bought two.', 'The gate was delicious, apparently.'],
-  },
-  Pearl: {
-    ask: 'You paid it? All of it? Then we are having a feast. Bring me CROPS and I will set the table.',
-    clear: 'Oh, they are lovely. Come, one last field to clear.',
-    open: 'I never thought I would see this field again. It is yours as much as mine.',
-    chat: ['I can see your balloon from my kitchen.', 'Your grandpa would have danced. Badly.', 'Every one of us still has his letter.'],
-  },
-};
 
 export class Neighbors {
   all = [];
   crates = [];
   tugs = Array(FARMS.length * CLUMPS.length).fill(0); // how far each clump of weeds is out of the ground
 
-  // `on` carries out the farm work, like that of a helper, and hears: speak(person, text), pulled(clump), opened(land).
+  // `on` carries out the farm work, like that of a helper, and hears: speak(person, text), say(person, lines), pulled(clump), opened(land).
   constructor(scene, game, garden, on) { Object.assign(this, { scene, game, garden, on }); }
 
   // Everyone whose farm is awake.
@@ -60,7 +28,7 @@ export class Neighbors {
       const [lx, lz] = LANDS[i];
       const person = new Person(who);
       const toward = Math.sign(3 - x);
-      Object.assign(person, { job: 'neighbor', name, land: i, load: [], target: -1, rest: 0, line: 0, home: [lx + toward * (FIELD + 1.6), lz - 2.2] });
+      Object.assign(person, { job: 'neighbor', name, land: i, load: [], target: -1, rest: 0, line: 0, talking: 0, home: [lx + toward * (FIELD + 1.6), lz - 2.2] });
       person.position.set(person.home[0], height(...person.home), person.home[1]);
       person.rotation.y = Math.atan2(3 - lx, -5 - lz);
       this.all[i] = person;
@@ -108,29 +76,42 @@ export class Neighbors {
     const person = this.all[i];
     this.#drop(person);
     person.cheer = 2.2;
-    this.on.speak(person, SAYS[person.name].open);
+    this.on.say(person, said(i, 'open-1', 'open-2'));
     this.on.opened(i);
   }
 
   favor(person) { return favorOf(this.game, person.land); }
-  // Says hello, takes what was asked for, or passes the time. `take(crop, many)` hands over what you have of it and says how many that was.
+  // What they are waiting for before the next thing they remember: [so far, all of it, 'grow' or 'bring'], or null once both are told.
+  waiting(i) {
+    const land = this.game.lands[i];
+    return !land.open || land.told > 1 ? null : land.told ? [land.brought, GIFT, 'bring'] : [land.grown, TALES[i].grow, 'grow'];
+  }
+  // Says hello, takes what was asked for, remembers something, or passes the time. `take(crop, many)` hands over what you have of it and says how many that was.
   talk(person, take) {
-    const land = this.game.lands[person.land];
-    const says = SAYS[person.name];
+    const i = person.land;
+    const land = this.game.lands[i];
+    const say = (...names) => this.on.say(person, said(i, ...names));
     const favor = this.favor(person);
-    const ask = () => this.on.speak(person, says.ask.replace('CROPS', favor ? `${favor.many} ${CROPS[favor.crop].many}` : ''));
+    const wait = this.waiting(i);
+    const thank = (left) => { person.reach = 1; this.on.speak(person, `Thank you! ${left} more would do it.`); };
+    const remember = () => { land.told++; person.cheer = 0.6; this.on.told(i); };
     if (!land.met) {
       land.met = true;
       land.crop = this.game.plain;
       if (!favor) land.gave = true;
       person.hello = 1.4;
-      ask();
+      say('ask');
     } else if (favor) {
       const got = take(favor.crop, favor.many);
       land.given += got;
-      if (got === favor.many) { land.gave = true; person.cheer = 1.6; this.on.speak(person, says.clear); } else if (got) { person.reach = 1; this.on.speak(person, `Thank you! ${favor.many - got} more would do it.`); } else ask();
-    } else if (!land.open) this.on.speak(person, says.clear);
-    else { this.on.speak(person, says.chat[person.line++ % says.chat.length]); person.hello = 0.8; }
+      if (got === favor.many) { land.gave = true; person.cheer = 1.6; say('clear'); } else if (got) thank(favor.many - got); else say('ask');
+    } else if (!land.open) say('clear');
+    else if (wait?.[2] === 'grow' && wait[0] >= wait[1]) { this.on.say(person, [...taleLines(i, 0), ...said(i, 'want')]); remember(); }
+    else if (wait?.[2] === 'bring') {
+      const got = take(CROPS.findIndex(({ id }) => id === FARMS[i].crop), wait[1] - wait[0]);
+      land.brought += got;
+      if (land.brought >= GIFT) { this.on.say(person, taleLines(i, 1)); remember(); } else if (got) thank(GIFT - land.brought); else say('want');
+    } else say(`chat-${person.line++ % 3 + 1}`);
   }
 
   update(dt, player, held) {
@@ -140,7 +121,9 @@ export class Neighbors {
       const far = Math.hypot(p.position.x - player.x, p.position.z - player.z);
       p.rest -= dt;
       p.wave = 0;
+      p.chatting = p.talking > 0;
       if (p.cheer || p.hello) p.animate(dt, 0);
+      else if (p.chatting) { p.talking -= dt; p.doing = null; p.face(player.x - p.position.x, player.z - p.position.z, dt); p.animate(dt, 0); }
       else if (land.open && land.sown) this.#tend(p, dt);
       else if (this.weeding(p.land) && (far < 22 || this.left(p.land).length === 1)) this.#weed(p, dt, held);
       else {

@@ -291,7 +291,7 @@ body:has(#shop:not([hidden]), #album:not([hidden])) #toasts { top: auto; bottom:
 .versions.one { grid-template-columns: minmax(0, 260px); justify-content: center; } .versions.one strong { font-size: 17px; }
 @media (max-width: 760px), (max-height: 520px) { .leaf img { height: 34px; } #page { padding: 10px; } #open-book { font-size: 14px; padding: 6px 12px; min-height: 36px; } .versions small { display: none; } }
 @media (max-width: 640px) { #spread { grid-template-columns: minmax(0, 1fr); } #page { order: -1; } }
-#words { position: absolute; left: 50%; transform: translate(-50%, 10px); bottom: calc(180px + env(safe-area-inset-bottom)); width: max-content; max-width: min(560px, 88vw); padding: 12px 22px 14px; border: 0 solid; border-image: var(--sheet); color: var(--ink); font-size: 18px; line-height: 1.35; filter: var(--drop); opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; }
+#words { position: absolute; left: 50%; transform: translate(-50%, 10px); bottom: calc(180px + env(safe-area-inset-bottom)); width: max-content; max-width: min(740px, 88vw); padding: 12px 22px 14px; border: 0 solid; border-image: var(--sheet); color: var(--ink); font-size: 18px; line-height: 1.35; filter: var(--drop); opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; }
 #words.on { opacity: 1; transform: translate(-50%, 0); }
 #words b { display: block; font-family: var(--display); font-size: 15px; color: #b03a26; }
 @media (max-width: 700px), (max-height: 480px) { #words { bottom: 140px; font-size: 14px; padding: 9px 16px 10px; } }
@@ -330,5 +330,11 @@ body:has(#shop:not([hidden]), #bag:not([hidden]), #album:not([hidden])) #toasts 
 #bar { gap: 9px; } #pack { margin-left: 14px; }
 @media (max-width: 760px), (max-height: 520px) { #bar { gap: 5px; } #pack { margin-left: 4px; } }
 @media (max-width: 560px) { #bar kbd { display: none; } #bar { flex-direction: row; align-items: flex-end; left: 50%; transform: translateX(-50%); max-width: none; } #seeds { flex-wrap: nowrap; gap: 3px; } #tools, #pack { gap: 3px; } }
+/* What the neighbors told you, in the book, and the animals you have. */
+.again { margin-top: 5px; padding: 0; border: 0; background: none; color: #226271; font: 800 14px/1.2 'Nunito Variable', sans-serif; text-decoration: underline; cursor: pointer; }
+.offer.mine { display: flex; }
 /* An empty slot: only a hollow, until there are seeds for it. */
 #seeds .empty { opacity: 1; filter: none; } #seeds .empty::before { background: #2a181238; border: 2px dashed #fff3cf88; border-radius: 9px; inset: 14px 5px 2px; }
+/* While a neighbor tells you something, the slots make room, so that you see the face above the words. */
+#bar { transition: opacity 0.3s; } .told #bar { opacity: 0; pointer-events: none; }
+.told #words { bottom: calc(84px + env(safe-area-inset-bottom)); } .told #prompt { bottom: calc(22px + env(safe-area-inset-bottom)); }

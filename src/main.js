@@ -5,13 +5,14 @@ import * as THREE from 'three';
 import { pathDistance, STAND, TRUCK, MAILBOX, HILL, TREE, NEST, CART, FIELDS, FARMS, LANDS, CLUMPS, clumpAt, plotX, plotY, plotZ, plotField, height } from './place.js';
 import { Neighbors } from './neighbors.js';
 import { TIPS } from './tips.js';
-import { sendHome, owned, usable, useSeed, HAND, packOf, stow, tidy, stockUp, isNight, untilTurn, dayOf, shelfSlots, SHELF_AT, room, hired, SUPPLIES, CROPS, BASIC, RARITY, isFruit, bears, choices, JOBS, PARTS, ROBOTS, FOLK, SHOPS, DISHES, TODAY, STAND as MARKUP, fill, brew, nextToday, ANIMALS, EGGS, note, count, stamps, has, turnedUp, bedPrice, BEDS, STAND_PRICE, VALLEY, LUCK, RUN, newGame, supply, WORK, TOOLS, skill, span, width, alone, crew as hasCrew, ready, pace, freed, BILL, WAKES, progress, carryOver, offers, advise, buy, worth, short, times, special, look as looks, MARKS, RARE_MARKS } from './economy.js';
+import { owns, sendHome, owned, usable, useSeed, HAND, packOf, stow, tidy, stockUp, isNight, untilTurn, dayOf, shelfSlots, SHELF_AT, room, hired, SUPPLIES, CROPS, BASIC, RARITY, isFruit, bears, choices, JOBS, PARTS, ROBOTS, FOLK, SHOPS, DISHES, TODAY, STAND as MARKUP, fill, brew, nextToday, ANIMALS, EGGS, note, count, stamps, has, turnedUp, bedPrice, BEDS, STAND_PRICE, VALLEY, LUCK, RUN, newGame, supply, WORK, TOOLS, skill, span, width, alone, crew as hasCrew, ready, pace, freed, BILL, WAKES, progress, carryOver, offers, advise, buy, worth, short, times, special, look as looks, MARKS, RARE_MARKS } from './economy.js';
 import { DEMAND, RECEIPT, HOME, due, started as called } from './bill.js';
 import { Story } from './intro.js';
 import { Tree, lastSeed } from './tree.js';
 import { wake, paintWake } from './wake.js';
 import { art } from './art.js';
-import { LETTERS, SKY, mail, goal, learning } from './story.js';
+import { LETTERS, SKY, mail, goal, learning, chapter } from './story.js';
+import { WORDS, TALES, taleLines } from './tales.js';
 import { Garden, EMPTY, GROWING, RIPE } from './garden.js';
 import { Visitors, Crew, Crowd, nameOf } from './people.js';
 import { Folk, CHAT, BEEPS } from './folk.js';
@@ -393,6 +394,7 @@ const visitors = new Visitors(scene, game, stock, {
     for (let i = 0; i < Math.min(5, sold.length + 1); i++) pickups.add(COIN, from, till, { delay: i * 0.06, arrive: i ? undefined : near(STAND, 24, () => sound.till()) });
     float(`${fond ? '\u2665 ' : ''}+$${short(price)}`, from.setY(from.y + 1.1), lucky ? 'gold' : fond ? 'fond' : '');
     noise.say('thanks', person, true);
+    pets.sold();
     if (lucky) bits.burst(person.position.x, 2, person.position.z, 14, { color: colors.gold, size: 0.05, speed: 4, lift: 1.4, float: 0.5 });
   },
   invited(from, friend) {
@@ -454,7 +456,9 @@ const robots = new Robots(scene, game, garden, team.on);
 // The neighbors on their own farms, see src/neighbors.js.
 const neighbors = new Neighbors(scene, game, garden, {
   ...team.on,
-  speak(person, text) { tell(person.name, text); noise.say('hello', person, true); },
+  speak(person, text) { hearOut(null); tell(person.name, text); noise.say('hello', person, true); },
+  say: (person, lines) => hearOut(person, lines),
+  told() { sound.home(); setTimeout(save, 0); },
   pulled(n) {
     const [x, z] = clumpAt(n);
     const y = height(x, z);
@@ -472,12 +476,37 @@ const neighbors = new Neighbors(scene, game, garden, {
 });
 // What a neighbor says to your face, along the bottom of the screen.
 let telling = 0;
-function tell(name, text) {
+function tell(name, text, time = 2.2 + text.length * 0.055) {
   const line = $('#words');
   line.replaceChildren(Object.assign(document.createElement('b'), { textContent: name }), text);
   line.classList.add('on');
   clearTimeout(telling);
-  telling = setTimeout(() => line.classList.remove('on'), 2200 + text.length * 55);
+  telling = setTimeout(() => line.classList.remove('on'), time * 1000);
+}
+// Somebody tells you a few things one after the other, aloud where there is a recording. Talk to them again to go on to the next.
+let teller = null;
+function hearOut(person, lines = []) {
+  if (teller) teller.person.talking = 0;
+  teller = person && { person, lines: [...lines], left: 0 };
+  noise.hushed = false;
+  if (person) nextLine(); else sound.read(null);
+}
+function nextLine() {
+  const { person, lines } = teller;
+  const id = lines.shift();
+  if (!id) { person.talking = 0; teller = null; noise.hushed = false; return; }
+  const text = WORDS[id];
+  const time = wordTimes[id] ? wordTimes[id].at(-1) + 1.5 : 2 + text.length * 0.055;
+  tell(person.name, text, time);
+  sound.read(id);
+  if (!wordTimes[id]) noise.say('hello', person, true);
+  person.talking = teller.left = time;
+  noise.hushed = Boolean(wordTimes[id]);
+}
+function listen(dt) {
+  if (!teller) return;
+  if (Math.hypot(teller.person.position.x - player.position.x, teller.person.position.z - player.position.z) > 40) { hearOut(null); $('#words').classList.remove('on'); return; }
+  if ((teller.left -= dt) <= 0) nextLine();
 }
 // Hands over up to `many` of a crop, out of the basket and the crates. Returns how many.
 function handOver(crop, many) {
@@ -488,9 +517,18 @@ function handOver(crop, many) {
   return held.length;
 }
 function meet(person) {
+  if (teller?.person === person && teller.lines.length) { nextLine(); return; }
   const before = game.lands[person.land].gave;
   neighbors.talk(person, handOver);
   if (!before && game.lands[person.land].gave && neighbors.favor(person) === null) { noise.say('thanks', person, true); save(); }
+}
+// Whether a neighbor is about to tell you something, or wants something you carry. That comes before leaving the basket there.
+function asks(host) {
+  const favor = game.lands[host.land].met && neighbors.favor(host);
+  const wait = neighbors.waiting(host.land);
+  if (teller?.person === host && teller.lines.length) return true;
+  if (favor) return basket.some((item) => item.crop === favor.crop);
+  return Boolean(wait) && (wait[2] === 'grow' ? wait[0] >= wait[1] : basket.some((item) => CROPS[item.crop].id === FARMS[host.land].crop));
 }
 // Leaves your basket with a neighbor, who takes it to your stand.
 function leave(person) {
@@ -544,6 +582,8 @@ function cooking(dt) {
   if (best) cook(best.id, best.items);
 }
 let crowed = 0; // seconds left of the rooster's wake-up call
+// A word over a bed, for what an animal just did there.
+function deed(i, text, kind) { if (near({ x: plotX(i), z: plotZ(i) }, 16)) float(text, new THREE.Vector3(plotX(i), plotY(i) + 1.1, plotZ(i)), kind); }
 const pets = new Pets(scene, game, garden, {
   hatched(id, egg) {
     const { name, kind, about } = ANIMALS.find((one) => one.id === id);
@@ -555,9 +595,18 @@ const pets = new Pets(scene, game, garden, {
     sound.call(id);
     toast(`This is ${name}, a ${kind}. ${about}`, '', 5);
   },
-  water: (i) => team.on.water(i),
-  grow(pet, i) { bits.burst(plotX(i), plotY(i) + 0.7, plotZ(i), 8, { color: colors.leaf, size: 0.045, speed: 2.6, lift: 1.5, float: 0.4 }); },
+  water(i) { team.on.water(i); deed(i, 'Watered'); },
+  // Wool or milk is ready, and you come for it.
+  gave(pet) {
+    const pays = pets.worth();
+    earn(pays);
+    sound.coin();
+    float(`+$${short(pays)} for the ${ANIMALS.find((one) => one.id === pet.who).gives}`, pet.position.clone().setY(1.5), 'gold');
+    pickups.add(COIN, pet.position.clone().setY(0.8), eye);
+  },
+  grow(pet, i) { deed(i, 'Jumped ahead!'); bits.burst(plotX(i), plotY(i) + 0.7, plotZ(i), 8, { color: colors.leaf, size: 0.045, speed: 2.6, lift: 1.5, float: 0.4 }); },
   gold(pet, i) {
+    deed(i, 'Golden!', 'gold');
     for (let k = 0; k < 3; k++) puffs.burst(plotX(i), plotY(i) + 0.6 + k * 0.2, plotZ(i), 2, { color: colors.gold, size: 0.28, speed: 1.4, lift: 1.6, float: 0.97, span: 0.8 });
     bits.burst(plotX(i), plotY(i) + 1, plotZ(i), 16, { color: colors.gold, size: 0.05, speed: 3.4, lift: 1.5, float: 0.55, span: 1.1 });
     if (near(pet.position, 20)) sound.call('dragon');
@@ -573,6 +622,7 @@ const pets = new Pets(scene, game, garden, {
   seed(pet, crop) {
     const { id, name } = CROPS[crop];
     game.bag[id] = (game.bag[id] ?? 0) + 1;
+    float(`+1 ${name.toLowerCase()} seed`, pet.position.clone().setY(1.2), 'gold');
     bits.burst(pet.position.x, 0.2, pet.position.z, 9, { color: colors.soil, size: 0.05, speed: 3, lift: 1.2 });
   },
   // Everyone looks up, and gets on with it.
@@ -580,13 +630,15 @@ const pets = new Pets(scene, game, garden, {
     if (near(pet.position, 45)) sound.call('rooster');
     if (!team.workers.length) return;
     crowed = 30;
+    float('Helpers twice as fast!', pet.position.clone().setY(1.6), 'gold');
     for (const w of team.workers) puffs.burst(w.position.x, w.position.y + 2, w.position.z, 2, { color: colors.gold, size: 0.16, speed: 1.2, lift: 1.4, float: 0.95, span: 0.7 });
   },
   fetch(pet) {
     if (near(pet.position, 40)) sound.call('dog');
-    if (game.stand) visitors.crowd(3);
+    if (game.stand) { visitors.crowd(3); float('Three more buyers!', pet.position.clone().setY(1.4), 'fond'); }
   },
   butt(pet, i) {
+    deed(i, 'Bigger!');
     if (near(pet.position, 16)) { sound.call('goat'); sound.knock(); }
     bits.burst(plotX(i), plotY(i) + 0.6, plotZ(i), 10, { color: colors.leaf, size: 0.05, speed: 3.2, lift: 1.4, float: 0.4 });
   },
@@ -641,6 +693,8 @@ function gather(i) {
   const { id } = CROPS[item.crop];
   if (isFruit(item.crop) && !game.grown.includes(id)) game.grown.push(id);
   game.picked++;
+  const land = game.lands[plotField(i) - FIELDS.length];
+  if (land) land.grown++;
   const fresh = note(game, item);
   if (fresh.length) stamped(item, fresh);
   return item;
@@ -692,9 +746,17 @@ function look() {
   }
   const host = neighbors.near(player.position);
   const drop = basket.length ? neighbors.crate(player.position) : null;
-  if (drop) return { kind: 'leave', index: drop, text: `${KEY()}: leave your basket, ${drop.name} takes it to your stand` };
+  if (drop && !(host && asks(host))) return { kind: 'leave', index: drop, text: `${KEY()}: leave your basket, ${drop.name} takes it to your stand` };
   if (host) {
     const favor = game.lands[host.land].met && neighbors.favor(host);
+    const wait = neighbors.waiting(host.land);
+    if (!favor && teller?.person === host && teller.lines.length) return { kind: 'meet', index: host, text: `${KEY()}: go on` };
+    if (wait?.[2] === 'grow' && wait[0] >= wait[1]) return { kind: 'meet', index: host, text: `${KEY()}: hear what ${host.name} has to tell` };
+    if (wait?.[2] === 'bring') {
+      const crop = CROPS.findIndex(({ id }) => id === FARMS[host.land].crop);
+      const many = Math.min(wait[1] - wait[0], pantry().filter((item) => item.crop === crop).length);
+      if (many) return { kind: 'meet', index: host, text: `${KEY()}: give ${host.name} ${many} ${many > 1 ? CROPS[crop].many : CROPS[crop].name.toLowerCase()}` };
+    }
     const have = favor && pantry().filter((item) => item.crop === favor.crop).length;
     return { kind: 'meet', index: host, text: !favor ? `${KEY()}: talk to ${host.name}` : have ? `${KEY()}: give ${host.name} ${Math.min(have, favor.many)} ${have > 1 && favor.many > 1 ? CROPS[favor.crop].many : CROPS[favor.crop].name.toLowerCase()}` : `${host.name} would love ${favor.many} ${CROPS[favor.crop].many}` };
   }
@@ -707,8 +769,9 @@ function look() {
   const there = atPlace(x, z);
   if (there && there.kind !== 'none') return there;
   const pet = pets.near(player.position);
-  if (pet?.who === 'horse' && pet.grown >= 1) return { kind: 'ride', index: pet, text: `${KEY()}: ride ${petName('horse')}` };
-  if (pet && pet.cheer <= 0) return { kind: 'pat', index: pet, text: `${KEY()}: pat ${petName(pet.who)}` };
+  if (pet?.who === 'horse' && pet.grown >= 1) return { kind: 'ride', index: pet, text: `${KEY()}: ride ${petName('horse')}, the fastest way around` };
+  if (pet?.full) return { kind: 'pat', index: pet, text: `${KEY()}: take ${petName(pet.who)}'s ${ANIMALS.find((one) => one.id === pet.who).gives}, $${short(pets.worth())}` };
+  if (pet && pet.cheer <= 0) return { kind: 'pat', index: pet, text: `${KEY()}: pat ${petName(pet.who)}, who ${ANIMALS.find((one) => one.id === pet.who).use}` };
   return there;
 }
 
@@ -1723,18 +1786,28 @@ function openBook() {
 }
 $('#open-book').addEventListener('click', openBook);
 $('#close-album').addEventListener('click', play);
-// What you have come across so far, in place of the pages with crops.
+let rest = 0; // the second half of a story, waiting
+// What the neighbors told you and what you have come across so far, in place of the pages with crops.
 function showTips(on) {
   $('#spread').hidden = $('#worth-more').hidden = on;
   $('#tips').hidden = !on;
-  $('#open-tips').textContent = on ? 'Crops' : 'Tips';
+  $('#open-tips').textContent = on ? 'Crops' : 'Stories and tips';
   const known = Object.keys(TIPS).filter((id) => id in game.told);
-  $('#tips').replaceChildren(...known.map((id) => {
+  const heard = TALES.flatMap(({ who, tales }, i) => tales.slice(0, game.lands[i].told).map(([name], n) => {
+    const tale = document.createElement('div');
+    const lines = taleLines(i, n);
+    const again = Object.assign(document.createElement('button'), { className: 'again', textContent: 'Hear it again' });
+    again.addEventListener('click', () => { clearTimeout(rest); sound.read(lines[0]); rest = setTimeout(() => album.open && sound.read(lines[1]), ((wordTimes[lines[0]]?.at(-1) ?? 0) + 1.7) * 1000); });
+    tale.append(Object.assign(document.createElement('strong'), { textContent: `${who}: ${name}` }), Object.assign(document.createElement('p'), { textContent: lines.map((id) => WORDS[id]).join(' ') }));
+    if (wordTimes[lines[0]]) tale.append(again);
+    return tale;
+  }));
+  $('#tips').replaceChildren(...heard, ...known.map((id) => {
     const tip = document.createElement('div');
     tip.append(Object.assign(document.createElement('strong'), { textContent: TIPS[id].name }), Object.assign(document.createElement('p'), { textContent: TIPS[id].text }));
     return tip;
   }));
-  if (!known.length) $('#tips').textContent = 'Nothing yet. What you find out about the ranch is kept here.';
+  if (!known.length && !heard.length) $('#tips').textContent = 'Nothing yet. What you find out about the ranch is kept here.';
 }
 $('#open-tips').addEventListener('click', () => { sound.page(); showTips($('#tips').hidden); });
 $('#open-story').addEventListener('click', () => tellStory(openBook));
@@ -1879,7 +1952,15 @@ function fillShop() {
   drawKinds();
   if (page === 'cart') { $('#offers').replaceChildren(...storeCards(tip)); return; }
   if (page === 'kitchen') { $('#offers').replaceChildren(...dishCards()); return; }
-  $('#offers').replaceChildren(...offers(game).filter((o) => o.page === page).sort((a, b) => Number(b.id === tip?.id) - Number(a.id === tip?.id)).map((offer) => offerCard(offer, tip)));
+  const mine = page !== 'animals' ? [] : ANIMALS.filter(({ id }) => owns(game, id)).map(({ id, name, kind, about }) => {
+    const one = document.createElement('div');
+    one.className = 'offer mine';
+    const words = document.createElement('span');
+    words.append(Object.assign(document.createElement('strong'), { textContent: `${name}, ${kind}` }), Object.assign(document.createElement('small'), { textContent: about }));
+    one.append(Object.assign(new Image(), { src: pictureURL[id], alt: '' }), words);
+    return one;
+  });
+  $('#offers').replaceChildren(...offers(game).filter((o) => o.page === page).sort((a, b) => Number(b.id === tip?.id) - Number(a.id === tip?.id)).map((offer) => offerCard(offer, tip)), ...mine);
 }
 // One thing for sale.
 function offerCard(offer, tip) {
@@ -2195,6 +2276,7 @@ function mission(next) {
     if (sign.querySelector('span').textContent !== next.text) sign.querySelector('span').textContent = next.text;
     const id = next.picture ?? { bed: 'carrot', truck: 'basket', next: 'trowel', stand: 'stand', mail: 'letter', cart: 'sow3', hill: 'burner', tree: 'sprout' }[next.at] ?? (next.money ? 'coin' : 'letter');
     sign.querySelector('img').src = pictureURL[id] ?? pictureURL.carrot;
+    sign.querySelector('small').textContent = chapter(game);
     sign.classList.toggle('quiet', Boolean(next.quiet));
     sign.querySelector('p').textContent = next.how ?? '';
     show(next.quiet ? 'up' : 'fresh');
@@ -2275,6 +2357,7 @@ function hud(dt) {
   if (tip) $('#can span').textContent = tip.page === 'seeds' ? `At the seed store: ${tip.name}, $${short(tip.price)}` : `Buy next: ${tip.name}, $${short(tip.price)}`;
   $('#can kbd').hidden = tip?.page === 'seeds' || input.device === 'touch';
   $('#hud').classList.toggle('flying', Boolean(flight || shot));
+  $('#hud').classList.toggle('told', Boolean(teller) && teller.person.position.distanceTo(player.position) < 5);
   if (flight && !flight.over && flight.time > 7) { prompt(''); return; }
   prompt(input.device === 'keyboard' && !document.pointerLockElement && !input.freeLook && !tuning.open ? 'Click to look around' : aimed?.text ?? '', document.pointerLockElement || input.device !== 'keyboard' || input.freeLook || tuning.open ? aimed : null);
   const ring = $('#ring');
@@ -2488,6 +2571,7 @@ function simulate(dt) {
   world.valley.update(dt, game.debt.won, world.frustum);
   crowed -= dt;
   team.update(crowed > 0 ? dt * 2 : dt);
+  listen(dt);
   neighbors.update(dt, player.position, task?.kind === 'weed' ? task.index : -1);
   garden.clumps = neighbors.all.flatMap((p) => (game.lands[p.land].open ? [] : neighbors.left(p.land).map((n) => [n, neighbors.tugs[n]])));
   robots.update(dt, player.position);
@@ -2664,6 +2748,7 @@ if (saved) {
   const { supplies } = game;
   Object.assign(game, saved.game);
   game.supplies = { ...supplies, ...saved.game.supplies };
+  game.lands = newGame().lands.map((land, i) => ({ ...land, ...saved.game.lands?.[i] }));
   if (!saved.game.tools && game.stand) game.tools = { glove: 1, sow: 1, pour: 1 }; // from before there were any
   game.tools = { ...newGame().tools, ...game.tools };
   Object.assign(seen, saved.seen);

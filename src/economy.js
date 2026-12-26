@@ -177,18 +177,18 @@ export const EGGS = [
 ];
 export const HATCH = 22; // seconds in the nest
 export const ANIMALS = [
-  { id: 'hen', name: 'Clover', kind: 'hen', about: 'Scratches up a fruit seed now and then.' },
-  { id: 'duck', name: 'Puddles', kind: 'duck', about: 'Waters the plants she waddles past.' },
-  { id: 'rabbit', name: 'Biscuit', kind: 'rabbit', about: 'Sniffs a plant, and it grows in a jump.' },
-  { id: 'pig', name: 'Truffle', kind: 'pig', about: 'Digs up buried coins.' },
-  { id: 'sheep', name: 'Cloud', kind: 'sheep', about: 'Everyone loves her. People pay 10% more.' },
-  { id: 'cow', name: 'Buttercup', kind: 'cow', about: 'Her milk makes every dish worth a quarter more.' },
-  { id: 'cat', name: 'Marmalade', kind: 'cat', about: 'Keeps people company at the stand. Everyone buys one thing more.' },
-  { id: 'rooster', name: 'Captain', kind: 'rooster', about: 'Crows, and all your helpers work twice as fast for a while.' },
-  { id: 'dog', name: 'Scout', kind: 'farm dog', about: 'Runs to the road and brings three neighbors along.' },
-  { id: 'goat', name: 'Pickles', kind: 'goat', about: 'Butts a young plant, and it comes up much bigger.' },
-  { id: 'horse', name: 'Juniper', kind: 'horse', about: 'Climb on and ride. Nothing on the ranch is faster.' },
-  { id: 'dragon', name: 'Ember', kind: 'little dragon', about: 'Her warm breath turns a ripe crop golden.' },
+  { id: 'hen', name: 'Clover', kind: 'hen', about: 'Scratches up a fruit seed now and then.', use: 'digs up fruit seeds' },
+  { id: 'duck', name: 'Puddles', kind: 'duck', about: 'Waters the plants she waddles past.', use: 'waters your plants' },
+  { id: 'rabbit', name: 'Biscuit', kind: 'rabbit', about: 'Sniffs a plant, and it grows in a jump.', use: 'makes plants jump ahead' },
+  { id: 'pig', name: 'Truffle', kind: 'pig', about: 'Digs up buried coins.', use: 'digs up coins' },
+  { id: 'sheep', name: 'Cloud', kind: 'sheep', about: 'Gives wool to sell. Everyone loves her, so people pay 10% more.', use: 'gives wool to sell', gives: 'wool' },
+  { id: 'cow', name: 'Buttercup', kind: 'cow', about: 'Gives milk to sell. It makes every dish worth a quarter more, too.', use: 'gives milk to sell', gives: 'milk' },
+  { id: 'cat', name: 'Marmalade', kind: 'cat', about: 'Keeps people company at the stand. Everyone buys one thing more.', use: 'makes everyone buy one thing more' },
+  { id: 'rooster', name: 'Captain', kind: 'rooster', about: 'Crows, and all your helpers work twice as fast for a while.', use: 'makes your helpers work faster' },
+  { id: 'dog', name: 'Scout', kind: 'farm dog', about: 'Runs to the road and brings three neighbors along.', use: 'brings people to the stand' },
+  { id: 'goat', name: 'Pickles', kind: 'goat', about: 'Butts a young plant, and it comes up much bigger.', use: 'makes plants grow bigger' },
+  { id: 'horse', name: 'Juniper', kind: 'horse', about: 'Climb on and ride. Nothing on the ranch is faster.', use: 'is the fastest way around' },
+  { id: 'dragon', name: 'Ember', kind: 'little dragon', about: 'Her warm breath turns a ripe crop golden.', use: 'turns crops golden' },
 ];
 export const owns = (game, id) => game.animals.includes(id);
 export const charm = (game) => (owns(game, 'sheep') ? 1.1 : 1);
@@ -298,8 +298,9 @@ export const newGame = () => ({
   woke: false, // whether grandpa's last seed is in the ground
   // `won` farms are awake, `heard` once the bill has been read, `done` once the bill is paid.
   debt: { won: 0, heard: 0, done: false },
-  // The neighbors' farms: `met` them, `gave` all they asked for, `given` of that `crop` so far, which clumps of weeds are `pulled`, `open` to plant, `sown` by you.
-  lands: FARMS.map(() => ({ met: false, gave: false, given: 0, crop: null, pulled: 0, open: false, sown: false })),
+  // The neighbors' farms: `met` them, `gave` all they asked for, `given` of that `crop` so far, which clumps of weeds are `pulled`, `open` to plant, `sown` by you,
+  // crops `grown` there, how many of their TALES are `told`, and what you `brought` for the second.
+  lands: FARMS.map(() => ({ met: false, gave: false, given: 0, crop: null, pulled: 0, open: false, sown: false, grown: 0, told: 0, brought: 0 })),
 });
 
 export const supply = (game, id) => SUPPLIES.find((s) => s.id === id).values[game.supplies[id]];
