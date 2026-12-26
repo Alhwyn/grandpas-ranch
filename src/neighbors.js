@@ -5,7 +5,7 @@ import { CROPS, favorOf } from './economy.js';
 import { Person, basketShape } from './ranch.js';
 import { join, mesh } from './models.js';
 import { walk, TASK, DEED } from './people.js';
-import { EMPTY, GROWING, RIPE } from './garden.js';
+import { GROWING, RIPE } from './garden.js';
 
 const FULL = 10; // crops they carry at once
 const WAIT = 14; // seconds they leave a full-grown crop for you
@@ -187,13 +187,12 @@ export class Neighbors {
     return true;
   }
 
-  // Waters at once, and picks and plants again whatever you leave.
+  // Waters at once, and picks whatever you leave. Planting is yours.
   #tend(p, dt) {
     const { garden } = this;
     const job = (i, plot) => {
       const state = garden.state(i);
       if (state === GROWING) return plot.wet ? null : 'waterer';
-      if (state === EMPTY) return this.on.canPlant() ? 'planter' : null;
       return state === RIPE && garden.spare(i) && plot.wait > WAIT && p.load.length < FULL ? 'picker' : null;
     };
     if (p.target >= 0 && !job(p.target, garden.plots[p.target])) this.#drop(p);
@@ -214,7 +213,7 @@ export class Neighbors {
     if (!p.doing) { p.doing = job(i, garden.plots[i]); p.done = 0; this.on.starts(p); }
     p.done = Math.min(1, p.done + dt / (TASK[p.doing] * 1.25));
     p.animate(dt, 0);
-    if (p.doing === 'waterer') this.on.pouring(i, p); else if (p.doing === 'picker') garden.plots[i].pull = p.done; else garden.plots[i].hole = p.done;
+    if (p.doing === 'waterer') this.on.pouring(i, p); else garden.plots[i].pull = p.done;
     if (p.done < 1) return;
     this.on.ends(p);
     this.on[DEED[p.doing]](i, p);

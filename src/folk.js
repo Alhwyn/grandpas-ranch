@@ -1,6 +1,6 @@
 // The special helpers. Each turns up once you have done something they heard about, and waits to be hired.
 import * as THREE from 'three';
-import { STAND, FIELDS, plotX, plotZ, height } from './place.js';
+import { STAND, height } from './place.js';
 import { KETTLE, fromBarn } from './barn.js';
 import { FOLK } from './economy.js';
 import { Person } from './ranch.js';
@@ -25,7 +25,6 @@ export const CHAT = {
   keeper: ['Next, please!', 'That one asked if we are open. We have no door.', 'I gave them the big one. They looked sad.'],
   waterer: ['I name them as I go. That is Steve.', 'My boots have been wet since Tuesday.', 'Drink up, little ones.'],
   picker: ['It came off with a pop! I love the pop.', 'I only ate one.', 'My grandma could pick two at a time.'],
-  planter: ['Green side up. That is the whole trick.', 'I tuck them in.', 'Every row wants to be straight. I help.'],
 };
 export const BEEPS = { false: ['Beep. Good soil.', 'I was a milk churn. This is better.', 'Hat status: excellent.', 'My knee is a wheel. Ask me about my wheel.'], true: ['I have counted the leaves. All of them.', 'Hovering is just falling, politely.', 'Task complete. Joy level: rising.', 'Rusty taught me everything. Slowly.'] };
 
@@ -33,7 +32,8 @@ export class Folk {
   all = [];
   #time = 0;
 
-  // `on.speak(person, text)` shows a line over a head; `on.came(folk)` and `on.rang()` tell the game.
+  // `on.speak(person, text)` shows a line over a head; `on.came(folk)` and `on.rang()` tell the game,
+  // and `on.tend(person, dt, home)` sends one to work in the fields.
   constructor(scene, game, on) { Object.assign(this, { scene, game, on }); }
 
   // Everyone who has heard of you by now.
@@ -42,7 +42,7 @@ export class Folk {
       if (!LINES[one.id] || this.all.some((p) => p.who === one.id) || !(this.game.folk.includes(one.id) || one.met(this.game))) continue;
       const person = new Person(1, one.id);
       const [x, z] = POSTS[one.id];
-      Object.assign(person, { who: one.id, line: 0, wait: 3, ring: 0, goal: null });
+      Object.assign(person, { who: one.id, line: 0, wait: 3, ring: 0, load: [], target: -1, rest: 0, n: 0 });
       person.position.set(x, height(x, z), z);
       this.scene.add(person);
       this.all.push(person);
@@ -73,7 +73,7 @@ export class Folk {
       if (Math.hypot(dx, dz) > 12) person.greeted = false;
       const [x, z, turn] = POSTS[person.who];
       const arm = person.arms[1];
-      if (person.who === 'bloom' && this.hired(person)) this.#stroll(person, dt, close, dx, dz);
+      if (person.who === 'bloom' && this.hired(person)) this.on.tend(person, dt, [x, z]); // the professor waters and picks like a helper
       else {
         walk(person, x, z, 2, dt);
         if (close) person.face(dx, dz, dt); else person.face(sin(turn * 1.57), Math.cos(turn * 1.57), dt);
@@ -88,20 +88,7 @@ export class Folk {
         if (!close) { arm.rotation.set(-1.95, 0, -0.42); person.top.rotation.y = sin(this.#time * 0.5) * 0.5; } else { person.top.rotation.y *= 0.9; arm.rotation.x = -0.5; }
       } else if (person.who === 'pepper' && !person.cheer) {
         if (this.hired(person) && !close) arm.rotation.set(-1.25 + sin(this.#time * 3.4) * 0.16, 0, Math.cos(this.#time * 3.4) * 0.22); else { arm.rotation.x = -0.6; arm.rotation.z = 0; }
-      } else if (person.who === 'bloom') arm.rotation.x = -1.0 - (person.bend ?? 0) * 0.5;
+      } else if (person.who === 'bloom' && !this.hired(person)) arm.rotation.x = -1.0;
     }
-  }
-
-  // From plant to plant, having a good look at each.
-  #stroll(person, dt, close, dx, dz) {
-    if (close) { walk(person, person.position.x, person.position.z, 1, dt); person.face(dx, dz, dt); return; }
-    if (!person.goal || person.wait < 0) {
-      const i = Math.floor(Math.random() * Math.min(this.game.fields, FIELDS.length) * 16);
-      person.goal = [plotX(i) + 0.85, plotZ(i) + 0.85];
-      person.wait = 7 + Math.random() * 6;
-    }
-    const there = walk(person, ...person.goal, 1.6, dt);
-    person.bend = there ? 0.5 + 0.5 * sin(this.#time * 1.4) : 0;
-    if (there) { person.face(-1, -1, dt); person.top.rotation.x = 0.16 + 0.26 * person.bend; }
   }
 }

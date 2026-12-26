@@ -127,7 +127,7 @@ export const bustle = (game) => [1, 1.35, 1.8, 2.4][game.shop]; // how much fast
 // Special helpers with one gift each. They show up by themselves once `met`.
 export const FOLK = [
   { id: 'crier', name: 'Barnaby, town crier', about: 'Rings his bell by the road. Crowds come twice as often.', price: 72000, met: (g) => g.known >= 30, hint: 'Comes once 30 neighbors know you' },
-  { id: 'bloom', name: 'Professor Bloom', about: 'Whispers to plants. Golden and rainbow crops turn up twice as often.', price: 1400000, met: (g) => g.giants >= 4, hint: 'Comes once you have pulled up 4 giants' },
+  { id: 'bloom', name: 'Professor Bloom', about: 'Whispers to plants. Golden and rainbow crops turn up twice as often. Waters and picks too.', price: 1400000, met: (g) => g.giants >= 4, hint: 'Comes once you have pulled up 4 giants' },
   { id: 'gale', name: 'Captain Gale, storm chaser', about: 'Calls the weather. Rain, snow, storms and falling stars come twice as often.', price: 9600000, met: (g) => new Set(g.skies).size >= 4, hint: 'Comes once you have seen rain, snow, a storm and falling stars' },
   { id: 'pepper', name: 'Pepper, cook', about: 'Runs the copper pot. Cooks the best dish you have made before, all day long.', price: 45000000, met: (g) => g.barn > 1 && Object.keys(g.cooked).length >= 3, hint: 'Comes once the factory has cooked 3 kinds of dish' },
 ];
@@ -195,11 +195,11 @@ export const charm = (game) => (owns(game, 'sheep') ? 1.1 : 1);
 
 export const has = (game, id) => game.folk.includes(id);
 
+// Nobody plants for you: what grows on the ranch is up to you. The first two do each other's work when theirs is done.
 export const JOBS = [
-  { id: 'planter', name: 'Planter', about: 'Plants every empty bed again, with the seed you chose last.', price: 260, more: 40, most: 2, who: ['Walt', 'Ida', 'Percy'], look: [13, 20, 27] },
+  { id: 'waterer', name: 'Waterer', about: 'Waters everything that is growing. Picks when nothing is thirsty.', price: 260, more: 38, most: 2, who: ['Benny', 'Lou', 'Fern'], look: [5, 11, 12] },
   { id: 'keeper', name: 'Shopkeeper', about: 'Serves people at the stand.', price: 1900, more: 20, most: 2, who: ['Marge', 'Otis'], look: [2, 9] },
-  { id: 'waterer', name: 'Waterer', about: 'Waters everything that is growing.', price: 4500, more: 38, most: 2, who: ['Benny', 'Lou', 'Fern'], look: [5, 11, 12] },
-  { id: 'picker', name: 'Harvest hand', about: 'Pulls up what is full grown and carries it to the stand. Plants the bed again if nobody else does.', price: 14000, more: 12, most: 4, who: ['Rosa', 'Hank', 'Junie', 'Abel', 'Maud'], look: [8, 15, 22, 29, 36] },
+  { id: 'picker', name: 'Harvest hand', about: 'Picks what is full grown and carries it to the stand. Waters in between.', price: 5200, more: 12, most: 4, who: ['Rosa', 'Hank', 'Junie', 'Abel', 'Maud'], look: [8, 15, 22, 29, 36] },
 ];
 
 // Your own work, done by holding the button. `time` is how many seconds each one takes with bare hands.
@@ -229,9 +229,9 @@ export const alone = (game, job) => skill(game, job) > 2;
 export const jarred = (game, field) => alone(game, 'water') && field < JARRED;
 
 export const SUPPLIES = [
-  // What the basket holds, and how many kinds of seed you have at hand. The rest waits in the seed box.
+  // What the basket holds, and how many kinds of seed you have at hand. The rest stays in the bag.
   { id: 'carry', page: 'tools', names: ['Bushel basket', 'Big willow basket', 'Harvest basket', 'Grandpa\'s endless basket'], about: (now, then) => `Carries ${then} crops at once. Yours carries ${now}.`, prices: [70, 1900, 72000, 3200000], values: [10, 20, 40, 80, 160] },
-  { id: 'belt', page: 'tools', name: 'Another seed slot', about: (now, then) => `Keep ${then} kinds of seed at hand instead of ${now}.`, prices: [400, 29000, 480000, 6400000], values: [4, 5, 6, 7, 8] },
+  { id: 'belt', page: 'tools', name: 'Another seed slot', about: (now, then) => `${then} seed slots along the bottom instead of ${now}.`, prices: [400, 29000, 480000, 6400000], values: [4, 5, 6, 7, 8] },
   { id: 'boots', name: 'Quick boots', about: 'Walk and run faster.', prices: [220, 42000], values: [1, 1.2, 1.4] },
   { id: 'reach', name: 'Wide tools', about: 'Everything you do reaches further around you.', prices: [96000, 1900000], values: [0, 2.5, 3.5] },
   { id: 'soil', name: 'Rich soil', about: 'More golden and rainbow crops.', prices: [6100, 510000, 21000000], values: [1, 1.5, 2, 2.5] },
@@ -251,6 +251,7 @@ export const BARNS = [
 ];
 // What the next one costs, the first one being part of the workshop. The first `old` are made of farm parts, the rest need the factory.
 export const ROBOTS = { old: 2, prices: [0, 560000, 19000000, 64000000, 240000000], who: ['Rusty', 'Bucket', 'Pixel', 'Nova', 'Comet'] };
+const SACK = 24; // slots in the bag, more if it takes more
 export const WATERED = 1.6; // how much faster things grow once watered
 export const SPRINKLED = 1.25; // how much faster things grow by a sprinkler
 
@@ -271,12 +272,19 @@ const ASKED = [0, 8, 8, 10, 10];
 export const favorOf = (game, i) => { const { gave, given, crop } = game.lands[i]; return gave || !ASKED[i] ? null : { crop: crop ?? game.plain, all: ASKED[i], many: ASKED[i] - given }; };
 export const VALLEY = 100; // people to get to know
 
+// Saves from when there was a planter to hire: what they cost comes back.
+export function sendHome(game, was) {
+  const back = [0, 260, 10660, 426660][was?.planter ?? 0] ?? 0;
+  delete game.jobs.planter;
+  game.money += back;
+  return back;
+}
 export const newGame = () => ({
   beds: 1, // dug so far in the first field, see BEDS
   money: 0, earned: 0, time: 0, picked: 0, served: 0, lucky: 0, known: 0, visits: 0,
-  seeds: 1, seed: 0, fields: 1, stand: false, jobs: { keeper: 0, waterer: 0, picker: 0, planter: 0 },
+  seeds: 1, seed: 0, fields: 1, stand: false, jobs: { keeper: 0, waterer: 0, picker: 0 },
   tools: { glove: 0, sow: 0, pour: 0 }, // how far along each line of TOOLS
-  supplies: { boots: 0, reach: 0, soil: 0, tune: 0, carry: 0, belt: 0 }, belt: [0], // the kinds of seed at hand, in their slots
+  supplies: { boots: 0, reach: 0, soil: 0, tune: 0, carry: 0, belt: 0 }, belt: [0], sack: [], // what lies in which slot, see tidy()
   barn: 0, robots: 0, shop: 0, folk: [],
   // Dishes on their way, dishes on the table, how many of each were ever made, and the dish of the day.
   pot: [], dishes: [], cooked: {}, today: 'pie', fancy: 0,
@@ -454,21 +462,54 @@ export function stockUp(game) {
 }
 // Every kind you can plant now: the ones from the catalogue, and fruit you hold a seed of.
 export const choices = (game) => CROPS.map((_, i) => i).filter((i) => (isFruit(i) ? game.bag[CROPS[i].id] > 0 : i < game.seeds));
-// Puts a kind of seed at hand. With no slot free it takes the place of the one that pays least, but never of the free carrots.
-export function stow(game, seed, slot) {
+// Your things lie in slots and stay where you put them. `belt` is the row along the bottom, with a kind of seed or null in each slot.
+// `sack` is the bag above it, with 's' and a kind of seed, 'c' and a crop you picked, or null.
+const inSack = (game, seed) => game.sack.indexOf(`s${seed}`);
+// Puts a kind of seed in the row. With no slot free it changes places with the one that pays least, but never with the free carrots.
+export function stow(game, seed) {
   const { belt } = game;
   if (belt.includes(seed)) return;
-  if (slot === undefined && belt.length < supply(game, 'belt')) { belt.push(seed); return; }
+  const free = belt.indexOf(null);
   const least = belt.reduce((a, crop, i) => (crop && (a < 0 || CROPS[crop].pays < CROPS[belt[a]].pays) ? i : a), -1);
-  belt[slot ?? Math.max(0, least)] = seed;
+  const at = free >= 0 ? free : Math.max(0, least);
+  const from = inSack(game, seed);
+  if (from >= 0) game.sack[from] = belt[at] === null ? null : `s${belt[at]}`; else if (belt[at] !== null) lay(game, `s${belt[at]}`);
+  belt[at] = seed;
 }
-// Used up seeds leave their slot, and a free slot fills itself.
-export function tidy(game) {
+function lay(game, thing) {
+  const free = game.sack.indexOf(null);
+  if (free >= 0) game.sack[free] = thing; else game.sack.push(thing);
+}
+// What is used up leaves its slot, and what is new takes the first free one. `crops` are the kinds in the basket.
+export function tidy(game, crops) {
   const all = choices(game);
-  if (game.belt.some((crop) => !all.includes(crop))) game.belt = game.belt.filter((crop) => all.includes(crop));
-  stow(game, game.seed);
-  if (game.belt.length >= Math.min(all.length, supply(game, 'belt'))) return;
-  for (const crop of all.sort((a, b) => CROPS[b].pays - CROPS[a].pays)) if (game.belt.length < supply(game, 'belt')) stow(game, crop);
+  const slots = supply(game, 'belt');
+  if (game.belt.length !== slots || game.belt.some((crop) => crop === undefined || (crop !== null && !all.includes(crop)))) game.belt = Array.from({ length: slots }, (_, k) => (all.includes(game.belt[k]) ? game.belt[k] : null));
+  const here = (thing) => thing && (thing[0] === 's' ? all.includes(+thing.slice(1)) : !crops || crops.includes(+thing.slice(1)));
+  game.sack = game.sack.map((thing) => (here(thing) ? thing : null));
+  while (game.sack.length < SACK) game.sack.push(null);
+  while (game.sack.length > SACK && game.sack.at(-1) === null) game.sack.pop();
+  if (!game.belt.includes(game.seed)) stow(game, game.seed);
+  for (const crop of all) {
+    if (game.belt.includes(crop) || inSack(game, crop) >= 0) continue;
+    if (game.belt.includes(null)) stow(game, crop); else lay(game, `s${crop}`);
+  }
+  for (const crop of crops ?? []) if (!game.sack.includes(`c${crop}`)) lay(game, `c${crop}`);
+}
+// Moves what is in one slot to another, and what was there back. A slot is ['belt' or 'sack', number]. Only seeds go in the row. Returns whether it moved.
+export function shift(game, [from, a], [to, b]) {
+  const read = (where, k) => (where === 'sack' ? game.sack[k] ?? null : game.belt[k] === null ? null : `s${game.belt[k]}`);
+  const one = read(from, a), two = read(to, b);
+  if (!one || (to === 'belt' && one[0] !== 's') || (from === 'belt' && two && two[0] !== 's')) return false;
+  const next = [...game.belt];
+  const set = (where, k, thing) => { if (where === 'belt') next[k] = thing && +thing.slice(1); };
+  set(from, a, two);
+  set(to, b, one);
+  if (next.every((crop) => crop === null)) return false;
+  if (from === 'sack') game.sack[a] = two;
+  if (to === 'sack') game.sack[b] = one;
+  game.belt = next;
+  return true;
 }
 // Every kind somebody may ask for.
 export const known = (game) => CROPS.map((_, i) => i).filter((i) => (isFruit(i) ? game.grown.includes(CROPS[i].id) : i < game.seeds));

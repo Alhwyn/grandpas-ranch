@@ -367,7 +367,6 @@ function parts(n, job) {
 const carried = {
   waterer: () => can().rotateY(PI).scale(0.75, 0.75, 0.75),
   picker: () => basketShape().scale(0.95, 0.95, 0.95),
-  planter: () => join(part(sculpt(pill(0.12, 0.1), () => {}), ['#a78355', '#dcbf8a'], { at: [0, 0, 0] }), part(ring(0.09, 0.015), LOOK.red, { at: [0, 0.1, 0], turn: [PI / 2, 0, 0] })),
 };
 
 // What people do with their hands when they have nothing to do: seconds each takes.
@@ -384,6 +383,7 @@ export class Person extends THREE.Group {
   hello = 0; // seconds of a quick wave left
   cheer = 0; // seconds of happy hopping left
   bored = 0; // 1 once they have waited a good while
+  props = {}; // what they have had in hand for each kind of work
   doing = null; // the job at the bed in front: planter, picker or waterer
   done = 0; // how far along that is, from 0 to 1
   calm = false; // stands still, for the story
@@ -435,10 +435,19 @@ export class Person extends THREE.Group {
       this.top.add(this.body);
       [[this.arms, arm], [this.legs, leg]].forEach(([joints, g]) => joints.forEach((one, i) => { const m = figure(g); if (!i) m.scale.x = -1; one.add(m); }));
     }
-    const give = (load, y, z) => { load.position.set(0, y + ELBOW, z); this.elbows[1].add(load); this.load = this.carry = load; };
+    const give = this.give = (load, y, z) => { load.position.set(0, y + ELBOW, z); this.elbows[1].add(load); this.carry = load; return load; };
     if (SPECIAL[job]?.hold) give(sculpture(art[`hold-${SPECIAL[job].hold}`], art[`hold-${SPECIAL[job].hold}-far`], 9), -0.45, 0.035);
-    if (carried[job]) give(mesh(carried[job]()), -0.62, 0.08);
+    if (carried[job]) this.props[job] = give(mesh(carried[job]()), -0.62, 0.08);
     this.scale.setScalar((job === 'taxman' || job === 'eater' ? 1.24 : job === 'guest' ? 0.9 : job ? 1.04 : 0.9 + (n * 37 % 20) / 100) * (this.young ? 0.76 : 1));
+  }
+
+  // The right thing in hand for the work: a watering can or a basket.
+  #take(work) {
+    const { props } = this;
+    if (!carried[work] || (this.carry && props[work] === this.carry)) return;
+    if (this.carry) this.carry.visible = false;
+    if (props[work]) this.carry = props[work]; else props[work] = this.give(mesh(carried[work]()), -0.62, 0.08);
+    this.carry.visible = true;
   }
 
   // Mr. Pinch, with the light back on behind his eyes.
@@ -612,6 +621,7 @@ export class Person extends THREE.Group {
     if (bend > 0) { blend(1, [-1.25, 0.05, -0.35], bend); nod += 0.12 * bend; }
 
     if (doing) {
+      this.#take(doing);
       const straight = -knee * 0.62; // arms hang straight down whatever the back does
       let near = -0.1;
       let side = 0.02;
@@ -709,7 +719,7 @@ export class Person extends THREE.Group {
     if (this.gift) this.gift.rotation.x = -(arms[0].rotation.x + elbows[0].rotation.x) - t.x;
   }
 }
-const carriedLevel = (person) => !person.who; // a bell, a flask or a spyglass is held firmly
+const carriedLevel = (person) => !person.who || person.doing; // a bell, a flask or a spyglass is held firmly
 
 // ---- Held things ----
 

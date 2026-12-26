@@ -87,7 +87,7 @@ export const SKY = [
 ];
 
 // Which letters have arrived.
-export const mail = (game) => (game.parts > 0 ? 3 + game.parts : crew(game) || game.jobs.keeper + game.jobs.waterer + game.jobs.picker + game.jobs.planter > 0 ? 3 : game.stand ? 2 : game.beds > 3 || game.fields > 1 ? 1 : 0);
+export const mail = (game) => (game.parts > 0 ? 3 + game.parts : crew(game) || game.jobs.keeper + game.jobs.waterer + game.jobs.picker > 0 ? 3 : game.stand ? 2 : game.beds > 3 || game.fields > 1 ? 1 : 0);
 
 // What each kind of control is called, for the lines under a mission.
 const HANDS = {
@@ -119,7 +119,7 @@ const FIRST = [
   { text: 'Read the letter from the Tax Department', of: 1, done: (g) => g.debt.heard, at: 'mail', how: () => 'It is in the mailbox. Follow the compass.' },
   { text: 'Grow to twelve beds', of: 12, done: (g) => g.beds, at: 'next', how: () => 'You will want room for what comes next.' },
   { text: 'Plant a fruit', of: 1, done: (g) => g.fruited, at: 'cart', how: () => 'Buy a seed at the seed store by day. One plant bears many times.' },
-  { buy: 'planter', of: 1, done: (g) => count(g.jobs) },
+  { buy: 'waterer', of: 1, done: (g) => count(g.jobs) },
   { text: 'Let one crop grow huge', of: 1, done: (g) => g.full, how: () => 'Leave a ripe one in the ground a little longer. It sells for three times as much.' },
   { text: 'Earn $1,000 in all', of: 1000, done: (g) => (g.debt.won ? 1000 : g.earned), dollars: true, at: 'stand', how: () => 'Then grandpa\'s magic reaches the farm next door, and it wakes up.' },
   { text: 'See what is on the hill', of: 1, done: (g, s) => Number(s.hill || g.parts > 0 || g.debt.won > 1), at: 'hill', how: () => 'Follow the compass. It is something grandpa started.' },
@@ -154,7 +154,7 @@ function errand(game, seen, hands) {
   if (!land.met) return { text: `Say hello to ${name}`, have: 0, of: 1, at, picture: 'friend', how: `Grandpa's magic woke the farm. Follow the compass, and ${hands.tap} next to ${name}.` };
   if (!land.gave) { const { crop, many, all } = favorOf(game, i); const { many: called } = CROPS[crop]; return { text: `Bring ${name} ${all} ${called}`, have: all - many, of: all, at, quiet: true, picture: CROPS[crop].id, how: 'From your basket or your stand, it does not matter.' }; }
   if (!land.open) return { text: `Clear the weeds with ${name}`, have: CLUMPS.filter((_, k) => land.pulled >> k & 1).length, of: CLUMPS.length, at, quiet: true, picture: 'glove1', how: `Look at a clump and ${hands.use}. Then there is room for ${ROWS * ROWS} more plants.` };
-  return { text: `Plant something at ${name}'s`, have: 0, of: 1, at, quiet: true, picture: 'sow1', how: `${name} waters it for you and brings the crops to your stand.` };
+  return { text: `Plant something at ${name}'s`, have: 0, of: 1, at, quiet: true, picture: 'sow1', how: `${name} waters it, picks it and brings the crops to your stand.` };
 }
 function plain(game, seen, hands) {
   if (!game.woke) return { text: 'Plant grandpa\'s last seed', have: 0, of: 1, at: 'tree', how: `${hands.move} At the bare soil, ${hands.use}.` };

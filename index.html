@@ -89,16 +89,15 @@
   </div>
 </section>
 <section id="bag" class="screen" hidden>
-  <div class="book">
-    <header><h1>Your bag</h1></header>
-    <div class="rows">
-      <section><h2>Tools</h2><div id="bag-tools"></div></section>
-      <section id="bag-load"><h2></h2><div></div></section>
-      <section><h2>Seeds at hand</h2><div id="bag-belt"></div></section>
-      <section id="bag-box"><h2>Seed box</h2><small>Choose a slot above, then a seed here to put in it.</small><div></div></section>
-    </div>
+  <div class="chest">
+    <header><h1>Your bag</h1><span id="bag-count"></span><button id="leave-bag" class="item" aria-label="Close">×</button></header>
+    <div id="bag-tools" class="slots"></div>
+    <div id="bag-sack" class="slots"></div>
+    <div id="bag-belt" class="slots"></div>
+    <p id="bag-line"></p>
     <button id="close-bag" class="item primary">Back to the ranch</button>
   </div>
+  <img id="lifted" alt="" hidden>
 </section>
 <section id="album" class="screen" hidden>
   <div class="book">
