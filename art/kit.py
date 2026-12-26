@@ -262,14 +262,14 @@ def wire(points, r, color, gloss, sides=7, closed=False):
     return finish(make('wire', *loft(rings, not closed)), color, gloss)
 
 
-def slab(size, at, color, gloss, soft_edge=0.01, turn=0.0, cuts=(1, 1, 1), grain=0.0, tilt=0.0):
+def slab(size, at, color, gloss, soft_edge=0.01, turn=0.0, cuts=(1, 1, 1), grain=0.0, tilt=0.0, segments=2):
     """A board with softened edges, cut finely enough to be shaded."""
     bpy.ops.mesh.primitive_cube_add(size=1)
     thing = bpy.context.object
     for v in thing.data.vertices:
         v.co = Vector((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2]))
     if soft_edge:
-        modify(thing, 'BEVEL', width=min(soft_edge, min(size) * 0.45), segments=2, limit_method='NONE')
+        modify(thing, 'BEVEL', width=min(soft_edge, min(size) * 0.45), segments=segments, limit_method='NONE')
     for axis, count in enumerate(cuts):
         for i in range(1, count):
             bpy.ops.object.mode_set(mode='EDIT')

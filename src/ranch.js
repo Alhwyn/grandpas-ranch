@@ -50,29 +50,20 @@ export function windmill() {
   return group;
 }
 
+// Grandpa's pickup, see art/truck.py. Its nose points to +z; userData.wheels turn about x.
 export function truck() {
-  const wheel = (x, z) => [
-    part(ring(0.3, 0.13), LOOK.dark, { at: [x, 0.42, z], turn: [0, PI / 2, 0] }),
-    part(cylinder(0.22, 0.22, 0.16, 18), WHITE, { at: [x, 0.42, z], turn: [0, 0, PI / 2] }),
-    part(ball(0.07, 1), LOOK.steel, { at: [x + Math.sign(x) * 0.09, 0.42, z] }),
-  ];
-  return mesh(join(
-    part(box(1.55, 0.5, 4.3, 0.16), BLUE, { at: [0, 0.75, 0] }),
-    part(box(1.3, 0.55, 1.3, 0.24), BLUE, { at: [0, 1.05, 1.5] }),
-    part(box(1.6, 0.95, 1.25, 0.26), BLUE, { at: [0, 1.4, 0.35] }),
-    part(box(1.72, 0.1, 1.4, 0.05), WHITE, { at: [0, 1.88, 0.35] }),
-    part(box(1.34, 0.46, 0.06, 0.03), LOOK.glass, { at: [0, 1.55, 0.98], turn: [-0.08, 0, 0] }),
-    ...[-1, 1].map((x) => part(box(0.05, 0.44, 0.8, 0.02), LOOK.glass, { at: [x * 0.79, 1.55, 0.35] })),
-    ...[-1, 1].map((x) => part(ball(0.15, 2), LOOK.glow, { at: [x * 0.52, 1.0, 2.14], scale: [1, 1, 0.5] })),
-    ...each(5, (i) => part(box(0.5, 0.04, 0.06, 0.02), LOOK.steel, { at: [0, 0.86 + i * 0.08, 2.17] })),
-    part(box(1.75, 0.14, 0.14, 0.06), LOOK.steel, { at: [0, 0.55, 2.2] }),
-    ...[-1, 1].flatMap((x) => [part(sculpt(pill(0.24, 0.7), (p) => { p.y = Math.max(p.y, -0.8); }), BLUE, { at: [x * 0.74, 0.74, 1.3], turn: [PI / 2, 0, 0], scale: [0.8, 1, 0.9] }), part(sculpt(pill(0.24, 0.7), () => {}), BLUE, { at: [x * 0.74, 0.74, -1.35], turn: [PI / 2, 0, 0], scale: [0.8, 1, 0.9] })]),
-    // The wooden bed.
-    part(box(1.5, 0.08, 2, 0.02), LOOK.wood, { at: [0, 1.02, -1.25] }),
-    ...[0, 1, 2].flatMap((i) => [...[-1, 1].map((x) => part(box(0.06, 0.16, 2.05, 0.02), LOOK.wood, { at: [x * 0.78, 1.14 + i * 0.22, -1.25] })), part(box(1.5, 0.16, 0.06, 0.02), LOOK.wood, { at: [0, 1.14 + i * 0.22, -2.26] })]),
-    ...[[-0.4, -0.8], [0.35, -0.9], [-0.35, -1.7], [0.4, -1.75]].map(([x, z], i) => part(box(0.62, 0.42, 0.62, 0.05), i % 2 ? LOOK.wood : ['#7d5434', '#b98350'], { at: [x, 1.28, z], turn: [0, i * 0.2 - 0.2, 0] })),
-    wheel(-0.78, 1.3), wheel(0.78, 1.3), wheel(-0.78, -1.35), wheel(0.78, -1.35),
-  ));
+  const group = new THREE.Group();
+  group.add(sculpture(art.truck, art['truck-far'], 16));
+  group.userData.wheels = [-0.815, 0.815].flatMap((x) => [1.3, -1.35].map((z) => {
+    const wheel = new THREE.Group();
+    const model = sculpture(art['truck-wheel'], art['truck-wheel-far'], 16);
+    if (x < 0) model.rotation.y = PI;
+    wheel.add(model);
+    wheel.position.set(x, 0.42, z);
+    group.add(wheel);
+    return wheel;
+  }));
+  return group;
 }
 
 export const mailbox = () => mesh(join(

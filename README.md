@@ -7,7 +7,7 @@ A first-person browser game: inherit a ranch, grow and sell crops, open a stand,
 - `src/story.js` has grandpa's letters, the words in the sky and the first goals
 - `src/tuning.js` has the numbers behind the feel; press T in the game to change them live
 - `src/look.js` has the colours, `src/place.js` says where everything stands
-- `art/*.py` model the crops (`crops.py`), the fruit (`fruits.py`), the seed cart, tractor and sprinkler (`machines.py`), the neighbors, Mr. Pinch and his desk in Blender and save them to `src/art/*.bin`; run them with Python 3.13 and `pip install bpy scikit-image`, for example `python art/crops.py src/art -- tomato` or `python art/pinch.py src/art`
+- `art/*.py` model the crops (`crops.py`), the fruit (`fruits.py`), the seed cart, tractor and sprinkler (`machines.py`), the pickup (`truck.py`), the neighbors, Mr. Pinch and his desk in Blender and save them to `src/art/*.bin`; run them with Python 3.13 and `pip install bpy scikit-image`, for example `python art/crops.py src/art -- tomato` or `python art/pinch.py src/art`
 - `src/produce.js` puts the crops together, `src/ranch.js` builds the buildings and balloon and dresses the neighbors from the pieces of `art/people.py`, `src/models.js` the trees, the house and `skinMaterial` (gloss, pores and sun through leaves)
 - `src/people.js` moves the neighbors and the crew, `src/garden.js` grows the fields
 - `src/intro.js` is the opening: a story book on a table whose pages pop up from the game's own models; its words are `TALE` in `src/story.js`. The book, candle, last seed and stamp come from `art/book.py`. Your own arms and the tools they hold come from `art/hands.py`
