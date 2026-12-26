@@ -1,7 +1,6 @@
 // Builds the whole game into one HTML file, for sharing a preview: node single.mjs <output>
 import { build } from 'vite';
-import { writeFile, copyFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { writeFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import { squeeze } from './src/squeeze.js';
 
@@ -14,5 +13,3 @@ const html = text(/\.html$/)
   .replace(/<link rel="stylesheet"[^>]*>/, () => `<style>${text(/\.css$/)}</style>`)
   .replace('</body>', () => `<script type="module">${pack(text(/\.js$/)).replaceAll('</script', '<\\/script')}</script>\n</body>`);
 await writeFile(process.argv[2], html);
-// The opening video stays a file of its own, beside the page. Without it the game opens with the book.
-await copyFile('public/intro.mp4', join(dirname(process.argv[2]), 'intro.mp4'));

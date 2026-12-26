@@ -1416,7 +1416,6 @@ const story = new Story(renderer, sound, {
   say: narrate,
   bill() {
     $('#told').replaceChildren();
-    $('#bill h1').textContent = 'All they left was a bill.';
     $('#bill').hidden = false;
     $('#sign').textContent = 'Sign here';
   },
@@ -1435,63 +1434,8 @@ function tellStory(then) {
   smoothness.rest();
   story.start();
 }
-// The opening is a film: grandpa's truck, his story, and the farm. Then you sign for it, and it is yours.
-const film = $('#film');
-let filming = false;
-function showFilm(then) {
-  after = then;
-  for (const screen of [menu, shop, sheet, album, satchel]) screen.hide();
-  $('#hud').hidden = $('#vignette').hidden = $('#bill').hidden = true;
-  $('#bill').classList.remove('signed');
-  $('#told').replaceChildren();
-  $('#turn-page').classList.remove('on');
-  $('#story').classList.add('filmed');
-  $('#story').hidden = film.hidden = false;
-  filming = true;
-  sound.resume();
-  sound.scene('film');
-  film.src ||= './intro.mp4';
-  film.currentTime = 0;
-  film.volume = settings.volume;
-  // Where it cannot be played, the book tells the story.
-  const instead = () => { if (!filming || film.ended || !film.paused && film.currentTime > 0) return; shutFilm(); tellStory(then); };
-  film.onerror = instead;
-  film.play().catch(instead);
-  clearTimeout(film.patience);
-  film.patience = setTimeout(instead, 12000);
-}
-function shutFilm() {
-  filming = false;
-  clearTimeout(film.patience);
-  film.onerror = null;
-  film.pause();
-  film.hidden = true;
-  $('#bill').hidden = true;
-  $('#story').hidden = true;
-  $('#story').classList.remove('filmed');
-  $('#vignette').hidden = false;
-  sound.scene(null);
-}
-// To the bill, which stays until it is signed.
-function filmOver() {
-  if (!filming || !$('#bill').hidden) return;
-  clearTimeout(film.patience);
-  film.pause();
-  film.classList.add('over');
-  $('#bill h1').textContent = 'All they left was a bill.';
-  $('#sign').textContent = 'Sign here';
-  $('#bill').hidden = false;
-  sound.page();
-}
-film.addEventListener('ended', filmOver);
-function filmSigned() {
-  $('#wash').classList.add('on');
-  setTimeout(() => { film.classList.remove('over'); shutFilm(); $('#wash').classList.remove('on'); after(); }, 850);
-}
-
 let leaving = false;
 function endStory() {
-  if (filming) { filmOver(); return; }
   if (heaven.playing) { heaven.on.end(); return; }
   if (!story.playing || leaving) return;
   leaving = true;
@@ -1512,8 +1456,7 @@ function sign() {
   $('#bill').classList.add('signed');
   sound.page();
   setTimeout(() => sound.stamp(), 1050);
-  if (filming) setTimeout(filmSigned, 1900);
-  else setTimeout(() => { if (!story.playing || leaving) return; $('#bill').hidden = true; story.close(); }, 1500);
+  setTimeout(() => { if (!story.playing || leaving) return; $('#bill').hidden = true; story.close(); }, 1500);
 }
 const goOn = () => { if (story.playing) story.go(); else if (heaven.playing) heaven.go(); };
 $('#story').addEventListener('click', goOn);
@@ -1521,7 +1464,7 @@ $('#skip').addEventListener('click', (e) => { e.stopPropagation(); endStory(); }
 $('#sign').addEventListener('click', (e) => { e.stopPropagation(); sign(); });
 $('#bill').addEventListener('click', (e) => e.stopPropagation());
 addEventListener('keydown', (e) => {
-  if (!(story.playing || filming || heaven.playing) || e.repeat) return;
+  if (!(story.playing || heaven.playing) || e.repeat) return;
   if (e.code === 'Escape') endStory();
   else if (['Space', 'Enter', 'KeyE', 'ArrowRight'].includes(e.code)) { e.preventDefault(); if ($('#bill').hidden) goOn(); else sign(); }
 });
@@ -1959,7 +1902,7 @@ function play() {
   playing = started = true;
   for (const screen of [menu, shop, sheet, album, satchel]) screen.hide();
   sound.resume();
-  if (first && fresh()) { playing = false; showFilm(wakeUp); return; }
+  if (first && fresh()) { playing = false; tellStory(wakeUp); return; }
   input.reset();
   input.locksPointer = true;
   wait = 0.25;
@@ -2598,7 +2541,6 @@ addEventListener('resize', resize);
 
 let frames = 0;
 function draw() {
-  if (filming) return;
   if (story.playing) { renderer.shadowMap.needsUpdate = true; paintWake(renderer, story.wake); renderer.render(story.scene, story.camera); return; }
   wake.vale = world.free.value;
   paintWake(renderer);
@@ -2851,9 +2793,7 @@ function tick(dt) {
     input.endFrame();
     return;
   }
-  if (filming || heaven.playing || left) {
-    if (filming && !$('#bill').hidden && input.pressed('pad0')) sign();
-    if (filming && (input.pressed('pad9') || input.pressed('pad1'))) endStory();
+  if (heaven.playing || left) {
     noise.quiet();
     if (heaven.playing) above(dt);
     sound.update(dt);
@@ -3050,6 +2990,6 @@ if (import.meta.env.DEV) {
     hold: () => { running = false; },
     get task() { return task; }, span, skill, alone, get aimed() { return aimed; }, get prize() { return prize; }, sound, music, turnedUp, bedPrice,
     draw: () => { if (story.playing) { draw(); return; } wake.vale = world.free.value; paintWake(renderer); renderer.shadowMap.needsUpdate = true; world.look(camera); for (const x of world.scatters) x.update(world.frustum, camera.position); garden.draw(0, camera.position, world.frustum); renderer.render(scene, camera); },
-    smoothness, Robot, robots, neighbors, heaven, ascend, pieceCount: PARTS.length, get inflated() { return inflated; }, render: draw, get filming() { return filming; },
+    smoothness, Robot, robots, neighbors, heaven, ascend, pieceCount: PARTS.length, get inflated() { return inflated; }, render: draw,
   };
 }

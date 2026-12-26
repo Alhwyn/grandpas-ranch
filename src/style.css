@@ -338,10 +338,5 @@ body:has(#shop:not([hidden]), #bag:not([hidden]), #album:not([hidden])) #toasts 
 /* While a neighbor tells you something, the slots make room, so that you see the face above the words. */
 #bar { transition: opacity 0.3s; } .told #bar { opacity: 0; pointer-events: none; }
 .told #words { bottom: calc(84px + env(safe-area-inset-bottom)); } .told #prompt { bottom: calc(22px + env(safe-area-inset-bottom)); }
-#film { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #150c18; transition: filter .6s; }
-#film.over { filter: brightness(.45) blur(6px); }
-#story.filmed { background: #150c18; cursor: default; }
 #story.above { background: linear-gradient(#3a1d2c00 70%, #3a1d2c99 100%); }
 #story.above #told { text-shadow: 0 2px 4px #3a1d2c, 0 0 18px #3a1d2ce0, 0 0 42px #3a1d2ca0; }
-#story.filmed #bill { bottom: 26vh; }
-#story:has(#bill:not([hidden])).filmed #skip { display: none; }
