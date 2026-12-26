@@ -1595,8 +1595,6 @@ function showMenu() {
     : 'He left you a sleeping ranch, a balloon he never finished, and one last seed.';
   $('#play').hidden = false;
   $('#play').textContent = started ? 'Resume' : fresh() ? 'Open the book' : 'Back to the ranch';
-  sure = false;
-  $('#restart').textContent = 'Start over';
   $('#restart').hidden = fresh();
   $('#tell').hidden = fresh();
   $('#options').hidden = false;
@@ -1753,18 +1751,19 @@ $('#options').addEventListener('click', () => {
   $('#options').hidden = true;
   menu.refocus();
 });
-let sure = false;
 $('#play').addEventListener('click', play);
 $('#close-shop').addEventListener('click', play);
 $('#restart').addEventListener('click', () => {
-  if (!sure) {
-    sure = true;
-    $('#restart').textContent = 'Lose this ranch? Press again';
-    return;
-  }
-  restart();
-  play();
+  menu.hide();
+  paper('Reset the game?', 'Are you sure? Your farm, money, animals and helpers will be gone for good. You start again from the beginning of the story.', [['No, keep my ranch', stay], ['Yes, reset everything', () => { asking = false; restart(); play(); }]]);
+  asking = true;
 });
+let asking = false; // whether to reset everything
+function stay() {
+  asking = false;
+  sheet.hide();
+  showMenu();
+}
 
 function restart() {
   store.erase();
@@ -1786,6 +1785,8 @@ function restart() {
   pets.clear();
   kitchen.clear();
   count(game);
+  Object.assign(job, { text: '', state: 'up' });
+  $('#goal').classList.remove('fresh', 'up', 'done');
   world.barn.show(0);
   visitors.clear();
   shot = null;
@@ -1834,7 +1835,8 @@ addEventListener('keydown', (e) => {
   else if (['KeyE', 'Enter'].includes(e.code) && sheet.open && performance.now() - pausedAt > 400 && document.activeElement?.tagName !== 'BUTTON') $('#paper .primary').click();
   if (e.code === 'KeyT' && !album.open && !shop.open && !sheet.open) toggleTuning();
   if (e.code !== 'Escape') return;
-  if (playing) pause();
+  if (asking) stay();
+  else if (playing) pause();
   else if (started && !sheet.open && performance.now() - pausedAt > 250) play();
 });
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && !tuning.open) pause(); });
@@ -1898,6 +1900,28 @@ function showNext(dt) {
 }
 
 const PLACES = { field: [FIELDS[0][0], 2.6, FIELDS[0][1]], truck: [TRUCK.x, 3, TRUCK.z], stand: [STAND.x, 4, STAND.z], hill: [HILL.x, hillTop + 3.6, HILL.z], mail: [MAILBOX.x, 2.4, MAILBOX.z], tree: [TREE.x, 1.5, TREE.z], cart: [CART.x, 3.4, CART.z] };
+
+const NAMES = { field: 'The field', truck: 'The truck', stand: 'Your stand', hill: 'The hill', mail: 'The mailbox', tree: 'The seed bed', cart: 'The seed cart' };
+// The compass by the mission. `turn` is where the needle is and `speed` how fast it swings, as a real one does.
+const needle = { turn: 0, speed: 0, shown: '' };
+const ahead = new THREE.Vector3();
+function showCompass(dt, place, name) {
+  const root = $('#compass');
+  root.hidden = !place;
+  if (!place) return;
+  const [dx, dz] = [place[0] - player.position.x, place[2] - player.position.z];
+  const far = Math.hypot(dx, dz);
+  camera.getWorldDirection(ahead);
+  const aim = Math.atan2(dz * ahead.x - dx * ahead.z, dx * ahead.x + dz * ahead.z);
+  const off = Math.atan2(Math.sin(aim - needle.turn), Math.cos(aim - needle.turn));
+  const step = Math.min(dt, 0.05);
+  needle.speed += (off * 70 - needle.speed * 9) * step;
+  needle.turn += needle.speed * step;
+  root.firstChild.style.transform = `rotate(${needle.turn}rad)`;
+  const steps = Math.round(far / 0.8);
+  const text = far < 3.5 ? 'You are here' : `${name}, ${steps > 30 ? Math.round(steps / 5) * 5 : steps} steps`;
+  if (needle.shown !== text) root.lastChild.textContent = needle.shown = text;
+}
 
 // Where the marker goes in the field: over the bed that wants something, or wherever the next dollar is.
 function spotInField(at) {
@@ -1982,6 +2006,9 @@ function hud(dt) {
   if (place) marker.position.set(place[0], place[1] + Math.sin(performance.now() / 260) * 0.18, place[2]);
   marker.rotation.y += dt * 2;
   if (place) marker.scale.setScalar(smooth(0, 9, marker.position.distanceTo(camera.position)) * 0.75 + 0.25);
+  // With nowhere to be, the compass still knows the way home, to where the money is made.
+  const [to, name] = place ? [place, inField === 'truck' ? NAMES.truck : inField !== null ? 'The field' : NAMES[next.at] ?? NAMES.mail] : game.stand && !flight ? [PLACES.stand, NAMES.stand] : [null];
+  showCompass(dt, flight ? null : to, name);
   hudWait -= dt;
   if (hudWait > 0) return;
   hudWait = 0.06;
