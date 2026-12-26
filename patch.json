@@ -1,0 +1,20 @@
+{
+  "project": "alhwyn/grandpas-ranch",
+  "version": "0.1.0",
+  "channel": "private",
+  "files": "dist",
+  "recipe": {
+    "credits": [
+      {
+        "files": "assets/**",
+        "license": "CC-BY-4.0",
+        "author": "Oculus VR, LLC (Oculus Audio Pack 01)"
+      },
+      {
+        "files": "assets/**",
+        "license": "CC0-1.0",
+        "author": "Meta Open Sound, Kenney and others (guitar and sound recordings)"
+      }
+    ]
+  }
+}

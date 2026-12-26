@@ -47,3 +47,9 @@ It opens one bed at a time: `BEDS` and `BED_PRICES` in `src/economy.js`. `turned
 ## Working by hand, and what takes over
 
 Every job is done by holding the button until the ring is full: `WORK` in `src/economy.js` has the seconds, `TOOLS` the three steps for picking, planting and watering (faster, then wider, then by itself). `work()` and `labor()` in `src/main.js` run it, and each bed's `hole`, `pull` and `damp` in `src/garden.js` show how far it has got, for you, the helpers and the robots alike. The tools, the sprout and the soil are modeled by `art/tools.py`, the gloves by `art/hands.py`.
+
+## On Patch
+
+- `patch.json` names the project (alhwyn/grandpas-ranch), the version and the channel. For a new version: raise `version`, `npm run build`, `pch check dist`, then `pch publish`. Channel `private` is for trying it; `public` puts it out for everyone and cannot be deleted afterwards
+- `public/share.jpg` is the picture for shared links, `art/covers` the covers on Patch; `node test/cover.mjs <folder>` takes all three from the opening
+- `public/CREDITS.md` ships with the game and has to stay
