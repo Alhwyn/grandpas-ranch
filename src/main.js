@@ -4,6 +4,7 @@ import './style.css';
 import * as THREE from 'three';
 import { pathDistance, STAND, TRUCK, MAILBOX, HILL, TREE, NEST, CART, FIELDS, FARMS, LANDS, CLUMPS, clumpAt, plotX, plotY, plotZ, plotField, height } from './place.js';
 import { Neighbors } from './neighbors.js';
+import { TIPS } from './tips.js';
 import { CROPS, BASIC, RARITY, isFruit, bears, choices, JOBS, PARTS, ROBOTS, FOLK, SHOPS, DISHES, TODAY, STAND as MARKUP, fill, brew, nextToday, ANIMALS, EGGS, note, count, stamps, has, turnedUp, bedPrice, BEDS, STAND_PRICE, VALLEY, LUCK, RUN, newGame, supply, WORK, TOOLS, skill, span, width, alone, crew as hasCrew, ready, pace, freed, BILL, WAKES, progress, carryOver, offers, advise, buy, worth, short, times, special, look as looks, MARKS, RARE_MARKS } from './economy.js';
 import { DEMAND, RECEIPT, HOME, due, started as called } from './bill.js';
 import { Story } from './intro.js';
@@ -24,7 +25,7 @@ import { Pets, petName } from './pets.js';
 import { fur } from './beast.js';
 import { Book } from './book.js';
 import { Kitchen } from './kitchen.js';
-import { newWish, fits, wishText, wishStory } from './wishes.js';
+import { newWish, fits, wishText } from './wishes.js';
 import { items, light, cropMesh, cropMaterial } from './produce.js';
 import { Pace } from './pace.js';
 import { CRATES, Person, coin } from './ranch.js';
@@ -229,8 +230,19 @@ function toast(text, kind = '', seconds = 4.2) {
   line.className = kind;
   line.style.animationDuration = `${seconds}s`;
   $('#toasts').append(line);
-  while ($('#toasts').children.length > 3) $('#toasts').firstChild.remove();
+  while ($('#toasts').children.length > 1) $('#toasts').firstChild.remove(); // never a pile
   setTimeout(() => line.remove(), seconds * 1000);
+}
+
+// Something new to know. It goes in the book, and on a short note once, unless there was a note just before.
+const NOTE_GAP = 90;
+let lastNote = -Infinity;
+function learn(id) {
+  game.told[id] ??= 0;
+  if (game.told[id] || !TIPS[id].note || !playing || learning(game) || game.time - lastNote < NOTE_GAP) return;
+  game.told[id] = 1;
+  lastNote = game.time;
+  toast(TIPS[id].note);
 }
 
 function shout(big, small) {
@@ -380,8 +392,6 @@ const visitors = new Visitors(scene, game, stock, {
     if (lucky) bits.burst(person.position.x, 2, person.position.z, 14, { color: colors.gold, size: 0.05, speed: 4, lift: 1.4, float: 0.5 });
   },
   invited(from, friend) {
-    if (near(STAND, 40) && game.known < 40) toast(`${nameOf(from)} told ${nameOf(friend)} about your stand`, 'friend');
-    if (game.known === VALLEY) toast('Everyone in the valley knows your stand', 'gold');
   },
 });
 
@@ -453,7 +463,6 @@ const neighbors = new Neighbors(scene, game, garden, {
     const [x, z] = LANDS[i];
     for (let k = 0; k < 9; k++) puffs.burst(x + (k % 3 - 1) * 2.4, height(x, z) + 0.3, z + (Math.floor(k / 3) - 1) * 2.4, 3, { color: colors.dust, size: 0.5, speed: 3, lift: 0.8, float: 0.93, span: 1.2 });
     sound.home();
-    toast(`${FARMS[i].name}'s field is yours to plant too: 16 more beds`, 'gold', 7);
     save();
   },
 });
@@ -490,7 +499,7 @@ function leave(person) {
 }
 const folk = new Folk(scene, game, {
   speak,
-  came(one) { toast(`${one.name} has heard about your ranch and would like to work here`, 'gold', 9); sound.page(); },
+  came() { learn('folk'); },
   rang() { sound.bell(); },
 });
 const kitchen = new Kitchen(scene, game, world.stand, {
@@ -498,10 +507,10 @@ const kitchen = new Kitchen(scene, game, world.stand, {
   done(dish) {
     const { name } = DISHES.find((d) => d.id === dish.id);
     count(game);
-    if (game.cooked[dish.id] === 1) toast(`New dish: ${name}! The drone is taking it to the stand`, 'gold', 6);
+    learn('dish');
     near(POT, 16, () => sound.till());
     puffs.burst(POT.x, POT.y + 1.6, POT.z, 5, { color: colors.smoke, size: 0.4, speed: 2, lift: 1.4, float: 0.95, span: 1 });
-    if (game.today === dish.id && ++game.fancy >= 3) { nextToday(game); toast(`Dish of the day: ${DISHES.find((d) => d.id === game.today).name}. It pays ${TODAY} times as much`, 'friend', 6); }
+    if (game.today === dish.id && ++game.fancy >= 3) nextToday(game);
   },
   landed: () => near(STAND, 14, () => sound.plop()),
 });
@@ -539,7 +548,7 @@ const pets = new Pets(scene, game, garden, {
     count(game);
     sound.home();
     sound.call(id);
-    toast(`It is a ${kind}! This is ${name}. ${about}`, 'gold', 10);
+    toast(`This is ${name}, a ${kind}. ${about}`, '', 5);
   },
   water: (i) => team.on.water(i),
   grow(pet, i) { bits.burst(plotX(i), plotY(i) + 0.7, plotZ(i), 8, { color: colors.leaf, size: 0.045, speed: 2.6, lift: 1.5, float: 0.4 }); },
@@ -560,7 +569,6 @@ const pets = new Pets(scene, game, garden, {
     const { id, name } = CROPS[crop];
     game.bag[id] = (game.bag[id] ?? 0) + 1;
     bits.burst(pet.position.x, 0.2, pet.position.z, 9, { color: colors.soil, size: 0.05, speed: 3, lift: 1.2 });
-    toast(`${petName(pet.who)} scratched up a ${name.toLowerCase()} seed`, 'friend');
   },
   // Everyone looks up, and gets on with it.
   crow(pet) {
@@ -568,7 +576,6 @@ const pets = new Pets(scene, game, garden, {
     if (!team.workers.length) return;
     crowed = 30;
     for (const w of team.workers) puffs.burst(w.position.x, w.position.y + 2, w.position.z, 2, { color: colors.gold, size: 0.16, speed: 1.2, lift: 1.4, float: 0.95, span: 0.7 });
-    if (near(pet.position, 30)) toast(`${petName('rooster')} crows, and everyone works twice as fast`, 'friend', 4);
   },
   fetch(pet) {
     if (near(pet.position, 40)) sound.call('dog');
@@ -588,11 +595,8 @@ const crowd = new Crowd(scene);
 const cart = new SeedCart(scene, game, firm, {
   fresh(kinds) {
     if (!kinds.length || flight) return;
-    const best = kinds.reduce((a, b) => (b.rare >= a.rare ? b : a));
-    if (game.cart.visits === 1) { toast('A seed cart has stopped by the path. It sells fruit seeds, a few at a time.', 'gold', 9); sound.page(); return; }
-    if (best.rare < 2 && !near(CART, 14)) return;
-    toast(best.rare > 2 ? `${best.name} at the seed cart! That is a rare one` : `New at the seed cart: ${kinds.map((kind) => kind.name.toLowerCase()).join(', ')}`, best.rare > 2 ? 'gold' : 'friend', 6);
-    sound.page();
+    learn('cart');
+    if (near(CART, 14)) sound.page();
   },
 });
 const sprinklers = new Sprinklers(scene, game, {
@@ -628,16 +632,13 @@ function say(text, id) {
 // Something new for the collection book. The very first ones only fill it quietly.
 function stamped(item, fresh) {
   const best = fresh.at(-1);
-  if (stamps(game) === 3) toast(`Your collection book has its first stamps. ${{ keyboard: 'B', pad: 'View', touch: 'Shop, then Book' }[input.device]} opens it.`, 'gold', 8);
-  else if (best.bit > 2) { toast(`New in the book: ${best.name.toLowerCase()} ${CROPS[item.crop].name.toLowerCase()}. All you sell is worth 1% more`, 'friend', 4); sound.ice(); }
+  learn('book');
+  if (best.bit > 2) sound.ice();
 }
 function gather(i) {
   const item = garden.pick(i);
   const { id } = CROPS[item.crop];
-  if (isFruit(item.crop) && !game.grown.includes(id)) {
-    game.grown.push(id);
-    toast(`Your first ${CROPS[item.crop].name.toLowerCase()}! People will start asking for them`, 'gold', 6);
-  }
+  if (isFruit(item.crop) && !game.grown.includes(id)) game.grown.push(id);
   game.picked++;
   const fresh = note(game, item);
   if (fresh.length) stamped(item, fresh);
@@ -922,7 +923,7 @@ function sow(i) {
   seen.planted++;
   bits.burst(plotX(i), plotY(i) + 0.25, plotZ(i), 7, { color: colors.soil, size: 0.05, speed: 3.2, lift: 1.1 });
   // Back to the usual seed after the last of a kind.
-  if (isFruit(game.seed) && !game.bag[crop.id]) { toast(`That was your last ${crop.name.toLowerCase()} seed`, '', 3); game.seed = game.plain; }
+  if (isFruit(game.seed) && !game.bag[crop.id]) { game.seed = game.plain; }
   return true;
 }
 
@@ -1036,8 +1037,7 @@ function dig(index) {
   bits.burst(x, 0.15, z, 20, { color: colors.soil, size: 0.07, speed: 4, lift: 1.4, spread: 0.8 });
   bits.burst(x, 0.2, z, 10, { color: colors.leaf, size: 0.05, speed: 3.4, lift: 1.3, float: 0.4, spread: 0.8 });
   puffs.burst(x, 0.1, z, 5, { color: colors.dust, size: 0.16, speed: 2.2, lift: 0.7, float: 0.93, span: 0.8 });
-  if (game.beds === 4) { toast('A letter from grandpa is in the mailbox', 'gold', 8); sound.page(); }
-  if (garden.next < 0) toast('That is the whole field. You can clear another one now', 'friend', 6);
+  if (game.beds === 4) { learn('letter'); sound.page(); }
   save();
 }
 
@@ -1194,7 +1194,7 @@ function wishing(dt) {
   wishWait -= dt;
   if (wishWait > 0) return;
   game.wish = newWish(game, [...new Set(garden.plots.filter((plot) => plot.left > 3 && isFruit(plot.crop)).map((plot) => plot.crop))]);
-  toast(wishStory(game.wish), 'friend', 9);
+  learn('wish');
   sound.page();
 }
 
@@ -1206,7 +1206,7 @@ function crowds(dt) {
   crowdWait = (110 + Math.random() * 80) * (has(game, 'crier') ? 0.5 : 1);
   const many = Math.min(12, 5 + Math.floor(game.known / 8));
   visitors.crowd(many);
-  toast(`${many} hungry people are coming down the road. Fill the stand!`, 'friend', 6);
+  learn('crowd');
   sound.till();
 }
 
@@ -1245,29 +1245,24 @@ function shopFor(id) {
   if (id === 'stand') {
     showStand();
     for (let i = 0; i < 5; i++) puffs.burst(STAND.x, 0.6, STAND.z - 2.4 + i * 1.2, 6, { color: colors.dust, size: 0.5, speed: 4, lift: 0.8, float: 0.93, span: 1.1 });
-    toast('The stand is open. Three neighbors are curious already.', 'friend');
   }
   if (isFruit(CROPS.findIndex((crop) => crop.id === id))) cart.draw();
   if (id === 'tractor') {
     const { x, z } = tractor.model.position;
     for (let i = 0; i < 8; i++) puffs.burst(x + Math.cos(i) * 1.2, 0.4, z + Math.sin(i) * 1.2, 2, { color: colors.dust, size: 0.55, speed: 3, lift: 0.8, float: 0.93, span: 1.2 });
-    toast('Your tractor is by the path. Climb on and drive over the fields', 'gold', 7);
   }
   if (id === 'shop') {
     showStand();
     for (let i = 0; i < 9; i++) puffs.burst(STAND.x + 0.6, 0.8 + (i % 3), STAND.z - 6 + i * 1.5, 5, { color: colors.dust, size: 0.7, speed: 4, lift: 0.8, float: 0.93, span: 1.3 });
-    toast(`${SHOPS[game.shop - 1].name}: ${['two', 'three', 'four'][game.shop - 1]} people at once now`, 'gold', 6);
   }
-  if (FOLK.some((one) => one.id === id)) { folk.sync(true); const one = folk.all.find((p) => p.who === id); one.cheer = 2; folk.talk(one); toast(`${FOLK.find((f) => f.id === id).name.split(',')[0]} works for you now`, 'gold', 6); }
-  if (EGGS.some((egg) => egg.id === id)) toast('The egg is in the nest by the barn. It is already moving', 'gold', 7);
+  if (FOLK.some((one) => one.id === id)) { folk.sync(true); const one = folk.all.find((p) => p.who === id); one.cheer = 2; folk.talk(one); }
   if (id === 'barn') { shot = { time: 0, barn: game.barn }; if (!playing) play(); }
-  if (id === 'robot') { robots.sync(); toast(`${ROBOTS.who[game.robots - 1]} is rolling out of the ${game.barn > 1 ? 'factory' : 'workshop'}`, 'gold', 6); }
-  if (id === 'sprinkler') toast(`A sprinkler looks after field ${game.machines.sprinkler} now`, 'friend');
+  if (id === 'robot') robots.sync();
   if (id === 'field') {
     const [x, z] = FIELDS[game.fields - 1];
     for (let i = 0; i < 9; i++) puffs.burst(x + (i % 3 - 1) * 2.4, 0.3, z + (Math.floor(i / 3) - 1) * 2.4, 3, { color: colors.dust, size: 0.5, speed: 3, lift: 0.8, float: 0.93, span: 1.2 });
   }
-  if (mail(game) > 0 && unread() >= 0 && game.parts === parts) toast('A letter from grandpa is in the mailbox', 'gold');
+  if (mail(game) > 0 && unread() >= 0 && game.parts === parts) learn('letter');
   team.sync();
   save();
   return true;
@@ -1301,7 +1296,7 @@ function letter(i) {
 function openBill() {
   sound.page();
   sound.read('bill-1');
-  paper(DEMAND.title, DEMAND.text, [[DEMAND.answer, () => { sound.read(null); game.debt.heard = 1; toast('The five farms around you are still asleep. They wake up as your ranch earns more', 'friend', 11); save(); play(); }]]);
+  paper(DEMAND.title, DEMAND.text, [[DEMAND.answer, () => { sound.read(null); game.debt.heard = 1; save(); play(); }]]);
 }
 
 // The whole billion at once. What follows is in `paid`.
@@ -1598,15 +1593,8 @@ function land() {
 
 // ---- Weather ----
 
-const NEWS = {
-  rain: ['Rain! Ripe crops left out in it get wet, and may turn golden.', 'friend'],
-  bow: ['A rainbow! Golden crops left out may turn rainbow.', 'gold'],
-  snow: ['Snow! Ripe crops get chilled. A wet one freezes solid and sells for four times as much.', 'friend'],
-  storm: ['A thunderstorm! Whatever the lightning hits is shocked: nine times the price.', 'gold'],
-  stars: ['Falling stars! A crop hit by one turns starlit: fourteen times the price.', 'gold'],
-};
 const weather = new Weather(scene, game, garden, world, {
-  change(kind) { toast(...NEWS[kind], 7); if (kind === 'stars') sound.lucky(1); },
+  change(kind) { learn(kind); if (kind === 'stars') sound.lucky(1); },
   struck(x, z) {
     const far = Math.hypot(player.position.x - x, player.position.z - z);
     sound.thunder(far);
@@ -1734,10 +1722,25 @@ function openBook() {
   sound.page();
   if (game.picked) for (const [i, { id }] of CROPS.entries()) if (game.book[id] && !game.book[CROPS[book.open]?.id]) book.open = i;
   book.fill(() => { sound.page(); album.refocus(); });
+  showTips(false);
   album.show();
 }
 $('#open-book').addEventListener('click', openBook);
 $('#close-album').addEventListener('click', play);
+// What you have come across so far, in place of the pages with crops.
+function showTips(on) {
+  $('#spread').hidden = $('#worth-more').hidden = on;
+  $('#tips').hidden = !on;
+  $('#open-tips').textContent = on ? 'Crops' : 'Tips';
+  const known = Object.keys(TIPS).filter((id) => id in game.told);
+  $('#tips').replaceChildren(...known.map((id) => {
+    const tip = document.createElement('div');
+    tip.append(Object.assign(document.createElement('strong'), { textContent: TIPS[id].name }), Object.assign(document.createElement('p'), { textContent: TIPS[id].text }));
+    return tip;
+  }));
+  if (!known.length) $('#tips').textContent = 'Nothing yet. What you find out about the ranch is kept here.';
+}
+$('#open-tips').addEventListener('click', () => { sound.page(); showTips($('#tips').hidden); });
 $('#open-story').addEventListener('click', () => tellStory(openBook));
 $('#tell').addEventListener('click', () => tellStory(showMenu));
 
@@ -1888,7 +1891,6 @@ function restart() {
   garden.dug.fill(0);
   task = prize = null;
   pouch.length = 0;
-  known_ = null;
   team.clear();
   robots.clear();
   folk.clear();
@@ -2043,15 +2045,6 @@ function spotInField(at) {
   const find = (test) => open.find((i) => test(garden.plots[i], garden.state(i)));
   return find((_, state) => state === RIPE) ?? (at === 'next' && basket.length ? 'truck' : undefined) ?? find((_, state) => state === EMPTY) ?? find((plot) => watering() && !plot.wet) ?? open[0];
 }
-// Tells of a new page in the catalogue the moment there is one.
-let known_ = null;
-function newPages() {
-  const now = pages();
-  const added = known_ ? now.filter((id) => !known_.includes(id) && !['seeds', 'ranch', 'cart', 'kitchen'].includes(id)) : [];
-  known_ = now;
-  if (!learning(game)) for (const id of added) toast(`New in the catalogue: ${{ tools: 'better tools, press Q to look', machines: 'machines for the barn', help: 'people to hire', animals: 'eggs for the nest', balloon: 'grandpa\'s balloon' }[id]}`, 'gold', 7);
-}
-
 let centered = null; // the seed that the row of seeds has slid to
 // What a job looks like, for the tag at the bottom.
 function pictureOf({ kind, index }) {
@@ -2163,7 +2156,6 @@ function hud(dt) {
   const shopping = turnedUp(game, 'tools');
   $('#can').hidden = !tip || tip.price > game.money || next.money || !shopping;
   $('#touch .shop').hidden = !shopping;
-  newPages();
   const owing = called(game) && !freed(game);
   $('#debt').hidden = !owing;
   if (owing) {
@@ -2368,7 +2360,8 @@ function simulate(dt) {
   }, lucky(i, plot) {
     bits.burst(plotX(i), plotY(i) + 1, plotZ(i), 16, { color: plot.luck === 2 ? colors.bow : colors.gold, size: 0.05, speed: 3.4, lift: 1.5, float: 0.55, span: 1.1 });
     if (near({ x: plotX(i), z: plotZ(i) }, 25)) sound.lucky(0);
-    if (!seen.gold) { seen.gold = 1; toast('A golden crop! Grow three more of its kind around it, let all four get full grown, and they join into a giant.', 'gold', 12); }
+    seen.gold = 1;
+    learn('gold');
   }, marked(i, plot) {
     bits.burst(plotX(i), plotY(i) + 0.9, plotZ(i), 5, { color: colors.water, size: 0.035, speed: 2, lift: 1, float: 0.4 });
     if (plot.marks & MARKS.frozen.bit) { announce(i); if (near({ x: plotX(i), z: plotZ(i) }, 25)) sound.ice(); }
@@ -2378,7 +2371,6 @@ function simulate(dt) {
     const [x, z] = garden.center(i);
     bits.burst(x, 1, z, 34, { color: colors.gold, size: 0.07, speed: 5, lift: 1.7, float: 0.5, span: 1.4, spread: 1.2 });
     if (near({ x, z }, 40)) sound.giant();
-    if (game.giants < 6) toast(`A giant ${CROPS[garden.plots[i].crop].name.toLowerCase()} is waiting for you in the field`, 'gold', 6);
   } });
   magic(dt);
   wishing(dt);
@@ -2419,7 +2411,7 @@ function watch(dt) {
   camera.position.set(farm.x + Math.sin(a) * r, base + 18 - shot.time * 0.5, farm.z + Math.cos(a) * r);
   camera.lookAt(farm.x, base + 1, farm.z - 3);
   aimed = null;
-  if (shot.time > 7 || (shot.time > 1.5 && input.pressed('use'))) { shot = null; wait = 0.4; $('#sky').classList.remove('on'); toast(`${FARMS[game.debt.won - 1].name} shares some seed: everything grows a little faster`, 'gold', 6); }
+  if (shot.time > 7 || (shot.time > 1.5 && input.pressed('use'))) { shot = null; wait = 0.4; $('#sky').classList.remove('on'); }
 }
 
 // The barn changes in a cloud of dust while you look on, and the first robot rolls out.
@@ -2565,6 +2557,7 @@ if (saved) {
   if (!saved.game.tools && game.stand) game.tools = { glove: 1, sow: 1, pour: 1 }; // from before there were any
   game.tools = { ...newGame().tools, ...game.tools };
   Object.assign(seen, saved.seen);
+  if (!saved.game.told && game.stand) game.told = { letter: 1, book: 1, cart: 1, gold: 1, crowd: 1, wish: 1, folk: 1 }; // from when there were many notes
   if (saved.game.guide === undefined) game.step = 0; // the missions have changed since. The ones already done are passed over.
   basket.push(...saved.basket);
   saved.stock.forEach((list, i) => stock[i].push(...list));
@@ -2586,8 +2579,7 @@ if (saved) {
     player.position.set(saved.player.x, height(saved.player.x, saved.player.z), saved.player.z);
     player.yaw = saved.player.yaw;
   }
-  const ripened = garden.skip(Math.max(0, (Date.now() - saved.at) / 1000));
-  if (ripened > 3) toast(`${ripened} crops ripened while you were away`, 'friend');
+  garden.skip(Math.max(0, (Date.now() - saved.at) / 1000));
 }
 if (!Object.keys(game.book).length) for (const id of game.grown) game.book[id] = 1; // ranches from before the book
 count(game);

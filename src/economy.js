@@ -275,6 +275,7 @@ export const newGame = () => ({
   skies: [], // the kinds of weather that have come, the latest last
   bag: {}, grown: [], fruited: 0, plain: 0, cart: { left: 0, visits: 0, goods: [], missed: {} },
   read: [], flown: false, step: 0, guide: 2,
+  told: {}, // the TIPS that have come up, 1 once a note has told of it
   ripened: 0, full: 0, giants: 0, bestRun: 0, wishes: 0, wish: null,
   woke: false, // whether grandpa's last seed is in the ground
   // `won` farms are awake, `heard` once the bill has been read, `done` once the bill is paid.
