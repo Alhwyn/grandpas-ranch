@@ -6,6 +6,8 @@ const files = import.meta.glob('./sound/*.mp3', { query: '?url', import: 'defaul
 const voices = import.meta.glob('./voice/*.mp3', { query: '?url', import: 'default', eager: true });
 export { default as wordTimes } from './voice/times.json';
 const LOOPS = ['day', 'rain', 'snow'];
+// How loud each thing in the story is.
+const TOLD = { chuckle: 0.55, blossom: 0.8, sign: 0.45, drain: 0.5, cups: 0.6, letter: 0.7, ember: 0.45, falling: 0.9, maw: 0.7, inhale: 0.5, gulp: 0.8, burp: 0.75 };
 const EDGE = 0.1; // seconds at each end of a loop that are only there to spare its seam
 const any = (list) => list[Math.floor(Math.random() * list.length)];
 
@@ -36,7 +38,7 @@ export class Sound {
     for (const [path, url] of Object.entries(files)) {
       const name = path.match(/([^/]+)\.mp3$/)[1];
       bytes(url).then((data) => this.context.decodeAudioData(data)).then((take) => {
-        if (LOOPS.includes(name)) this.#loop(name, take);
+        if (LOOPS.includes(name) || name.startsWith('tale-')) this.#loop(name, take);
         else (this.#takes[name.replace(/-\d+$/, '')] ??= []).push(take);
       }).catch((error) => console.warn(`No sound for ${name}`, error));
     }
@@ -47,7 +49,8 @@ export class Sound {
     const source = new AudioBufferSourceNode(this.context, { buffer, loop: true, loopStart: EDGE, loopEnd: buffer.duration - EDGE });
     source.connect(gain).connect(this.master);
     source.start();
-    if (name === 'day') gain.gain.setTargetAtTime(0.5, this.context.currentTime, 1.5);
+    if (name === 'day' && !this.told) gain.gain.setTargetAtTime(0.5, this.context.currentTime, 1.5);
+    if (name === `tale-${this.told}`) this.scene(this.told); // the story began before it was ready
   }
 
   suspend() { this.context?.suspend().catch(() => {}); }
@@ -110,9 +113,31 @@ export class Sound {
     source.connect(fade).connect(this.master);
     source.start(this.context.currentTime + 0.2);
     this.tunes.gain.setTargetAtTime(settings.music * 0.3, this.context.currentTime, 0.4);
-    source.onended = () => { if (turn === this.turn) { this.reading = null; this.tunes.gain.setTargetAtTime(settings.music, this.context.currentTime, 0.8); } };
+    source.onended = () => { if (turn === this.turn) { this.reading = null; this.tunes.gain.setTargetAtTime(settings.music, this.context.currentTime, 0.8); this.#under(); } };
     this.reading = { source, fade };
+    this.#under();
   }
+  // The sound of a place in the story, under the voice. One melts into the next; null brings back the ranch.
+  scene(name) {
+    this.place = name ? this[`tale-${name}`] : null;
+    if (!this.context) return;
+    const now = this.context.currentTime;
+    for (const [id, loop] of Object.entries(this)) if (id.startsWith('tale-') && loop !== this.place) loop.gain.setTargetAtTime(0, now, 0.55);
+    this.day?.gain.setTargetAtTime(name ? 0 : 0.5, now, 0.6);
+    this.told = name;
+    this.#under();
+  }
+  #under() { this.place?.gain.setTargetAtTime(this.reading ? 0.36 : 0.62, this.context.currentTime, this.reading ? 0.3 : 0.9); }
+  // One thing that happens in the story. `or` is played if there is no recording of it.
+  tale(name, or) {
+    if (!this.#takes[name]) return or?.();
+    if (name !== 'inhale') return this.play(name, { volume: TOLD[name], vary: 0.02 });
+    // This one lasts until `breathed`.
+    const breath = this.breath = new GainNode(this.context, { gain: 1 });
+    breath.connect(this.master);
+    this.play(name, { volume: TOLD.inhale, vary: 0, to: breath });
+  }
+  breathed() { this.breath?.gain.setTargetAtTime(0, this.context.currentTime, 0.08); }
   // Quiets the guitar while something loud goes on.
   hush(quiet) { this.tunes?.gain.setTargetAtTime(quiet ? 0 : settings.music, this.context.currentTime, 0.35); }
   step(path) { this.play(path ? 'path' : 'step', { volume: 0.42, vary: 0.1 }); }
@@ -122,7 +147,7 @@ export class Sound {
   raining(amount) {
     if (!this.rain) return;
     this.rain.gain.setTargetAtTime(amount * 0.9, this.context.currentTime, 0.8);
-    this.day?.gain.setTargetAtTime(0.5 * (1 - Math.min(1, amount) * 0.7), this.context.currentTime, 2);
+    if (!this.told) this.day?.gain.setTargetAtTime(0.5 * (1 - Math.min(1, amount) * 0.7), this.context.currentTime, 2);
   }
   snowing(amount) { this.snow?.gain.setTargetAtTime(amount * 0.8, this.context.currentTime, 1.5); }
   // Louder and sooner the closer it hit.

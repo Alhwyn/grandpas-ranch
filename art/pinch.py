@@ -64,6 +64,12 @@ def head():
     things = [finish(surface('head', face, (-0.36, 1.00, -0.29), (0.36, 1.74, 0.43), 0.0080, 8500), skin_color, 0.46, 0.18, 0.18)]
     # No smile, and no frown. Nothing.
     things.append(wire([(-0.088 + 0.0176 * i, 1.297 - 0.020 * abs((i - 5) / 5) ** 2.2, 0.232 - 0.020 * ((i - 5) / 5) ** 2) for i in range(11)], 0.0065, '#3f1826', 0.3, 6))
+    return things + trim()
+
+
+def trim():
+    """His eyelids and his monocle."""
+    things = []
     for s in (-1, 1):
         x, y, z = s * EYE[0], EYE[1], EYE[2]
         for top, cut in ((True, 0.20), (False, -0.52)):
@@ -119,23 +125,66 @@ def eyes(cold):
     return things
 
 
-def maw():
-    """How wide he can open it, when there is something to take. It sits over the mouth and opens downwards from (0, 1.30)."""
-    def rim(k, r):
-        return [(math.sin(a) * 0.150 * k, 1.205 + math.cos(a) * 0.098 * k, 0.262 - 0.055 * math.sin(a) ** 2 - (0.05 if math.cos(a) < 0 else 0.0) * math.cos(a) ** 2 + r) for a in np.linspace(0, TAU, 44, endpoint=False)]
-    things = [wire(rim(1, 0), 0.021, lambda p, n: mix(SKIN, FLUSH, 0.75), 0.6, 9, True)]
-    hole = rim(1, 0.004)
-    verts = [(0, 1.205, 0.246)] + [tuple(np.array(hole[i]) * (0.5, 1, 1) + (0, (1.205 - hole[i][1]) * 0.5, -0.003)) for i in range(44)] + hole
-    faces = [(0, 1 + i, 1 + (i + 1) % 44) for i in range(44)] + [(1 + i, 45 + i, 45 + (i + 1) % 44, 1 + (i + 1) % 44) for i in range(44)]
-    dark = make('hole', verts, faces)
-    if sum(p.normal.z for p in dark.data.polygons) < 0: dark.data.flip_normals()
-    things.append(finish(dark, lambda p, n: mix(linear('#12040c'), linear('#5a1526'), step(0.03, 0.15, math.hypot(p[0], (p[1] - 1.205) * 1.5))), 0.4))
-    things.append(ball((0, 1.142, 0.246), 0.062, '#b8465a', 0.75, 18, (1.25, 0.52, 0.42)))
-    for i in range(6):
-        x = (i - 2.5) * 0.040
-        top = 1.205 + 0.098 * math.sqrt(max(0, 1 - (x / 0.150) ** 2))
-        things.append(ball((x, top - 0.024, 0.262 - 0.055 * (x / 0.15) ** 2), 0.022, GOLD if i == 3 else '#f3ead2', 0.95 if i == 3 else 0.85, 12, (0.88, 1.25, 0.5)))
-    return things
+def gape():
+    """His head with the mouth wide open: a jaw that hangs to his chest, two rows of teeth, and the dark behind them.
+
+    The game folds everything under y = 1.275 back up to shut it (see `gape` in src/intro.js)."""
+    lerp = lambda a, b, t: a + (b - a) * t
+    # The lips, from the top (0) round and back.
+    def rim(a, k=1.0, deep=0.0):
+        up = 0.5 + 0.5 * math.cos(a)
+        wide = 0.226 + 0.022 * (1 - up)
+        x = wide * k * math.copysign(abs(math.sin(a)) ** 0.8, math.sin(a))
+        return (x, 1.092 + 0.172 * k * math.cos(a), lerp(0.500, 0.262, up) - 0.085 * math.sin(a) ** 2 - deep)
+    loop = [rim(a) for a in np.linspace(0, TAU, 41)]
+    skull = blend(0.05, egg((0, 1.500, -0.015), (0.232, 0.205, 0.232)), egg((0, 1.360, 0.020), (0.255, 0.130, 0.205)))
+    # Cheeks pulled long, a jaw like a drawer, and the chins it pushes ahead of it.
+    face = blend(0.055, skull,
+        egg((0, 1.120, 0.030), (0.285, 0.300, 0.190)),
+        *both(lambda s: stroke([(s * 0.225, 1.350, 0.080), (s * 0.272, 1.180, 0.170), (s * 0.268, 1.010, 0.270), (s * 0.190, 0.890, 0.380)], [0.075, 0.068, 0.072, 0.085])),
+        egg((0, 0.900, 0.300), (0.265, 0.115, 0.235)))
+    face = blend(0.016, face, stroke([(-0.255, 0.900, 0.16), (-0.165, 0.815, 0.330), (0, 0.785, 0.400), (0.165, 0.815, 0.330), (0.255, 0.900, 0.16)], [0.056, 0.064, 0.068, 0.064, 0.056]))
+    inside = blend(0.05, egg((0, 1.100, 0.300), (0.214, 0.165, 0.235)), egg((0, 1.060, 0.420), (0.205, 0.130, 0.200)))
+    face = carve(0.020, face, inside)
+    face = blend(0.020, face, stroke(loop, 0.027))
+    # The upper face is the one he always wears.
+    face = blend(0.03, face, stroke([(-0.165, 1.560, 0.150), (-0.05, 1.520, 0.218), (0.05, 1.520, 0.218), (0.165, 1.560, 0.150)], 0.033))
+    face = carve(0.022, face, lambda p: np.minimum(*[egg((s * EYE[0], EYE[1], 0.255), (0.064, 0.046, 0.052))(p) for s in (-1, 1)]))
+    face = blend(0.022, face, stroke([(0, 1.500, 0.215), (0, 1.455, 0.275), (0, 1.408, 0.325)], [0.024, 0.038, 0.056]), *both(lambda s: egg((s * 0.044, 1.395, 0.290), (0.030, 0.026, 0.034))))
+    ear = lambda s: carve(0.012, egg((s * 0.268, 1.452, -0.020), (0.034, 0.074, 0.052)), egg((s * 0.300, 1.457, 0.003), (0.022, 0.048, 0.03)))
+    face = blend(0.015, face, *both(ear))
+    ring = np.array(loop)
+
+    def tone(p, n):
+        lip = float(np.min(np.linalg.norm(ring - p, axis=1)))
+        if float(inside(np.array(p))) < 0.016 and lip > 0.022:
+            depth = step(0.42, 0.10, p[2])
+            return mix(linear('#a8344a'), linear('#12030a'), min(1, depth * 1.15))
+        return mix(skin_color(p, n), linear('#8c2f42'), 0.85 * step(0.050, 0.026, lip))
+    things = [finish(surface('gape', face, (-0.40, 0.66, -0.29), (0.40, 1.74, 0.62), 0.0090, 12000), tone, 0.50, 0.14, 0.12)]
+    # Teeth: big, square, and not all his own.
+    gum = lambda top: stroke([rim(a, 0.90, 0.020) for a in (np.linspace(-1.15, 1.15, 15) if top else np.linspace(math.pi - 1.25, math.pi + 1.25, 15))], 0.024)
+    for top in (True, False):
+        things.append(finish(surface('gum', gum(top), (-0.27, 0.86, 0.08), (0.27, 1.32, 0.54), 0.0075, 1200), '#a52f48', 0.85))
+        count = 8 if top else 9
+        for i in range(count):
+            a = lerp(-1.02, 1.02, i / (count - 1)) if top else math.pi + lerp(-1.12, 1.12, i / (count - 1))
+            x, y, z = rim(a, 0.86, 0.012)
+            fang = top and i in (1, 6)
+            tall = (0.040 if top else 0.033) * (1.5 if fang else 1) * (1 + 0.10 * math.sin(i * 2.3 + top))
+            wide = 0.0245 * (0.92 if fang else 1)
+            gold = (top and i == 5) or (not top and i == 2)
+            lean = 0.10 * math.sin(i * 3.1)
+            y += (-0.75 if top else 0.75) * tall
+            tooth = stroke([(x, y + tall * 0.62, z), (x + lean * 0.02, y - tall * 0.62, z)], [wide, wide * (0.42 if fang else 0.92)] if top else [wide * 0.90, wide])
+            flat = lambda p, y=y, tall=tall, fang=fang: -soft(-tooth(p), -(np.abs(p[..., 1] - y) - tall * (1.5 if fang else 1.0)), 0.010)
+            things.append(finish(surface('tooth', flat, (x - 0.045, y - 0.105, z - 0.045), (x + 0.045, y + 0.105, z + 0.045), 0.0052, 260), GOLD if gold else (lambda p, n, y=y, up=1 if top else -1: mix(linear('#fff6df'), linear('#d3a860'), step(-0.01, 0.05, (p[1] - y) * up))), 0.97 if gold else 0.90))
+    # A tongue that has tasted everything, and at the back the thing that hangs there.
+    tongue = blend(0.03, stroke([(0, 1.000, 0.150), (0, 1.010, 0.280), (0, 0.985, 0.390), (0.006, 0.965, 0.455)], [0.085, 0.092, 0.086, 0.060]))
+    low = lambda p: tongue(p * (0.72, 1.25, 1) + (0, -0.250, 0)) * 0.8 + 0.010 * np.exp(-(p[..., 0] / 0.016) ** 2)
+    things.append(finish(surface('tongue', low, (-0.20, 0.86, 0.04), (0.20, 1.12, 0.56), 0.0085, 2200), lambda p, n: mix(linear('#e0566e'), linear('#6a1430'), step(0.40, 0.14, p[2])), 0.88, 0.25, 0.3))
+    things.append(ball((0, 1.165, 0.170), 0.024, '#c23a55', 0.9, 14, (0.8, 1.7, 0.8)))
+    return things + trim()
 
 
 def hair_color(p, n):
@@ -455,7 +504,7 @@ def desk():
 
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
-for name, build, reach, floor in (('pinch-body', lambda: head() + hair() + torso(), 0.14, None), ('pinch-cold', lambda: eyes(True), 0.04, None), ('pinch-warm', lambda: eyes(False), 0.04, None), ('pinch-maw', maw, 0.06, None), ('pinch-arm', sleeve, 0.08, None), ('pinch-leg', leg, 0.12, -0.62), ('pinch-hat', hat, 0.2, None), ('desk', desk, 0.22, 0.0)):
+for name, build, reach, floor in (('pinch-body', lambda: head() + hair() + torso(), 0.14, None), ('pinch-cold', lambda: eyes(True), 0.04, None), ('pinch-warm', lambda: eyes(False), 0.04, None), ('pinch-gape', lambda: gape() + hair(), 0.10, None), ('pinch-trunk', torso, 0.14, None), ('pinch-arm', sleeve, 0.08, None), ('pinch-leg', leg, 0.12, -0.62), ('pinch-hat', hat, 0.2, None), ('desk', desk, 0.22, 0.0)):
     if ONLY and name not in ONLY:
         continue
     things = build()

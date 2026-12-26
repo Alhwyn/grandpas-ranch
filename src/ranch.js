@@ -267,6 +267,8 @@ function parts(n, job) {
   if (job === 'taxman' || job === 'paid' || job === 'guest') { // Mr. Pinch, see art/pinch.py. Once he is paid there is somebody in there. A guest has taken his hat off.
     const both = (...names) => ['', '-far'].map((end) => join(names.map((name) => art[name + end])));
     set = { body: { taxman: both('pinch-body', 'pinch-cold', 'pinch-hat'), paid: both('pinch-body', 'pinch-warm', 'pinch-hat'), guest: both('pinch-body', 'pinch-warm') }[job], leg: both('pinch-leg'), arm: both('pinch-arm'), wide: 0.385, splay: 0.62 };
+  } else if (job === 'eater') { // The same Mr. Pinch without a head, for the book: his mouth opens, see `gape` in src/intro.js.
+    set = { body: art['pinch-trunk'], leg: art['pinch-leg'], arm: art['pinch-arm'], wide: 0.385, splay: 0.62 };
   } else if (SPECIAL[job]) {
     const { face, skin, eyes, hair: [style, hair], more, coat, legs, wear = 'coat' } = SPECIAL[job];
     const both = (list) => ['', '-far'].map((end) => join(list.map(([name, hex]) => piece(name, hex, end))));
@@ -351,7 +353,7 @@ export class Person extends THREE.Group {
       this.arms[1].add(load);
       this.load = this.carry = load;
     }
-    this.scale.setScalar((job === 'taxman' ? 1.24 : job === 'guest' ? 0.9 : job ? 1.04 : 0.9 + (n * 37 % 20) / 100) * (small(n) && !job ? 0.76 : 1));
+    this.scale.setScalar((job === 'taxman' || job === 'eater' ? 1.24 : job === 'guest' ? 0.9 : job ? 1.04 : 0.9 + (n * 37 % 20) / 100) * (small(n) && !job ? 0.76 : 1));
   }
 
   // Mr. Pinch, with the light back on behind his eyes.

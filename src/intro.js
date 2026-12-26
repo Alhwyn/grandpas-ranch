@@ -10,6 +10,7 @@ import { Person, balloon, basketShape, stand, windmill } from './ranch.js';
 import { Bits } from './effects.js';
 import { glow, lastSeed } from './tree.js';
 import { FARMS } from './place.js';
+import { Air } from './air.js';
 import letterPicture from './gui/letter.webp';
 import tagPicture from './gui/tag.webp';
 
@@ -21,6 +22,43 @@ const TOP = 0.56; // where the paper lies
 const TURN = 1.15; // seconds for a page
 const YOU = 5; // the number of a child in ranch.js
 const tone = (hex) => new THREE.Color(hex);
+
+const HUGE = 1.72;
+const NECK = 1.18; // where his head turns
+const LIP = 1.275; // his upper lip. Everything below it is jaw.
+
+// His head, modeled with the mouth wide open. Shut, the jaw is folded up under the lip.
+function gape() {
+  const open = art['pinch-gape'].clone().translate(0, -NECK, 0);
+  const shut = open.attributes.position.clone();
+  const turned = new THREE.Float32BufferAttribute(new Float32Array(shut.count * 3), 3);
+  const n = new THREE.Vector3();
+  for (let i = 0; i < shut.count; i++) {
+    const y = shut.getY(i) + NECK;
+    const below = max(0, LIP - y);
+    n.fromBufferAttribute(open.attributes.normal, i);
+    if (below) {
+      // The gap closes almost to nothing, and the chins stay as thick as they are.
+      const gap = min(below, 0.34);
+      shut.setY(i, LIP - gap * 0.05 - (below - gap) * 0.8 - NECK);
+      shut.setZ(i, shut.getZ(i) - gap * 0.72 * smooth(-0.02, 0.2, shut.getZ(i)));
+      n.y /= below < 0.34 ? 0.5 : 0.8;
+      n.normalize();
+    }
+    turned.setXYZ(i, n.x, n.y, n.z);
+  }
+  open.morphAttributes.position = [shut];
+  open.morphAttributes.normal = [turned];
+  const jaw = sculpture(open);
+  jaw.morphTargetInfluences = [1];
+  jaw.frustumCulled = false;
+  const rest = ['pinch-cold', 'pinch-hat'].map((name) => sculpture(art[name].clone().translate(0, -NECK, 0)));
+  const head = new THREE.Group();
+  head.add(jaw, ...rest);
+  head.position.y = NECK;
+  head.userData = { jaw, hat: rest[1] };
+  return head;
+}
 
 export class Story {
   playing = false;
@@ -78,6 +116,8 @@ export class Story {
     this.puffs = new Bits(scene, 90, new THREE.IcosahedronGeometry(1, 2), true);
     // Gold dust that hangs over the book the whole time.
     this.dust = Array.from({ length: 34 }, (_, i) => { const d = glow(0.12 + (i % 5) * 0.045, i % 3 ? '#ffcf70' : '#ffb0d8', 0.9); d.userData = { a: i * 2.4, r: 2.5 + (i * 37 % 60) / 9, y: 1.2 + (i * 53 % 50) / 9, s: 0.05 + (i % 7) * 0.014 }; scene.add(d); return d; });
+    this.air = new Air();
+    scene.add(this.air);
     this.leafy = leafMaterial(false);
     this.crop = cropMaterial(false);
     this.sheets = TALE.map(({ scene: name }) => this.#spread(name));
@@ -352,7 +392,8 @@ export class Story {
     this.fallen?.removeFromParent();
     this.fallen = null;
     this.book.rotation.set(0, 0, 0);
-    for (const sheet of this.sheets) { sheet.group.visible = false; sheet.time = 0; sheet.second = sheet.third = undefined; for (const f of sheet.fields ?? []) { f.luck.fill(0); f.pop.fill(0); } sheet.arc?.scale.setScalar(0.001); sheet.write?.(0); sheet.wrote = 0; sheet.laughed = sheet.bloomed = sheet.sighed = sheet.came = sheet.tied = false; if (sheet.grandpa) sheet.grandpa.wave = sheet.grandpa.cheer = 0; }
+    this.air.reset();
+    for (const sheet of this.sheets) { sheet.group.visible = false; sheet.time = 0; sheet.second = sheet.third = undefined; for (const f of sheet.fields ?? []) { f.luck.fill(0); f.pop.fill(0); } sheet.arc?.scale.setScalar(0.001); sheet.write?.(0); sheet.wrote = 0; sheet.laughed = sheet.bloomed = sheet.sighed = sheet.came = sheet.tied = sheet.signing = sheet.glowing = false; if (sheet.grandpa) sheet.grandpa.wave = sheet.grandpa.cheer = 0; }
     for (const holder of this.sheets.flatMap((s) => s.props)) { holder.rotation.x = 0; if (holder.userData.home) { holder.position.copy(holder.userData.home); holder.rotation.y = holder.userData.turn; holder.userData.gone = false; } }
     this.#next();
   }
@@ -384,23 +425,25 @@ export class Story {
 
   stop() {
     this.playing = false;
+    this.mood = null;
+    this.sound.scene(null);
     // Nothing of it is needed again unless somebody asks for the story.
     this.sun.shadow.map?.dispose();
     this.sun.shadow.map = null;
   }
 
+  high = 0; // how far the camera looks up at him
+
   #crash() {
     this.crash = { time: 0, hit: false };
+    this.sound.tale('falling');
     this.on.say('');
     const desk = sculpture(art.desk);
-    const pinch = new Person(1, 'taxman');
+    const pinch = new Person(1, 'eater');
     pinch.animate(0, 0);
-    pinch.position.set(0, 0, -1.3);
-    pinch.scale.setScalar(1.48); // as big as he felt
-    const maw = sculpture(art['pinch-maw']);
-    maw.position.y = 1.30;
-    maw.geometry = maw.geometry.clone().translate(0, -1.30, 0);
-    maw.scale.setScalar(0.001);
+    pinch.position.set(0, 0, -1.45);
+    pinch.scale.setScalar(HUGE); // as big as he felt
+    const maw = gape();
     pinch.top.add(maw);
     this.fallen = new THREE.Group();
     this.fallen.add(desk, pinch);
@@ -447,6 +490,12 @@ export class Story {
     this.sun.intensity = 3.3 - 2.45 * this.dusk;
     this.sun.color.set('#ffd9a0').lerp(tone('#9fb4ff'), this.dusk);
     this.fill.intensity = 1.15 - 0.35 * this.dusk;
+    this.fill.color.lerp(tone(this.crash?.hit ? '#d07a62' : '#8a7fd0'), min(1, dt * 3));
+    // The air, and the sound of the place, follow the page.
+    const mood = this.crash?.hit ? 'taken' : TALE[this.page]?.scene;
+    if (mood !== this.mood) { this.mood = mood; this.sound.scene(mood); }
+    this.air.update(this.time, dt, mood);
+    this.scene.fog.color.copy(this.air.sky.material.uniforms.low.value).multiplyScalar(0.8);
     this.#look(dt);
   }
 
@@ -545,7 +594,7 @@ export class Story {
     });
     if (second === undefined) return;
     flowers.spots.forEach(([x, z], k) => { if (time > second + 0.9 + k * 0.15 && !flowers.luck[k]) this.#turnTo(sheet, flowers, k, 2, x, z, '#c8a0ff', 2); });
-    if (!sheet.laughed) { sheet.laughed = true; this.sound.home(); }
+    if (!sheet.laughed && time > second + 4.5) { sheet.laughed = true; this.sound.tale('chuckle', () => this.sound.home()); }
     sheet.arc.scale.setScalar(max(0.001, spring((time - second - 0.2) / 0.9)));
     if (time - second < 4 && sheet.grandpa.cheer <= 0) sheet.grandpa.cheer = 0.9;
     if (time - second >= 4) { sheet.grandpa.cheer = 0; sheet.grandpa.wave = 1; }
@@ -560,7 +609,7 @@ export class Story {
   _bloom(sheet) {
     const { flower, bloom, second } = sheet;
     flower.visible = sheet.time > 0.9;
-    const time = second === undefined ? min(2.2, sheet.time) : sheet.time - second + 1.4;
+    const time = second === undefined ? min(2.2, sheet.time) : sheet.time - second - 1.0; // on the word
     // Dead and dark until then.
     flower.children[0].userData.light.visible = second !== undefined;
     flower.children[0].visible = time < 3.1;
@@ -572,13 +621,14 @@ export class Story {
     flower.children[2].visible = second !== undefined;
     if (time > 2.5 && !sheet.bloomed) {
       sheet.bloomed = true;
-      this.sound.lucky(2);
+      this.sound.tale('blossom', () => this.sound.lucky(2));
       for (const c of ['#ffd45e', '#ffb0c8', '#fff3c8']) this.bits.burst(flower.position.x, TOP + 2.2, flower.position.z, 26, { color: tone(c), size: 0.055, speed: 4.2, lift: 1.5, float: 0.6, span: 1.8 });
     }
   }
 
   _dry(sheet) {
     const { time, second, third } = sheet;
+    if (second !== undefined && time > second + 0.5 && !sheet.signing) { sheet.signing = true; this.sound.tale('sign'); }
     const upTo = second === undefined ? 0 : smooth(second + 0.5, second + 4.2, time) * 5;
     if (upTo !== sheet.wrote) { sheet.wrote = upTo; sheet.write(upTo); }
     if (third === undefined) return;
@@ -586,7 +636,7 @@ export class Story {
     const t = time - third;
     // It drains from the edges in, and reaches him last.
     Object.assign(this.wake, { x: -1.45, z: 0, grey: min(1, t * 2), reach: 17 * (1 - smooth(0.2, 3.2, t)) ** 1.4 - 1.2 * smooth(4, 5.2, t), ring: 0 });
-    if (!sheet.sighed) { sheet.sighed = true; this.sound.ice(); }
+    if (!sheet.sighed) { sheet.sighed = true; this.sound.tale('drain', () => this.sound.ice()); }
     sheet.five.forEach((one, i) => { one.wave = t > 0.6 + i * 0.15 && t < 3.4 ? 1 : 0; });
   }
 
@@ -600,11 +650,12 @@ export class Story {
     sheet.stars.forEach((g, i) => { g.material.opacity = smooth(0.6 + i * 0.03, 1.8 + i * 0.03, time) * (0.45 + 0.5 * sin(time * 1.4 + i * 2.3) ** 2); });
     sheet.sky.forEach((m) => { m.visible = time > 0.7; });
     // The cups come on the second line, one after the other in the light.
-    sheet.cups.visible = second !== undefined;
-    if (second !== undefined && !sheet.poured) { sheet.poured = true; this.sound.plop(); }
+    const set = second === undefined ? undefined : second + 2.0; // on the words "two cups"
+    sheet.cups.visible = time > set;
+    if (time > set && !sheet.poured) { sheet.poured = true; this.sound.tale('cups', () => this.sound.plop()); }
     if (second === undefined) sheet.poured = false;
-    sheet.cups.position.y = second === undefined ? 0 : 0.5 * (1 - spring((time - second) / 0.5));
-    sheet.steam.forEach((g, i) => { const u = (time * 0.35 + i * 0.5) % 1; g.visible = second !== undefined && !gone; g.position.y = 1.55 + u * 0.8; g.material.opacity = 0.32 * sin(u * PI) * lit; g.scale.setScalar(0.35 + u * 0.5); });
+    sheet.cups.position.y = time > set ? 0.5 * (1 - spring((time - set) / 0.5)) : 0;
+    sheet.steam.forEach((g, i) => { const u = (time * 0.35 + i * 0.5) % 1; g.visible = time > set && !gone; g.position.y = 1.55 + u * 0.8; g.material.opacity = 0.32 * sin(u * PI) * lit; g.scale.setScalar(0.35 + u * 0.5); });
     Object.assign(this.wake, { x: 0.4, z: -0.9, grey: 1, reach: 5.6 * (1 - gone) + 0.001, ring: 0 });
     // He folds down into the page, as paper does.
     const holder = sheet.grandpaHolder;
@@ -615,7 +666,7 @@ export class Story {
     letter.visible = third !== undefined && time > third + 1.5;
     if (!letter.visible) return;
     const fall = min(1, (time - third - 1.5) / 2.6);
-    if (!sheet.came) { sheet.came = true; this.sound.page(); }
+    if (!sheet.came) { sheet.came = true; this.sound.tale('letter', () => this.sound.page()); }
     letter.position.set(1.1 + sin(fall * 9) * 0.8 * (1 - fall), 6.2 - 3.9 * fall, 1.5);
     letter.rotation.set(-0.35 + sin(fall * 9 + 1) * 0.5 * (1 - fall), 0, cos(fall * 9) * 0.35 * (1 - fall) - 0.05);
   }
@@ -624,6 +675,7 @@ export class Story {
     const { time, seed, second, note } = sheet;
     note.visible = second !== undefined && !this.crash;
     if (note.visible) { note.scale.setScalar(max(0.001, spring((time - second) / 0.7))); note.rotation.z = 0.05 * sin(time * 1.7) + 0.03; if (!sheet.tied) { sheet.tied = true; this.sound.page(); } }
+    if (time > 0.9 && !sheet.glowing) { sheet.glowing = true; this.sound.tale('ember'); }
     seed.position.y = 0.16 + 0.1 * sin(time * 1.8);
     seed.rotation.y = time * 0.7;
     const big = 1 + 0.12 * sin(time * 3);
@@ -677,9 +729,7 @@ export class Story {
     if (t > 0.8 && !c.told) { c.told = true; this.on.say(TAKEN[0], 'taken-1'); }
     const open = smooth(FIRST - 0.4, FIRST, t) * smooth(last + 0.25, last, t);
     const mouth = this.spot ??= new THREE.Vector3();
-    maw.getWorldPosition(mouth);
-    mouth.y -= 0.35;
-    mouth.z += 0.8;
+    maw.localToWorld(mouth.set(0, 1.07 - NECK, 0.36));
     this.book.worldToLocal(mouth);
     mouth.y -= TOP;
     loot.forEach((holder, i) => {
@@ -704,31 +754,46 @@ export class Story {
       // Long and thin at the very end, as down a drain.
       const k = s * (1 - 0.93 * smooth(0.45, 1, u));
       holder.scale.set(k, k * (1 + 0.6 * smooth(0.5, 0.95, u)), k);
+      if (u > 0.82 && !holder.userData.gulped) { holder.userData.gulped = true; this.sound.tale('gulp', () => this.sound.plop()); }
       if (u < 1) return;
       holder.userData.gone = true;
       holder.visible = false;
       c.bite = 1;
       c.full = (c.full ?? 0) + 1;
-      this.sound.plop();
       this.bits.burst(mouth.x, mouth.y + TOP, mouth.z, 14, { color: tone(['#ff9a3c', '#ffd98a', '#e8503a'][i % 3]), size: 0.07, speed: 5, lift: 1.2, float: 0.4, span: 0.9 });
     });
     c.bite = max(0, (c.bite ?? 0) - dt * 3.2);
     const gulp = sin(c.bite * PI);
-    maw.scale.set(max(0.001, open * (1.3 - 0.45 * gulp)), max(0.001, open * (1.9 - 1.2 * gulp)), max(0.001, open));
+    // The jaw drops past where it should stop, shakes with the pull of air, and snaps at each bite.
+    const past = open < 1 ? 0 : 0.14 * sin((t - FIRST) * 9) * Math.exp(-(t - FIRST) * 3);
+    const burp = sin(min(1, max(0, (t - last - 0.55) / 0.75)) * PI);
+    const wide = open * (1 - 0.62 * gulp) + past + open * 0.025 * sin(t * 43) + 0.26 * burp;
+    const { jaw, hat } = maw.userData;
+    jaw.morphTargetInfluences[0] = 1 - wide;
+    const grown = 1 + 0.42 * open + 0.05 * gulp;
+    maw.scale.set(grown * (1 + 0.05 * gulp), grown * (1 - 0.06 * gulp), grown);
+    maw.position.set(0, NECK + 0.10 * open, 0.32 * open); // out over his collar
+    maw.rotation.set(-0.26 * open + 0.16 * gulp * open - 0.12 * burp, 0, 0.03 * sin(t * 37) * open + 0.05 * sin(t * 4) * open);
+    // The hat hops with every swallow.
+    hat.position.y = 0.09 * gulp + 0.10 * burp;
+    hat.rotation.z = 0.07 * gulp;
+    if (open > 0 && !c.opened) { c.opened = true; this.sound.tale('maw'); this.sound.tale('inhale'); }
+    if (t > last + 0.2 && !c.shut) { c.shut = true; this.sound.breathed(); }
+    if (t > last + 0.55 && !c.burped) { c.burped = true; this.sound.tale('burp'); this.puffs.burst(mouth.x, mouth.y + TOP, mouth.z + 0.4, 9, { color: tone('#b9c27a'), size: 0.5, speed: 3, lift: 0.5, float: 0.9, span: 1.2 }); }
     const fat = 1 + 0.022 * (c.full ?? 0);
     pinch.top.scale.set(fat + 0.09 * gulp, 1 - 0.05 * gulp, fat + 0.09 * gulp);
-    pinch.top.rotation.x = 0.16 * open;
+    pinch.top.rotation.x = 0.05 + 0.13 * open;
     pinch.arms.forEach((arm, i) => { arm.rotation.x = -1.15 * open; arm.rotation.z += (i ? 1 : -1) * 0.25 * open; });
     // The seed is thrown clear. It lies in the light at the edge of the page, and he looks right over it.
     const holder = all.find((h) => h.children[0] === seed);
     const a = min(1, t / 0.8);
     const { s } = holder.userData;
     holder.position.set(0.05 - 4.3 * a, 0.2 + sin(a * PI) * 2.4, 0.75 + 1.25 * a);
-    holder.scale.setScalar(s * (1 + 0.25 * smooth(last + 0.5, last + 1.1, t)));
+    holder.scale.setScalar(s * (1 + 0.25 * smooth(last + 1.6, last + 2.2, t)));
     holder.rotation.set(0, 0, a * 6.1);
-    seed.userData.light.scale.setScalar(3.2 + 2.6 * smooth(last + 0.4, last + 1.2, t) + 0.3 * sin(t * 4));
-    if (t > last + 0.6 && !c.missed) { c.missed = true; this.on.say(TAKEN[1], 'taken-2'); this.sound.lucky(1); }
-    if (t > last + 2.6 && !c.asked) { c.asked = true; this.sound.stamp(); pinch.reach = 1; this.on.bill(); }
+    seed.userData.light.scale.setScalar(3.2 + 2.6 * smooth(last + 1.5, last + 2.3, t) + 0.3 * sin(t * 4));
+    if (t > last + 1.7 && !c.missed) { c.missed = true; this.on.say(TAKEN[1], 'taken-2'); this.sound.tale('ember', () => this.sound.lucky(1)); }
+    if (t > last + 3.7 && !c.asked) { c.asked = true; this.sound.stamp(); pinch.reach = 1; this.on.bill(); }
   }
 
   #look(dt) {
@@ -740,14 +805,14 @@ export class Story {
     const tall = camera.aspect < 1;
     // Slowly nearer for as long as a line is read.
     const close = ({ bloom: tall ? 0.9 : 0.74, porch: tall ? 1 : 0.96, gifts: tall ? 1 : 0.92 }[TALE[this.page]?.scene] ?? 1) * (1 - 0.07 * smooth(0, 10, this.since));
-    this.zoom += ((this.crash?.hit ? 1.0 : close) - this.zoom) * (this.zoom ? min(1, dt * 1.6) : 1);
+    this.zoom += ((this.crash?.hit ? (tall ? 0.84 : 1.03) : close) - this.zoom) * (this.zoom ? min(1, dt * 1.6) : 1);
     const open = 1 + 0.5 * (1 - smooth(0, 2.2, this.time));
     const far = this.zoom * back * open;
     const sway = sin(this.time * 0.21);
     this.shake = max(0, this.shake - dt * 1.8);
     const jolt = this.shake ** 2 * 0.7;
-    camera.position.set(sway * 1.3 + (Math.random() - 0.5) * jolt, 8.6 * far + (Math.random() - 0.5) * jolt, 17.5 * far);
-    camera.lookAt(sway * 0.2, (camera.aspect < 1 ? 1.0 : 1.35) * this.zoom + (this.crash?.hit ? 1.75 : 0) - (camera.aspect < 1 ? 2.5 : 0.75), -0.4);
+    camera.position.set(sway * 1.3 + (Math.random() - 0.5) * jolt, (8.6 - 0.75 * this.high) * far + (Math.random() - 0.5) * jolt, 17.5 * far);
+    camera.lookAt(sway * 0.2, (camera.aspect < 1 ? 1.0 : 1.35) * this.zoom + (this.high += ((!this.crash?.hit ? 0 : this.crash.burped ? 1.7 : 3.3) - this.high) * min(1, dt * 3.5)) - (camera.aspect < 1 ? 2.5 : 0.75), -0.4);
     camera.updateProjectionMatrix();
     this.scene.fog.near = 24 * back * this.zoom;
     this.scene.fog.far = 52 * back * open;
