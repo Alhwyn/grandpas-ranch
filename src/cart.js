@@ -1,6 +1,6 @@
-// The seed cart by the path: who runs it, and today's fruit in its baskets.
+// The seed store by the path: who runs it, and today's fruit in its baskets.
 import * as THREE from 'three';
-import { CROPS, restock } from './economy.js';
+import { CROPS, isNight } from './economy.js';
 import { CART } from './place.js';
 import { light, cropMesh } from './produce.js';
 import { sculpture } from './models.js';
@@ -18,7 +18,7 @@ export class SeedCart {
   #dummy = new THREE.Object3D();
   #spot = new THREE.Vector3();
 
-  // `on.fresh(kinds)` hears what came in.
+  // `on.fresh()` hears of a new morning.
   constructor(scene, game, material, on) {
     Object.assign(this, { game, on });
     this.model = sculpture(art.cart, art['cart-far']);
@@ -39,18 +39,19 @@ export class SeedCart {
     this.draw();
   }
 
-  get open() { return this.game.seeds > 1; }
+  get open() { return this.game.stand; }
 
   update(dt, player) {
-    const { cart } = this.game;
-    this.model.visible = this.seller.visible = this.open;
+    const night = isNight(this.game);
+    this.model.visible = this.open;
+    this.seller.visible = this.open && !night; // gone home until the morning
     if (!this.open) return;
-    cart.left -= dt;
-    if (cart.left <= 0) {
-      const kinds = restock(this.game);
+    if (night !== this.night) {
+      if (this.night) this.on.fresh();
+      this.night = night;
       this.draw();
-      this.on.fresh(kinds);
     }
+    if (night) return;
     const dx = player.x - this.seller.position.x;
     const dz = player.z - this.seller.position.z;
     const near = Math.hypot(dx, dz) < 7;
@@ -62,7 +63,7 @@ export class SeedCart {
   // Lays out what is left of each kind.
   draw() {
     this.fruit.forEach((mesh) => mesh?.done(0));
-    if (!this.open) return;
+    if (!this.open || isNight(this.game)) return;
     const d = this.#dummy;
     this.game.cart.goods.filter((g) => g.left > 0).slice(-9).forEach(({ id, left }, k) => {
       const mesh = this.fruit[CROPS.findIndex((crop) => crop.id === id)];

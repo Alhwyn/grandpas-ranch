@@ -3,7 +3,7 @@
 export const TIPS = {
   letter: { name: 'Letters', note: 'There is a letter in the mailbox', text: 'Grandpa left you letters. The mailbox by the gate shows a flag when there is one to read.' },
   book: { name: 'The collection', text: 'Every kind of crop has its own page here. Each new stamp makes all you sell worth 1% more.' },
-  cart: { name: 'The seed cart', note: 'A cart by the path sells fruit seeds', text: 'It sells fruit seeds, a few at a time, and brings others each visit. Fruit bushes bear many times before they are done.' },
+  cart: { name: 'The seed store', note: 'The seed store by the path is open', text: 'It has a few seeds each day and closes at night. Every morning brings others. The more you pick, the more slots open. Fruit plants bear many times before they are done.' },
   gold: { name: 'Golden crops and giants', note: 'A golden crop! It sells for much more', text: 'A golden crop sells for much more. Four of one kind in a square, all left until they are full grown, may join into a giant.' },
   crowd: { name: 'Crowds', note: 'A crowd is coming. Fill the stand!', text: 'Now and then a crowd comes down the road. Keep some of everything on the stand.' },
   wish: { name: 'Wishes', text: 'A paper tag on the left shows what a neighbor hopes for. Sell it to them at the stand and they pay extra.' },

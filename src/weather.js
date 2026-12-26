@@ -1,6 +1,6 @@
 // The weather: what comes when, what it does to the crops, and the things that fall out of the sky.
 import * as THREE from 'three';
-import { MARKS, WEATHER, has } from './economy.js';
+import { MARKS, WEATHER, has, dusk } from './economy.js';
 import { FIELDS, FIELD, HILL, plotX, plotZ } from './place.js';
 
 const BOLTS = 3;
@@ -100,7 +100,7 @@ export class Weather {
     }
     this.#show(dt);
     const step = (from, to, rate) => from + Math.max(-rate * dt, Math.min(rate * dt, to - from));
-    const aim = { grey: { rain: 1, storm: 1.25, snow: 0.72 }[kind] ?? 0, bow: kind === 'bow' ? 1 : 0, snow: kind === 'snow' ? 1 : 0, dusk: kind === 'stars' ? 1 : 0 };
+    const aim = { grey: { rain: 1, storm: 1.25, snow: 0.72 }[kind] ?? 0, bow: kind === 'bow' ? 1 : 0, snow: kind === 'snow' ? 1 : 0, dusk: Math.max(kind === 'stars' ? 1 : 0, dusk(this.game)) };
     let moved = away;
     for (const [name, to] of Object.entries(aim)) {
       const now = step(world[name], to, name === 'snow' && !to ? 0.05 : 0.28);

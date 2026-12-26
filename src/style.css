@@ -94,7 +94,8 @@ body:has(.flying) #toasts { opacity: 0; }
 #toasts div { min-height: 46px; padding: 10px 17px 11px 34px; border: 0 solid; border-image: var(--note); color: var(--ink); font-size: 15px; line-height: 1.3; filter: var(--drop); transform-origin: 18px 12px; animation: toast 4.2s both; }
 #toasts .friend { color: #226271; } #toasts .gold { color: #a05a0c; font-weight: 800; }
 @keyframes toast { 0% { opacity: 0; transform: translateY(-14px) rotate(7deg) scale(1.12); } 5% { opacity: 1; transform: rotate(-3deg); } 9% { transform: rotate(1.2deg); } 13%, 90% { opacity: 1; transform: rotate(-.6deg); } 100% { opacity: 0; transform: translateY(40px) rotate(9deg); } }
-#seeds { position: absolute; left: 50%; transform: translateX(-50%); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; gap: 7px; }
+#bar { position: absolute; left: 50%; transform: translateX(-50%); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; gap: 26px; align-items: flex-end; } #bar[hidden] { display: none; }
+#seeds, #tools { display: flex; gap: 7px; }
 #seeds button { position: relative; width: 70px; height: 84px; padding: 0; border: 0; background: none; color: var(--ink); pointer-events: auto; cursor: pointer; filter: var(--drop); transition: transform .16s cubic-bezier(.3, 1.8, .5, 1); }
 #seeds button::before { content: ''; position: absolute; inset: 0; background: var(--packet) center / 100% 100% no-repeat; }
 #seeds img { position: relative; display: block; width: 50px; height: 50px; margin: 15px auto -4px; }
@@ -102,7 +103,7 @@ body:has(.flying) #toasts { opacity: 0; }
 #seeds kbd { position: absolute; z-index: 1; left: -5px; top: -7px; margin: 0; min-width: 22px; font-size: 12px; padding: 2px 5px 4px; }
 #seeds .fruit::before { background-image: url(./gui/packet-green.webp); } #seeds [hidden] { display: none; }
 #seeds .now { transform: translateY(-9px) rotate(-3deg) scale(1.08); filter: drop-shadow(0 0 2px #fff3b8) drop-shadow(0 0 7px #ffcf6e) drop-shadow(0 6px 5px #2a182277); }
-#seeds.many { gap: 4px; } #seeds.many button { width: 52px; height: 63px; } #seeds.many img { width: 38px; height: 38px; margin-top: 11px; } #seeds.many small { font-size: 11px; }
+   
 #seeds .poor small { color: var(--red); }
 #crosshair { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 2px #3d273466; transition: transform .12s; }
 /* A vine that grows round while you hold the key. */
@@ -243,7 +244,7 @@ button.offer.can:hover em { transform: rotate(4deg); }
   #goal.fresh { top: 40vh; }
   #goal:not(.fresh) #compass { left: auto; right: 0; top: calc(100% - 2px); width: 66px; height: 66px; } #goal:not(.fresh) #compass q { left: auto; right: 0; translate: none; }
   #known { display: none; }
-  #goal:not(.fresh) { left: auto; right: 10px; translate: none; max-width: 54vw; } #toasts { top: 172px; } #debt { min-width: 0; max-width: 46vw; } #debt b { font-size: 16px; } #goal:not(.fresh) p { font-size: 12px; } #known, #can { max-width: 40vw; } #seeds { left: 10px; transform: none; max-width: 62vw; flex-wrap: wrap-reverse; } #prompt { bottom: 158px; }
+  #goal:not(.fresh) { left: auto; right: 10px; translate: none; max-width: 54vw; } #toasts { top: 172px; } #debt { min-width: 0; max-width: 46vw; } #debt b { font-size: 16px; } #goal:not(.fresh) p { font-size: 12px; } #known, #can { max-width: 40vw; } #bar { left: 10px; transform: none; max-width: 66vw; flex-direction: column; align-items: flex-start; gap: 8px; } #seeds { flex-wrap: wrap-reverse; } #prompt { bottom: 158px; }
 }
 
 /* The tuning panel */
@@ -260,10 +261,9 @@ button.offer.can:hover em { transform: rotate(4deg); }
 #tuning button:first-child { background: var(--red); color: var(--paper); }
 #tuning textarea { width: 100%; height: 70px; margin-top: 8px; user-select: text; -webkit-user-select: text; }
 /* A long row of seeds slides sideways, and keeps the chosen one in view. */
-#seeds.many { flex-wrap: nowrap; max-width: calc(100vw - 24px); padding-top: 9px; overflow-x: auto; scrollbar-width: none; pointer-events: auto; touch-action: pan-x; }
-#seeds.many button { flex: none; touch-action: pan-x; }
-#seeds.many.thumb { max-width: calc(100vw - 270px); }
-@media (max-width: 600px) { #seeds.many, #seeds.many.thumb { max-width: 62vw; } }
+
+
+
 #speed { position: fixed; right: 12px; bottom: 10px; padding: 3px 10px; border-radius: 10px; background: var(--shade); color: var(--paper); font-size: 13px; pointer-events: none; z-index: 3; }
 /* Out of the way of the catalogue. */
 body:has(#shop:not([hidden]), #album:not([hidden])) #toasts { top: auto; bottom: 14px; }
@@ -300,3 +300,27 @@ body:has(#shop:not([hidden]), #album:not([hidden])) #toasts { top: auto; bottom:
 #tips strong { font: 800 18px/1.15 var(--display); color: var(--red); } #tips p { margin: 3px 0 0; font-size: 14px; line-height: 1.35; } #spread[hidden], #tips[hidden], #worth-more[hidden] { display: none; }
 #open-tips + #open-story { margin-left: 0; }
 @media (max-width: 640px) { #album header { flex-wrap: wrap; } #album header h1 { width: 100%; } #open-tips { margin-left: 0; } }
+
+/* Slots for tools and seeds, and the bag */
+#tools button { position: relative; width: 64px; height: 64px; padding: 0; border: 0 solid; border-image: var(--sheet); background: none; color: var(--ink); pointer-events: auto; cursor: pointer; filter: var(--drop); transition: transform .16s cubic-bezier(.3, 1.8, .5, 1); }
+#tools [hidden] { display: none; } #tools img { position: relative; display: block; width: 52px; height: 52px; margin: 0 auto; scale: 1.25; }
+#tools small { position: absolute; left: 0; right: 0; bottom: 1px; font: 900 15px/1 var(--display); font-variant-numeric: lining-nums; text-shadow: 0 0 3px #fff6dc, 0 0 3px #fff6dc, 0 0 5px #fff6dc; }
+#tools kbd { position: absolute; z-index: 1; left: -5px; top: -7px; margin: 0; min-width: 22px; font-size: 12px; padding: 2px 5px 4px; }
+#tools .now { transform: translateY(-7px) scale(1.08); filter: drop-shadow(0 0 2px #fff3b8) drop-shadow(0 0 7px #ffcf6e); } #tools .full small { color: var(--red); } #tools .full { animation: nudge 1.2s infinite; }
+#tools .empty img, #seeds .empty img { visibility: hidden; } #tools .empty, #seeds .empty { opacity: .55; }
+@keyframes nudge { 0%, 70%, 100% { rotate: 0deg; } 78% { rotate: -5deg; } 88% { rotate: 5deg; } }
+.thumb #bar kbd { display: none; }
+#bag .rows { display: grid; gap: 14px; } #bag h2 { margin: 0 0 6px; font: 800 19px/1.1 var(--display); color: var(--red); } #bag .rows section > div { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; font-weight: 600; } #bag #bag-tools { grid-template-columns: repeat(3, minmax(0, 1fr)); } #bag-load > div:not(:has(.pocket)) { display: block; } #bag-box > small { display: block; margin-bottom: 6px; font-weight: 600; } #bag-box[hidden] { display: none; }
+.pocket, .item.pocket { width: auto; min-height: 96px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 1px; padding: 7px 5px 8px; border: 0 solid; border-image: var(--sheet); color: var(--ink); text-shadow: none; text-align: center; font: inherit; }
+.pocket img { width: 48px; height: 48px; object-fit: contain; margin-bottom: auto; } .pocket strong { font: 800 14px/1.1 var(--display); } .pocket small { font-size: 12px; font-weight: 700; line-height: 1.15; }
+.pocket.empty, .pocket.locked { opacity: .55; } .pocket.now { filter: drop-shadow(0 0 2px #fff0a8) drop-shadow(0 0 8px #ffb21e); }
+@media (max-width: 760px), (max-height: 520px) { #tools button { width: 46px; height: 46px; } #tools img { width: 36px; height: 36px; margin-top: 1px; } #tools small { font-size: 12px; } #bar { gap: 14px; } }
+@media (max-width: 640px) { #bag .rows section > div { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+/* The day, and the seed store */
+#day { padding-left: 32px; } #day i { width: 17px; height: 17px; border-radius: 50%; background: #f7b52c; box-shadow: 0 0 0 3px #f7b52c44; } #day.night i { background: none; box-shadow: inset -6px -2px 0 #6a6fb5; }
+.offer.shut { filter: grayscale(1); opacity: .6; justify-content: center; text-align: center; min-height: 150px; }
+#kinds { margin-top: 4px; } #kinds[hidden] { display: none; } #kinds b { font: 800 17px/1 var(--display); color: var(--red); } #kinds div { display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); gap: 4px; margin-top: 6px; } #kinds img { width: 100%; } #kinds .unknown { filter: brightness(0) opacity(.22); }
+@media (max-width: 640px) { #kinds div { grid-template-columns: repeat(9, minmax(0, 1fr)); } }
+#bag-tools img { scale: 1.3; }
+body:has(#shop:not([hidden]), #bag:not([hidden]), #album:not([hidden])) #toasts { display: none; }

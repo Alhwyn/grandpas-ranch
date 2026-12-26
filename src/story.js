@@ -112,9 +112,10 @@ const FIRST = [
   { text: 'Fill the stand with crops', of: 1, done: (g, s) => Number(s.stocked > 0 || g.served > 0), at: 'stand', how: () => 'Pull up a few and walk to the stand. They go into the crates by themselves.' },
   { text: 'Serve your neighbors', of: 3, done: (g) => g.served, at: 'stand', how: (h) => `When somebody waits at the counter, ${h.use}.` },
   { buy: 'strawberry', of: 1, done: (g) => g.seeds - 1 },
+  { buy: 'carry', of: 1, done: (g) => g.supplies.carry },
   { text: 'Read the letter from the Tax Department', of: 1, done: (g) => g.debt.heard, at: 'mail', how: () => 'It is in the mailbox. Follow the compass.' },
   { text: 'Grow to twelve beds', of: 12, done: (g) => g.beds, at: 'next', how: () => 'You will want room for what comes next.' },
-  { text: 'Plant a fruit', of: 1, done: (g) => g.fruited, at: 'cart', how: () => 'Buy a seed at the cart. One plant bears many times.' },
+  { text: 'Plant a fruit', of: 1, done: (g) => g.fruited, at: 'cart', how: () => 'Buy a seed at the seed store by day. One plant bears many times.' },
   { buy: 'planter', of: 1, done: (g) => count(g.jobs) },
   { text: 'Let one crop grow huge', of: 1, done: (g) => g.full, how: () => 'Leave a ripe one in the ground a little longer. It sells for three times as much.' },
   { text: 'Earn $1,000 in all', of: 1000, done: (g) => (g.debt.won ? 1000 : g.earned), dollars: true, at: 'stand', how: () => 'Then grandpa\'s magic reaches the farm next door, and it wakes up.' },
@@ -127,7 +128,7 @@ const LOWER = /^(?!Grandpa|Rusty|Bucket|Pixel|Nova|Comet)/;
 function purchase(offer, hands, quiet) {
   const name = LOWER.test(offer.name) ? offer.name[0].toLowerCase() + offer.name.slice(1) : offer.name;
   const text = { help: `Hire ${offer.name}`, seeds: `Buy ${name} seeds`, balloon: `Balloon: ${name}` }[offer.page] ?? (['barn', 'field'].includes(offer.id) ? offer.name : `Buy ${name}`);
-  return { text, how: offer.about, have: 0, of: offer.price, money: true, buy: offer.id, picture: offer.picture ?? offer.id, ready: `${hands.shop} to buy it`, quiet };
+  return { text, how: offer.locked && offer.why ? `${offer.why}.` : offer.about, have: 0, of: offer.price, money: true, buy: offer.id, picture: offer.picture ?? offer.id, ready: offer.locked ? '' : `${hands.shop} to buy it`, quiet };
 }
 export function goal(game, seen, device = 'keyboard') {
   const hands = HANDS[device];

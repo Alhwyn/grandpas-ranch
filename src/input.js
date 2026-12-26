@@ -3,10 +3,10 @@
 const KEYS = {
   KeyW: 'forward', ArrowUp: 'forward', KeyS: 'back', ArrowDown: 'back',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
-  Space: 'jump', KeyE: 'use', KeyQ: 'shop', KeyB: 'book', ShiftLeft: 'run', ShiftRight: 'run',
+  Space: 'jump', KeyE: 'use', KeyQ: 'shop', KeyB: 'book', Tab: 'bag', ShiftLeft: 'run', ShiftRight: 'run',
   ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [`Digit${n}`, `seed${n}`])),
 };
-const PAD = { 0: 'use', 7: 'use', 2: 'jump', 3: 'shop', 4: 'previous', 5: 'next', 10: 'run', 8: 'book', 9: 'pause' };
+const PAD = { 0: 'use', 7: 'use', 2: 'jump', 3: 'shop', 4: 'previous', 5: 'next', 10: 'run', 8: 'book', 9: 'pause', 12: 'bag' };
 const DEADZONE = 0.15;
 const PAD_TURN = 3.2; // radians per second at full push
 
