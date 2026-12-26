@@ -1435,7 +1435,7 @@ function tellStory(then) {
   smoothness.rest();
   story.start();
 }
-// The opening is a film of grandpa's story. Then you sign for it, and it is yours.
+// The opening is a film: grandpa's truck, his story, and the farm. Then you sign for it, and it is yours.
 const film = $('#film');
 let filming = false;
 function showFilm(then) {
@@ -1478,7 +1478,7 @@ function filmOver() {
   clearTimeout(film.patience);
   film.pause();
   film.classList.add('over');
-  $('#bill h1').textContent = 'He left me this, too.';
+  $('#bill h1').textContent = 'All they left was a bill.';
   $('#sign').textContent = 'Sign here';
   $('#bill').hidden = false;
   sound.page();
