@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { pathDistance, STAND, TRUCK, MAILBOX, HILL, TREE, NEST, CART, FIELDS, FARMS, LANDS, CLUMPS, clumpAt, plotX, plotY, plotZ, plotField, height } from './place.js';
 import { Neighbors } from './neighbors.js';
 import { TIPS } from './tips.js';
-import { sendHome, shift, stow, tidy, stockUp, isNight, untilTurn, dayOf, shelfSlots, SHELF_AT, room, hired, SUPPLIES, CROPS, BASIC, RARITY, isFruit, bears, choices, JOBS, PARTS, ROBOTS, FOLK, SHOPS, DISHES, TODAY, STAND as MARKUP, fill, brew, nextToday, ANIMALS, EGGS, note, count, stamps, has, turnedUp, bedPrice, BEDS, STAND_PRICE, VALLEY, LUCK, RUN, newGame, supply, WORK, TOOLS, skill, span, width, alone, crew as hasCrew, ready, pace, freed, BILL, WAKES, progress, carryOver, offers, advise, buy, worth, short, times, special, look as looks, MARKS, RARE_MARKS } from './economy.js';
+import { sendHome, owned, usable, useSeed, HAND, packOf, stow, tidy, stockUp, isNight, untilTurn, dayOf, shelfSlots, SHELF_AT, room, hired, SUPPLIES, CROPS, BASIC, RARITY, isFruit, bears, choices, JOBS, PARTS, ROBOTS, FOLK, SHOPS, DISHES, TODAY, STAND as MARKUP, fill, brew, nextToday, ANIMALS, EGGS, note, count, stamps, has, turnedUp, bedPrice, BEDS, STAND_PRICE, VALLEY, LUCK, RUN, newGame, supply, WORK, TOOLS, skill, span, width, alone, crew as hasCrew, ready, pace, freed, BILL, WAKES, progress, carryOver, offers, advise, buy, worth, short, times, special, look as looks, MARKS, RARE_MARKS } from './economy.js';
 import { DEMAND, RECEIPT, HOME, due, started as called } from './bill.js';
 import { Story } from './intro.js';
 import { Tree, lastSeed } from './tree.js';
@@ -436,8 +436,8 @@ const team = new Crew(scene, game, garden, {
     bits.burst(plotX(i), plotY(i) + 0.2, plotZ(i), 5, { color: colors.soil, size: 0.045, speed: 2.8, lift: 1.3 });
   },
   plant(i) {
-    const crop = affordable();
-    game.money -= CROPS[crop].seed;
+    const crop = usable(game);
+    useSeed(game, crop);
     garden.plant(i, crop);
     if (near({ x: plotX(i), z: plotZ(i) }, 12)) bits.burst(plotX(i), plotY(i) + 0.25, plotZ(i), 4, { color: colors.soil, size: 0.04, speed: 2.6, lift: 1 });
   },
@@ -646,13 +646,6 @@ function gather(i) {
   return item;
 }
 
-// The catalogue seed chosen last, or the best cheaper one while money is short. The seed pouch and the robots leave your fruit seeds to you.
-function affordable() {
-  let crop = game.plain;
-  while (crop > 0 && CROPS[crop].seed > game.money) crop--;
-  return crop;
-}
-
 // ---- Using things ----
 
 const KEY = () => ({ keyboard: 'E', pad: 'A', touch: 'Tap Use' }[input.device]);
@@ -688,6 +681,7 @@ function look() {
     }
     if (index >= 0) {
       const state = garden.state(index);
+      if (state === EMPTY && !owned(game, game.seed)) return { kind: 'none', index, text: `You are out of ${CROPS[game.seed].name.toLowerCase()} seeds. The seed store has more` };
       if (state === EMPTY) return { kind: 'plant', index, text: `${HOLD()}: plant ${game.seed ? CROPS[game.seed].many : 'a carrot'}${isFruit(game.seed) ? `, bears ${bears(game.seed)} times` : ''}` };
       if (state === RIPE) return space() > 0 ? { kind: 'pick', index, text: pickText(index) } : { kind: 'none', index, text: `Your basket is full. Take it to the ${toStand() ? 'stand' : 'truck'}` };
       const left = Math.ceil(garden.left(index, pace(game)));
@@ -831,11 +825,9 @@ function act({ kind, index }) {
 
 // Whether there is enough of what it takes. Says so if not.
 function can({ kind }) {
-  const crop = CROPS[game.seed];
   if (kind === 'fix' && game.money < STAND_PRICE) { sound.no(); return false; }
-  if (kind !== 'plant' || isFruit(game.seed) || game.money >= crop.seed) return true;
+  if (kind !== 'plant' || owned(game, game.seed)) return true;
   sound.no();
-  toast(`${crop.name} seed costs $${short(crop.seed)}. Carrots are free.`);
   return false;
 }
 
@@ -912,12 +904,8 @@ function hold(kind) { holding = kind; gesture = 1; }
 // Puts the chosen seed in an empty plot, if there is one left to plant. True once it is in.
 function sow(i) {
   const crop = CROPS[game.seed];
-  if (garden.state(i) !== EMPTY || game.money < (crop.seed ?? 0)) return false;
-  if (isFruit(game.seed)) {
-    if (!game.bag[crop.id]) return false;
-    game.bag[crop.id]--;
-    game.fruited++;
-  } else game.money -= crop.seed;
+  if (garden.state(i) !== EMPTY || !useSeed(game, game.seed)) return false;
+  if (isFruit(game.seed)) game.fruited++;
   garden.plant(i, game.seed);
   const land = game.lands[plotField(i) - FIELDS.length];
   if (land) land.sown = true;
@@ -1658,9 +1646,9 @@ function toggleTuning(open = !tuning.open) {
 const clock = (s) => `${s >= 3600 ? `${Math.floor(s / 3600)} h ` : ''}${Math.floor(s / 60) % 60} min`;
 
 const CONTROLS = {
-  keyboard: [['WASD', 'walk or drive'], ['Mouse', 'look'], ['Hold E, or the mouse button', 'work'], ['Shift', 'run'], ['1 to 8, or wheel', 'choose a seed'], ['Tab', 'bag'], ['Q', 'upgrades'], ['T', 'tuning'], ['Esc', 'pause']],
-  touch: [['Hold Use', 'work'], ['Left side', 'drag to walk'], ['Right side', 'drag to look'], ['Seeds', 'tap to choose'], ['Basket', 'tap to open the bag']],
-  pad: [['Left stick', 'walk'], ['Right stick', 'look'], ['Hold A or right trigger', 'work'], ['Bumpers', 'choose a seed'], ['Y', 'upgrades'], ['Up', 'bag'], ['Start', 'pause']],
+  keyboard: [['WASD', 'walk or drive'], ['Mouse', 'look'], ['Hold E, or the mouse button', 'work'], ['Shift', 'run'], ['1 to 6, or wheel', 'take a tool or a seed'], ['Tab', 'bag'], ['Q', 'upgrades'], ['T', 'tuning'], ['Esc', 'pause']],
+  touch: [['Hold Use', 'work'], ['Left side', 'drag to walk'], ['Right side', 'drag to look'], ['Slots', 'tap to take in hand'], ['Basket', 'tap to open the bag']],
+  pad: [['Left stick', 'walk'], ['Right stick', 'look'], ['Hold A or right trigger', 'work'], ['Bumpers', 'tool or seed'], ['Y', 'upgrades'], ['Up', 'bag'], ['Start', 'pause']],
 };
 function showKeys(root, list) {
   const wanted = list.flat().join();
@@ -1752,100 +1740,50 @@ $('#open-tips').addEventListener('click', () => { sound.page(); showTips($('#tip
 $('#open-story').addEventListener('click', () => tellStory(openBook));
 $('#tell').addEventListener('click', () => tellStory(showMenu));
 
-// Everything you carry, in plain slots: your tools, the bag, and the row that is along the bottom of the screen.
-// Take a thing with a click or by dragging it, and put it down in another slot the same way.
+// Everything you carry: your tools, what is in the basket, the seeds at hand, and the box with the rest of them.
 const satchel = new Menu($('#bag'));
-let lifted = null; // the slot that something is being moved from
-const ghost = $('#lifted');
-const thingAt = ([where, k]) => (where === 'sack' ? game.sack[k] : game.belt[k] === null || game.belt[k] === undefined ? null : `s${game.belt[k]}`);
-const loadOf = (crop) => basket.filter((item) => item.crop === crop);
-function aboutThing(at) {
-  if (at[0] === 'tool') { const { steps, id } = TOOLS[at[1]]; const n = game.tools[id]; return n ? `${steps[n - 1].name}. ${steps[n - 1].about}` : `A better tool for ${{ glove: 'picking', sow: 'planting', pour: 'watering' }[id]} goes here. Buy one with the upgrades.`; }
-  if (at[0] === 'belt' && at[1] >= supply(game, 'belt')) return 'You can buy this slot with the upgrades.';
-  const thing = thingAt(at);
-  if (!thing) return '';
-  const crop = +thing.slice(1);
-  if (thing[0] === 's') return `${CROPS[crop].name} seeds, ${isFruit(crop) ? seedName(crop) : CROPS[crop].seed ? `${seedName(crop)} each time you plant one` : 'as many as you like'}.`;
-  const list = loadOf(crop);
-  return `${list.length} ${list.length > 1 ? CROPS[crop].many : CROPS[crop].name.toLowerCase()}, worth $${short(list.reduce((sum, item) => sum + worth(item), 0))} at the truck.`;
+let slotAt = 0; // the seed slot that the next one from the box goes in
+function card(id, name, small, kind, press) {
+  const one = document.createElement(press ? 'button' : 'div');
+  one.className = `${press ? 'item ' : ''}pocket ${kind}`;
+  if (id) one.append(Object.assign(new Image(), { src: pictureURL[id], alt: '' }));
+  one.append(Object.assign(document.createElement('strong'), { textContent: name }), Object.assign(document.createElement('small'), { textContent: small }));
+  if (press) one.addEventListener('click', press);
+  return one;
 }
-// What a slot shows: a packet for seeds, the thing itself for a crop, and how many there are.
-function fillSlot(slot, thing) {
-  const crop = thing ? +thing.slice(1) : 0;
-  slot.classList.toggle('empty', !thing);
-  slot.classList.toggle('seed', thing?.[0] === 's');
-  slot.classList.toggle('fruit', thing?.[0] === 's' && isFruit(crop));
-  const text = !thing ? '' : thing[0] === 'c' ? String(loadOf(crop).length) : isFruit(crop) ? String(game.bag[CROPS[crop].id] ?? 0) : CROPS[crop].seed ? `$${short(CROPS[crop].seed)}` : '';
-  if (thing) picture(slot.querySelector('img'), CROPS[crop].id);
-  const small = slot.querySelector('small');
-  if (small.textContent !== text) small.textContent = text;
-}
-function newSlot(kind, at) {
-  const slot = document.createElement('button');
-  slot.className = kind;
-  slot.append(new Image(), document.createElement('small'));
-  if (at) slot.dataset.at = at.join(' ');
-  return slot;
-}
-function fillBag(line = '') {
-  tidy(game, [...new Set(basket.map((item) => item.crop))]);
-  const make = (at) => { const slot = newSlot('slot item', at); fillSlot(slot, thingAt(at)); slot.classList.toggle('lifted', Boolean(lifted) && lifted.join() === at.join()); return slot; };
-  $('#bag-tools').replaceChildren(...TOOLS.map(({ id }, k) => { const slot = newSlot('slot item', ['tool', k]); const n = game.tools[id]; if (n) picture(slot.firstChild, `${id}${n}`); slot.classList.toggle('empty', !n); return slot; }));
-  $('#bag-count').textContent = `Basket ${basket.length} of ${supply(game, 'carry')}`;
-  $('#bag-sack').replaceChildren(...game.sack.map((_, k) => make(['sack', k])));
-  $('#bag-belt').replaceChildren(...Array.from({ length: SLOTS }, (_, k) => {
-    const slot = make(['belt', k]);
-    slot.prepend(Object.assign(document.createElement('kbd'), { textContent: k + 1 }));
-    slot.classList.toggle('locked', k >= supply(game, 'belt'));
-    slot.classList.toggle('now', game.belt[k] === game.seed);
-    return slot;
+function fillBag() {
+  tidy(game);
+  slotAt = Math.min(slotAt, HAND - 1);
+  $('#bag-tools').replaceChildren(...TOOLS.map(({ id, steps }) => { const n = game.tools[id]; return n ? card(`${id}${n}`, steps[n - 1].name, `Step ${n} of ${steps.length}`, '') : card(null, 'Empty', `${{ glove: 'For picking', sow: 'For planting', pour: 'For watering' }[id]}`, 'empty'); }));
+  const kinds = CROPS.map((_, crop) => basket.filter((item) => item.crop === crop));
+  $('#bag-load h2').textContent = `Basket, ${basket.length} of ${supply(game, 'carry')}`;
+  $('#bag-load div').replaceChildren(...kinds.flatMap((list, crop) => (list.length ? [card(CROPS[crop].id, `${list.length} ${list.length > 1 ? CROPS[crop].many : CROPS[crop].name.toLowerCase()}`, `$${short(list.reduce((sum, item) => sum + worth(item), 0))} at the truck`, '')] : [])));
+  if (!basket.length) $('#bag-load div').textContent = 'Nothing in it.';
+  $('#bag-belt').replaceChildren(...Array.from({ length: HAND }, (_, k) => {
+    const crop = game.belt[k];
+    const pick = () => { slotAt = k; if (crop !== undefined) choose(crop); fillBag(); satchel.refocus(); };
+    return crop === undefined ? card(null, 'Empty', `Slot ${k + 1 + GRIPS.length}`, `empty ${k === slotAt ? 'now' : ''}`, pick) : card(CROPS[crop].id, CROPS[crop].name, seedName(crop), k === slotAt ? 'now' : '', pick);
   }));
-  $('#bag-line').textContent = line || 'Click a thing, then the slot you want it in.';
-  ghost.hidden = !lifted;
-  if (lifted) ghost.src = pictureURL[CROPS[+thingAt(lifted).slice(1)].id];
-  satchel.refocus();
+  const rest = choices(game).filter((crop) => !game.belt.includes(crop));
+  $('#bag-box').hidden = !rest.length;
+  $('#bag-box div').replaceChildren(...rest.map((crop) => card(CROPS[crop].id, CROPS[crop].name, seedName(crop), '', () => {
+    stow(game, crop, slotAt < game.belt.length ? slotAt : undefined);
+    choose(crop);
+    fillBag();
+    satchel.refocus();
+  })));
 }
-function putDown(at) {
-  const from = lifted;
-  lifted = null;
-  if (from.join() === at.join()) { fillBag(aboutThing(at)); return; }
-  if (at[0] === 'tool' || (at[0] === 'belt' && at[1] >= supply(game, 'belt'))) { fillBag(at[0] === 'tool' ? 'Only tools go there.' : aboutThing(at)); return; }
-  const moved = shift(game, from, at);
-  if (moved && !game.belt.includes(game.seed)) { game.seed = game.belt.find((crop) => crop !== null); if (!isFruit(game.seed)) game.plain = game.seed; }
-  if (moved) sound.plop();
-  fillBag(moved ? aboutThing(at) : 'Only seeds go in the bottom row.');
-}
-function take(at) {
-  if (lifted) { putDown(at); return; }
-  if (at[0] !== 'tool' && thingAt(at)) { lifted = at; sound.click(); }
-  fillBag(aboutThing(at));
-}
-const slotOf = (el) => { const at = el?.closest?.('#bag .slot')?.dataset.at.split(' '); return at && [at[0], +at[1]]; };
-const follow = (e) => { ghost.style.left = `${e.clientX}px`; ghost.style.top = `${e.clientY}px`; };
-$('#bag').addEventListener('pointerdown', (e) => {
-  const at = slotOf(e.target);
-  follow(e);
-  if (at) { e.preventDefault(); take(at); } else if (lifted && !e.target.closest('button')) { lifted = null; fillBag(); }
-});
-$('#bag').addEventListener('pointermove', (e) => {
-  follow(e);
-  const at = slotOf(document.elementFromPoint(e.clientX, e.clientY));
-  if (at && !lifted && e.pointerType === 'mouse') { const line = aboutThing(at); if (line) $('#bag-line').textContent = line; }
-});
-$('#bag').addEventListener('pointerup', (e) => { const at = slotOf(document.elementFromPoint(e.clientX, e.clientY)); if (lifted && at && at.join() !== lifted.join()) putDown(at); });
-$('#bag').addEventListener('click', (e) => { const at = slotOf(e.target); if (at && !e.detail) take(at); }); // from the keyboard or a controller
 function openBag() {
   if (!playing || flight) return;
   stop();
   sound.page();
-  lifted = null;
+  slotAt = Math.max(0, game.belt.indexOf(game.seed));
   fillBag();
   satchel.show();
 }
 $('#close-bag').addEventListener('click', play);
-$('#leave-bag').addEventListener('click', play);
 
-const tabOf = (offer) => (offer.page === 'seeds' ? 'cart' : offer.page); // seeds are all in the store
+const tabOf = (offer) => (['seeds', 'more'].includes(offer.page) ? 'cart' : offer.page); // seeds are all in the store
 let page = 'tools';
 // Opens at the page asked for, or else at the one with the thing to buy next.
 function openShop(to) {
@@ -1896,10 +1834,11 @@ function dishCards() {
 const minutes = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function storeText() {
   const left = minutes(untilTurn(game));
-  return isNight(game) ? `Closed for the night. New seeds come in the morning, in ${left}.` : `Day ${dayOf(game)}. This is all there is today. The store closes in ${left}, and new seeds come tomorrow.`;
+  return isNight(game) ? `Closed for the night. New seeds come in the morning, in ${left}.` : `Day ${dayOf(game)}. The store closes in ${left}, and new seeds come tomorrow.`;
 }
 // What the seed store has today: a kind to keep for good, a few fruit, and the slots that are still to open.
 function storeCards(tip) {
+  // What is new today, then more of the kinds you know, a bag at a time, and then the slots still to open.
   const all = offers(game);
   const today = [all.find((o) => o.page === 'seeds' && CROPS[game.seeds - Number(game.cart.sold)]?.id === o.id), ...game.cart.goods.map(({ id }) => all.find((o) => o.id === id))].filter(Boolean);
   const cards = today.map((offer) => offerCard(offer, tip));
@@ -1910,7 +1849,7 @@ function storeCards(tip) {
     slot.append(Object.assign(document.createElement('strong'), { textContent: open ? 'Nothing here today' : 'Not open yet' }), Object.assign(document.createElement('small'), { textContent: open ? 'Look again tomorrow.' : `Opens once you have picked ${number(SHELF_AT[k])} crops. You have picked ${number(game.picked)}.` }));
     cards.push(slot);
   }
-  return cards;
+  return [...cards.slice(0, today.length), ...offers(game).filter((o) => o.page === 'more').map((offer) => offerCard(offer, tip)), ...cards.slice(today.length)];
 }
 // Every seed there is, in the order they turn up. The ones you never had are only a shape.
 function drawKinds() {
@@ -1972,7 +1911,7 @@ function offerCard(offer, tip) {
     words.append(dots);
   }
   const price = document.createElement('em');
-  price.textContent = have ? 'Yours' : offer.locked && offer.why && ['tools', 'help', 'machines', 'cart', 'seeds', 'animals', 'balloon', 'ranch'].includes(offer.page) ? (offer.hidden ? 'Later' : offer.why) : `$${number(offer.price)}`;
+  price.textContent = have ? 'Yours' : offer.locked && offer.why && ['tools', 'help', 'machines', 'cart', 'more', 'seeds', 'animals', 'balloon', 'ranch'].includes(offer.page) ? (offer.hidden ? 'Later' : offer.why) : `$${number(offer.price)}`;
   button.append(image, words, price);
   button.addEventListener('click', () => {
     if (have) return;
@@ -2096,55 +2035,57 @@ function choose(seed) {
   holding = 'plant';
   sound.click();
 }
-// The slots along the bottom: your tools, which change by themselves with what you look at, the seeds you have at hand, and the basket.
-const SLOTS = SUPPLIES.find(({ id }) => id === 'belt').values.at(-1);
-const seedName = (i) => (isFruit(i) ? `${game.bag[CROPS[i].id] ?? 0} left` : CROPS[i].seed ? `$${short(CROPS[i].seed)}` : 'free');
-$('#seeds').append(...Array.from({ length: SLOTS }, (_, k) => {
-  const slot = newSlot('slot');
-  slot.prepend(Object.assign(document.createElement('kbd'), { textContent: k + 1 }));
-  slot.addEventListener('pointerdown', (e) => { e.preventDefault(); if (typeof game.belt[k] === 'number') choose(game.belt[k]); });
-  return slot;
-}));
-$('#tools').append(...[...TOOLS.map(({ id }) => id), 'carry'].map((id) => {
-  const slot = newSlot('slot');
-  slot.dataset.tool = id;
-  if (id === 'carry') slot.prepend(Object.assign(document.createElement('kbd'), { textContent: 'Tab' }));
-  slot.addEventListener('pointerdown', (e) => { e.preventDefault(); openBag(); });
-  return slot;
-}));
+// The six slots along the bottom, each with its number: your hands or gloves, the watering can, and four kinds of seed.
+// A number takes that thing in hand. Work takes the right tool by itself. The basket hangs beside them.
+const SLOTS = 6;
+const GRIPS = ['pull', 'water']; // what the first two slots put in your hand
+const TOOL = ['glove', 'pour'];
+const seedName = (i) => (owned(game, i) === Infinity ? 'free' : `${owned(game, i)} left`);
 const picture = (image, id) => { const src = pictureURL[id]; if (image.dataset.of !== id) { image.dataset.of = id; image.src = src; image.alt = ''; } };
+function takeSlot(k) {
+  if (k < GRIPS.length) { if (holding !== GRIPS[k]) { holding = GRIPS[k]; sound.click(); } return; }
+  const seed = game.belt[k - GRIPS.length];
+  if (seed === undefined) return;
+  if (seed !== game.seed) choose(seed); else if (holding !== 'plant') { holding = 'plant'; sound.click(); }
+}
+const slotButton = (key, press) => {
+  const slot = document.createElement('button');
+  slot.append(Object.assign(document.createElement('kbd'), { textContent: key }), new Image(), document.createElement('small'));
+  slot.addEventListener('pointerdown', (e) => { e.preventDefault(); press(); });
+  return slot;
+};
+$('#tools').append(...GRIPS.map((_, k) => slotButton(k + 1, () => takeSlot(k))));
+$('#seeds').append(...Array.from({ length: HAND }, (_, k) => slotButton(k + 1 + GRIPS.length, () => takeSlot(k + GRIPS.length))));
+$('#pack').append(slotButton('Tab', openBag));
 function drawSlots() {
   tidy(game);
   $('#hud').classList.toggle('thumb', input.device === 'touch');
   $('#bar').hidden = Boolean(flight || pets.ridden) || !game.woke;
-  const many = supply(game, 'belt');
-  [...$('#seeds').children].forEach((slot, k) => {
-    const crop = game.belt[k] ?? null;
-    slot.hidden = k >= many;
-    fillSlot(slot, crop === null ? null : `s${crop}`);
-    slot.classList.toggle('now', crop === game.seed);
-    slot.classList.toggle('poor', crop !== null && !isFruit(crop) && CROPS[crop].seed > game.money);
+  const write = (slot, text) => { if (slot.lastChild.textContent !== text) slot.lastChild.textContent = text; };
+  [...$('#tools').children].forEach((slot, k) => {
+    const n = game.tools[TOOL[k]];
+    picture(slot.children[1], n || !k ? `${TOOL[k]}${n || 1}` : 'can');
+    slot.classList.toggle('bare', !n && !k);
+    slot.classList.toggle('now', holding === GRIPS[k]);
+    write(slot, '\u2022'.repeat(n));
   });
-  const use = { plant: 'sow', water: 'pour', pick: 'glove', giant: 'glove', weed: 'glove' }[(task ?? aimed)?.kind];
-  for (const slot of $('#tools').children) {
-    const id = slot.dataset.tool;
-    if (id === 'carry') {
-      const have = basket.length + coming + Number(Boolean(prize));
-      picture(slot.children[1], 'carry');
-      slot.lastChild.textContent = `${have}/${holds()}`;
-      slot.classList.toggle('full', space() < 1);
-      slot.hidden = !game.picked;
-      continue;
-    }
-    const n = game.tools[id];
-    slot.hidden = !turnedUp(game, 'tools');
-    slot.classList.toggle('empty', !n);
-    slot.classList.toggle('now', Boolean(n) && use === id);
-    if (n) picture(slot.firstChild, `${id}${n}`);
-  }
+  [...$('#seeds').children].forEach((slot, k) => {
+    const crop = game.belt[k];
+    const none = crop === undefined;
+    slot.classList.toggle('empty', none);
+    slot.classList.toggle('fruit', !none && isFruit(crop));
+    slot.classList.toggle('now', !none && crop === game.seed && holding === 'plant');
+    slot.classList.toggle('chosen', !none && crop === game.seed && holding !== 'plant');
+    slot.classList.toggle('poor', !none && !owned(game, crop));
+    write(slot, none ? '' : crop ? String(owned(game, crop)) : '');
+    if (!none) picture(slot.children[1], CROPS[crop].id);
+  });
+  const [pack] = $('#pack').children;
+  picture(pack.children[1], 'carry');
+  write(pack, `${basket.length + coming + Number(Boolean(prize))}/${holds()}`);
+  pack.classList.toggle('full', space() < 1);
+  pack.hidden = !game.picked;
 }
-
-
 
 const marker = mesh(new THREE.ConeGeometry(0.32, 0.7, 20).rotateX(Math.PI).toNonIndexed());
 marker.geometry.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: marker.geometry.attributes.position.count }, () => [1, 0.66, 0.16]).flat(), 3));
@@ -2638,9 +2579,13 @@ function tick(dt) {
   if (playing) {
     if (!shot) player.turn(input.look);
     if (!shot && !tractor.riding && input.pressed('jump')) player.jump();
-    for (let i = 0; i < SLOTS; i++) if (input.pressed(`seed${i + 1}`) && typeof game.belt[i] === 'number') choose(game.belt[i]);
+    for (let i = 0; i < SLOTS; i++) if (input.pressed(`seed${i + 1}`)) takeSlot(i);
     const step = Number(input.pressed('next')) - Number(input.pressed('previous'));
-    if (step) { const list = game.belt.filter((crop) => crop !== null); choose(list[(list.indexOf(game.seed) + step + list.length) % list.length]); }
+    if (step) {
+      const many = GRIPS.length + game.belt.length;
+      const now = GRIPS.includes(holding) ? GRIPS.indexOf(holding) : GRIPS.length + game.belt.indexOf(game.seed);
+      takeSlot((now + step + many) % many);
+    }
     if (flight) fly(dt);
     else if (tractor.riding && !shot) tractor.drive(dt, input, player);
     else if (!shot) {
@@ -2729,7 +2674,7 @@ if (saved) {
   saved.stock.forEach((list, i) => stock[i].push(...list));
   garden.load(saved.plots);
   // From when a basket held any number: one that fits how far the ranch has come.
-  if (saved.game.supplies?.carry === undefined) Object.assign(game.supplies, { carry: [1000, 50000, 1500000, 60000000].filter((sum) => game.earned >= sum).length, belt: [2000, 100000, 3000000, 60000000].filter((sum) => game.earned >= sum).length });
+  if (saved.game.supplies?.carry === undefined) Object.assign(game.supplies, { carry: [1000, 50000, 1500000, 60000000].filter((sum) => game.earned >= sum).length });
   if (saved.game.clock === undefined) game.cart = newGame().cart; // from when the store had no days
   if (saved.game.beds === undefined) Object.assign(game, { beds: BEDS.length, step: 0 }); // from when a field was dug all at once
   garden.shown = game.fields;
@@ -2739,6 +2684,11 @@ if (saved) {
   game.debt = newGame().debt;
   const back = carryOver(game, saved.game.debt);
   const wages = sendHome(game, saved.game.jobs);
+  const slots = [0, 400, 29400, 509400, 6909400][saved.game.supplies?.belt ?? 0]; // from when seed slots were for sale
+  game.money += slots;
+  delete game.supplies.belt;
+  if (!saved.game.packs) CROPS.slice(1, Math.min(BASIC, game.seeds)).forEach(({ id }) => { game.bag[id] = (game.bag[id] ?? 0) + 24; }); // from when seeds were paid for while planting
+  game.packs = 1;
   if (wages) setTimeout(() => toast(`Planting is your job now. You got back the $${number(wages)} you paid the planters`, 'gold', 9), 2500);
   if (back) setTimeout(() => toast(`The bill is one single payment now. You got back the $${number(back)} you had paid`, 'gold', 12), 1500);
   else if (saved.game.debt && 'done' in saved.game.debt) game.debt = { ...game.debt, ...saved.game.debt };

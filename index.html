@@ -27,7 +27,7 @@
   <svg id="ring" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="14"/><circle cx="18" cy="18" r="14"/><circle cx="18" cy="18" r="14" pathLength="100"/></svg>
   <div id="words"></div>
   <div id="prompt" hidden><small></small><kbd></kbd><img alt=""><span></span></div>
-  <div id="bar" hidden><div id="tools"></div><div id="seeds"></div></div>
+  <div id="bar" hidden><div id="tools"></div><div id="seeds"></div><div id="pack"></div></div>
 </div>
 <div id="speed" hidden></div>
 <div id="toasts"></div>
@@ -89,15 +89,16 @@
   </div>
 </section>
 <section id="bag" class="screen" hidden>
-  <div class="chest">
-    <header><h1>Your bag</h1><span id="bag-count"></span><button id="leave-bag" class="item" aria-label="Close">×</button></header>
-    <div id="bag-tools" class="slots"></div>
-    <div id="bag-sack" class="slots"></div>
-    <div id="bag-belt" class="slots"></div>
-    <p id="bag-line"></p>
+  <div class="book">
+    <header><h1>Your bag</h1></header>
+    <div class="rows">
+      <section><h2>Tools</h2><div id="bag-tools"></div></section>
+      <section id="bag-load"><h2></h2><div></div></section>
+      <section><h2>Seeds at hand</h2><div id="bag-belt"></div></section>
+      <section id="bag-box"><h2>Seed box</h2><small>Choose a slot above, then a seed here to put in it.</small><div></div></section>
+    </div>
     <button id="close-bag" class="item primary">Back to the ranch</button>
   </div>
-  <img id="lifted" alt="" hidden>
 </section>
 <section id="album" class="screen" hidden>
   <div class="book">
