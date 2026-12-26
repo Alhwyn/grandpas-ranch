@@ -1,7 +1,7 @@
 // The buildings, the truck, the balloon and the people, built from the same soft shapes.
 import * as THREE from 'three';
 import { LOOK } from './look.js';
-import { part, sculpt, join, cylinder, ball, box, pill, ring, each, puff, mesh, foliage, sculpture } from './models.js';
+import { part, sculpt, join, cylinder, ball, box, pill, ring, each, puff, mesh, foliage, sculpture, skinMaterial } from './models.js';
 import { art } from './art.js';
 
 const { PI, sin, cos } = Math;
@@ -259,6 +259,56 @@ const SPECIAL = {
   pepper: { face: 'round', skin: '#6f4128', eyes: 'brown', hair: ['curly', '#2a1a16'], more: [['hat-cook'], ['apron', '#fff6e6']], coat: '#3a9a94', wear: 'dress', legs: '#8a4a6a', hold: 'spoon' },
 };
 
+// ---- A person's joints ----
+// Every person is one mesh on a small skeleton, so that knees, elbows and necks can bend.
+const JOINTS = { top: 0, head: 1, arm: [2, 3], elbow: [4, 5], leg: [6, 7], knee: [8, 9] };
+const NECK = 1.22;
+const HIP = 0.62;
+const KNEE = 0.29; // below the hip
+const ELBOW = 0.26; // below the shoulder
+const SHOULDER = 1.12;
+const HEADS = /^(face|eyes|brows|hair|beard|moustache|glasses|goggles|hat)/;
+const soften = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+// Ties each point to one joint or, near a bend, to two. `far(y)` is how much it follows the second.
+function tie(g, near, next, far) {
+  const { position } = g.attributes;
+  const index = new Uint8Array(position.count * 4);
+  const weight = new Float32Array(position.count * 4);
+  for (let i = 0; i < position.count; i++) {
+    const w = far(position.getY(i));
+    index[i * 4] = near;
+    index[i * 4 + 1] = next;
+    weight[i * 4] = 1 - w;
+    weight[i * 4 + 1] = w;
+  }
+  g.setAttribute('skinIndex', new THREE.BufferAttribute(index, 4));
+  g.setAttribute('skinWeight', new THREE.BufferAttribute(weight, 4));
+  return g;
+}
+function mirrored(g) {
+  const { position, normal } = g.attributes;
+  for (let i = 0; i < position.count; i++) { position.setX(i, -position.getX(i)); normal.setX(i, -normal.getX(i)); }
+  for (let i = 0; i < g.index.count; i += 3) { const a = g.index.getX(i); g.index.setX(i, g.index.getX(i + 1)); g.index.setX(i + 1, a); }
+  return g;
+}
+// Body, two arms and two legs as one geometry, near and far. Each part is a list of [piece, tint].
+function rigged({ body, arm, leg, wide }) {
+  const all = ['', '-far'].map((end) => join(
+    body.map(([name, hex]) => tie(piece(name, hex, end), JOINTS.top, JOINTS.head, (y) => (!HEADS.test(name) ? 0 : /^face/.test(name) ? soften(1.13, 1.24, y) : /long|braids/.test(name) ? soften(1.02, 1.34, y) : 1))),
+    [0, 1].flatMap((i) => [
+      ...arm.map(([name, hex]) => [name, hex, JOINTS.arm[i], JOINTS.elbow[i], ELBOW, wide, SHOULDER]),
+      ...leg.map(([name, hex]) => [name, hex, JOINTS.leg[i], JOINTS.knee[i], KNEE, 0.115, HIP]),
+    ].map(([name, hex, a, b, bend, x, y]) => {
+      const g = tie(piece(name, hex, end), a, b, (v) => 1 - soften(-bend - 0.06, -bend + 0.06, v));
+      return (i ? g : mirrored(g)).translate(i ? x : -x, y, 0);
+    })),
+  ));
+  return { rig: all, wide };
+}
+let flesh = null;
+const ROUND = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.5);
+
 // The look of person number `n`. A `job` dresses them for work.
 function parts(n, job) {
   const key = `${n % LOOKS}-${job ?? ''}`;
@@ -271,11 +321,10 @@ function parts(n, job) {
     set = { body: art['pinch-trunk'], leg: art['pinch-leg'], arm: art['pinch-arm'], wide: 0.385, splay: 0.62 };
   } else if (SPECIAL[job]) {
     const { face, skin, eyes, hair: [style, hair], more, coat, legs, wear = 'coat' } = SPECIAL[job];
-    const both = (list) => ['', '-far'].map((end) => join(list.map(([name, hex]) => piece(name, hex, end))));
-    set = {
-      body: both([[`face-${face}`, skin], [`eyes-${eyes}`], ['brows', hair], [`hair-${style}`, hair], ...more, ['trousers', legs], [wear, coat]]),
-      leg: both([['leg', legs], ['boot']]), arm: both([['sleeve', coat], ['forearm', skin]]), wide: 0.255,
-    };
+    set = rigged({
+      body: ([[`face-${face}`, skin], [`eyes-${eyes}`], ['brows', hair], [`hair-${style}`, hair], ...more, ['trousers', legs], [wear, coat]]),
+      leg: [['leg', legs], ['boot']], arm: [['sleeve', coat], ['forearm', skin]], wide: 0.255,
+    });
   } else {
     const k = n % LOOKS;
     const i = Math.floor(k / 2); // counts within each half of the names
@@ -302,13 +351,12 @@ function parts(n, job) {
     if (overalls) body.push(['overalls', denim], ['studs']);
     else if (!dress) body.push(['trousers', denim], ['belt']);
     if (job === 'keeper') body.push(['apron', '#d2452f']);
-    const both = (list) => ['', '-far'].map((end) => join(list.map(([name, hex]) => piece(name, hex, end))));
-    set = {
-      body: both(body),
-      leg: both(dress ? [['leg-bare', skin], ['shoe']] : [['leg', denim], ['boot']]),
-      arm: both([['sleeve', top], ['forearm', skin]]),
+    set = rigged({
+      body,
+      leg: dress ? [['leg-bare', skin], ['shoe']] : [['leg', denim], ['boot']],
+      arm: [['sleeve', top], ['forearm', skin]],
       wide: 0.245,
-    };
+    });
   }
   made.set(key, set);
   return set;
@@ -320,40 +368,73 @@ const carried = {
   planter: () => join(part(sculpt(pill(0.12, 0.1), () => {}), ['#a78355', '#dcbf8a'], { at: [0, 0, 0] }), part(ring(0.09, 0.015), LOOK.red, { at: [0, 0.1, 0], turn: [PI / 2, 0, 0] })),
 };
 
+// What people do with their hands when they have nothing to do: seconds each takes.
+const PASTIMES = { hips: 4.5, scratch: 1.8, stretch: 2.6, shade: 2.8, talk: 3.4, wipe: 1.7, tap: 3, swing: 2.4 };
+const IDLE = Object.keys(PASTIMES);
+
 export class Person extends THREE.Group {
+  static eye = null; // where you stand, for heads to turn to
+  static stepped = null; // told whenever somebody puts a foot down
   phase = Math.random() * 6;
   swing = 0; // how hard the arms and legs are going
   reach = 0; // 1 just after doing something with the hands
   wave = 0; // 1 while waving
+  hello = 0; // seconds of a quick wave left
   cheer = 0; // seconds of happy hopping left
+  bored = 0; // 1 once they have waited a good while
   doing = null; // the job at the bed in front: planter, picker or waterer
   done = 0; // how far along that is, from 0 to 1
+  calm = false; // stands still, for the story
   #down = 0; // how far down on one knee
+  #time = Math.random() * 40;
+  #glance = 1 + Math.random() * 3; // seconds until the head turns somewhere else
+  #aim = [0, 0];
+  #free = 2 + Math.random() * 6; // seconds until the next pastime
+  #act = null;
+  #since = 0;
+  #shift = Math.random() < 0.5 ? 1 : -1; // the hip they lean on
+  #lean = 0;
+  #up = 0;
 
   constructor(n, job) {
     super();
-    const { body, leg, arm, wide, splay = 0.16 } = parts(n, job);
+    const { rig, body, leg, arm, wide, splay = 0.12 } = parts(n, job);
     this.splay = splay; // how far the arms stand off, to get round a belly
-    this.body = figure(body);
-    this.legs = [-1, 1].map((s) => { const m = figure(leg); m.position.set(s * 0.115, 0.62, 0); return m; });
-    this.arms = [-1, 1].map((s) => { const m = figure(arm); m.position.set(s * wide, 1.12, 0); return m; });
-    for (const m of [this.arms[0], this.legs[0]]) m.scale.x = -1; // the left is the right, mirrored
-    this.top = new THREE.Group();
-    this.top.add(this.body, ...this.arms);
-    this.add(this.top, ...this.legs);
-    if (SPECIAL[job]?.hold) {
-      const held = sculpture(art[`hold-${SPECIAL[job].hold}`], art[`hold-${SPECIAL[job].hold}-far`], 9);
-      held.position.set(0, -0.45, 0.035);
-      this.arms[1].add(held);
-      this.load = this.carry = held;
+    this.kind = Math.floor(n * 7 + (job?.length ?? 0)) % 5; // everyone moves a little in their own way
+    this.young = small(n) && !job;
+    const joint = (parent, x, y, z = 0) => { const bone = new THREE.Bone(); bone.position.set(x, y, z); parent.add(bone); return bone; };
+    this.rig = new THREE.Group(); // all of them, for hops, crouches and twirls
+    this.add(this.rig);
+    this.top = joint(this.rig, 0, 0);
+    this.head = joint(this.top, 0, NECK);
+    this.arms = [-1, 1].map((s) => joint(this.top, s * wide, SHOULDER));
+    this.elbows = this.arms.map((one) => joint(one, 0, -ELBOW));
+    this.legs = [-1, 1].map((s) => joint(this.rig, s * 0.115, HIP));
+    this.knees = this.legs.map((one) => joint(one, 0, -KNEE));
+    if (rig) {
+      this.updateMatrixWorld(true);
+      const skeleton = new THREE.Skeleton([this.top, this.head, ...this.arms, ...this.elbows, ...this.legs, ...this.knees]);
+      const lod = new THREE.LOD();
+      rig.forEach((g, i) => {
+        const skin = new THREE.SkinnedMesh(g, flesh ??= skinMaterial());
+        skin.castShadow = skin.receiveShadow = true;
+        skin.boundingSphere = ROUND;
+        skin.bind(skeleton, new THREE.Matrix4());
+        lod.addLevel(skin, i * 7.5, 0.1);
+      });
+      this.body = lod;
+      this.add(lod);
+    } else {
+      // Mr. Pinch is in stiff pieces.
+      this.stiff = true;
+      this.body = figure(body);
+      this.top.add(this.body);
+      [[this.arms, arm], [this.legs, leg]].forEach(([joints, g]) => joints.forEach((one, i) => { const m = figure(g); if (!i) m.scale.x = -1; one.add(m); }));
     }
-    if (carried[job]) {
-      const load = mesh(carried[job]());
-      load.position.set(0, -0.62, 0.08);
-      this.arms[1].add(load);
-      this.load = this.carry = load;
-    }
-    this.scale.setScalar((job === 'taxman' || job === 'eater' ? 1.24 : job === 'guest' ? 0.9 : job ? 1.04 : 0.9 + (n * 37 % 20) / 100) * (small(n) && !job ? 0.76 : 1));
+    const give = (load, y, z) => { load.position.set(0, y + ELBOW, z); this.elbows[1].add(load); this.load = this.carry = load; };
+    if (SPECIAL[job]?.hold) give(sculpture(art[`hold-${SPECIAL[job].hold}`], art[`hold-${SPECIAL[job].hold}-far`], 9), -0.45, 0.035);
+    if (carried[job]) give(mesh(carried[job]()), -0.62, 0.08);
+    this.scale.setScalar((job === 'taxman' || job === 'eater' ? 1.24 : job === 'guest' ? 0.9 : job ? 1.04 : 0.9 + (n * 37 % 20) / 100) * (this.young ? 0.76 : 1));
   }
 
   // Mr. Pinch, with the light back on behind his eyes.
@@ -367,67 +448,229 @@ export class Person extends THREE.Group {
   // Turns to face a direction, a little at a time.
   face(dx, dz, dt) {
     const aim = Math.atan2(dx, dz);
-    this.rotation.y += Math.atan2(sin(aim - this.rotation.y), cos(aim - this.rotation.y)) * Math.min(1, dt * 9);
+    const turn = Math.atan2(sin(aim - this.rotation.y), cos(aim - this.rotation.y)) * Math.min(1, dt * 7);
+    this.rotation.y += turn;
+    this.#lean += (Math.max(-0.16, Math.min(0.16, turn / Math.max(dt, 0.004) * 0.035)) - this.#lean) * Math.min(1, dt * 6);
+  }
+
+  // Something to carry home, in the free hand. Nothing takes it away again.
+  bring(load) {
+    this.gift?.removeFromParent();
+    this.gift = load ?? null;
+    if (load) this.elbows[0].add(load);
+  }
+
+  // Where the head turns, as [to the side, down].
+  #look(dt, busy) {
+    const { eye } = Person;
+    if (busy) return [0, 0.25];
+    if (eye && !this.calm) {
+      const dx = eye.x - this.matrixWorld.elements[12];
+      const dz = eye.z - this.matrixWorld.elements[14];
+      const far = Math.hypot(dx, dz);
+      const side = Math.atan2(sin(Math.atan2(dx, dz) - this.rotation.y), cos(Math.atan2(dx, dz) - this.rotation.y));
+      if (far > 0.4 && far < 5 && Math.abs(side) < 1.5) return [Math.max(-0.95, Math.min(0.95, side)), this.young ? -0.3 : -0.04];
+    }
+    this.#glance -= dt;
+    if (this.#glance < 0) {
+      this.#glance = 1.2 + Math.random() * 3.4;
+      const wide = this.calm ? 0.12 : this.swing > 0.3 ? 0.35 : 0.75;
+      this.#aim = Math.random() < 0.35 ? [0, 0] : [(Math.random() * 2 - 1) * wide, (Math.random() - 0.4) * 0.3];
+    }
+    return this.#aim;
+  }
+
+  // Bends hips and knees so that the feet stay on the ground while the body sinks by `depth`.
+  #crouch(depth) {
+    const a = Math.acos(Math.max(0, 1 - depth / HIP));
+    this.rig.position.y -= depth;
+    this.legs.forEach((leg, i) => { leg.rotation.x -= a; this.knees[i].rotation.x += a * 2; });
   }
 
   animate(dt, speed) {
-    this.swing += (Math.min(1, speed / 1.6) - this.swing) * Math.min(1, dt * 10);
-    this.phase += dt * (2.2 + speed * 2.9);
-    this.reach = Math.max(0, this.reach - dt * 2.6);
+    const { arms, elbows, legs, knees, top, head, rig, doing, done, kind, young, stiff } = this;
+    const quick = (rate) => Math.min(1, dt * rate);
+    this.swing += ((speed > 0.05 ? 1 : 0) - this.swing) * quick(9);
+    const { swing } = this;
+    // Longer steps at speed, and as many as it takes for the feet not to slide.
+    const stride = Math.min(0.78, 0.34 + speed * 0.12) * (stiff ? 0.7 : 1);
+    const before = Math.floor(this.phase / PI + 0.5);
+    this.phase += dt * (speed > 0.05 ? speed / (4 * HIP * this.scale.x * sin(stride)) * 2 * PI : 0);
+    if (speed > 0.05 && !this.calm && Math.floor(this.phase / PI + 0.5) !== before) Person.stepped?.(this);
+    this.#time += dt;
+    const time = this.#time;
+    this.reach = Math.max(0, this.reach - dt * 2.2);
     this.cheer = Math.max(0, this.cheer - dt);
-    const step = sin(this.phase) * 0.75 * this.swing;
-    this.legs[0].rotation.x = step;
-    this.legs[1].rotation.x = -step;
-    const bend = sin(Math.min(1, this.reach) * PI);
-    // Down on one knee by the bed, up again as the work ends.
-    const { doing, done } = this;
-    const low = doing === 'waterer' ? 0.22 : doing ? 1 : 0;
-    this.#down += ((done > 0.86 ? 0.35 : 1) * low - this.#down) * Math.min(1, dt * 9);
-    const knee = this.#down;
-    let near = 0; // how the free arm swings on top of hanging down
-    let side = 0;
-    let other = 0; // and the one that carries something
-    let twist = 0;
-    if (doing === 'planter') {
-      // Digs with two scoops, drops the seed, and pats the soil down.
-      if (done < 0.42) { near = -0.55 + sin(done * 30) * 0.45; side = 0.12 * sin(done * 30 + 1.5); } else if (done < 0.62) near = -0.95; else near = -0.45 - Math.abs(sin(done * 28)) * 0.35;
-      twist = 0.22;
-    } else if (doing === 'picker') {
-      near = done < 0.8 ? -0.5 + sin(done * 46) * 0.07 : -0.5 - (done - 0.8) * 7;
-      twist = 0.2 + sin(done * 46) * 0.03;
-    } else if (doing === 'waterer') {
-      other = -1.15 + sin(done * 14) * 0.08;
-      twist = -0.12 + sin(done * 7) * 0.16;
+    this.hello = Math.max(0, this.hello - dt);
+    const { cheer } = this;
+    const still = 1 - swing;
+    const pep = [1, 1.3, 0.8, 1.15, 0.95][kind] * (young ? 1.35 : 1);
+    const gait = sin(this.phase);
+    rig.position.set(0, 0, 0);
+    rig.rotation.y = 0;
+
+    // Legs. The knee folds while a foot swings forward, and gives a little as it lands.
+    legs.forEach((leg, i) => {
+      const s = i ? -1 : 1;
+      const step = gait * s;
+      const rising = -cos(this.phase) * s;
+      leg.rotation.set(step * stride * swing - 0.1 * swing, 0, 0);
+      knees[i].rotation.x = stiff ? 0 : (0.12 + Math.max(0, rising + 0.15) * (0.55 + stride * 0.75)) * swing;
+    });
+    rig.position.y = -HIP * (1 - cos(stride * gait)) * 0.8 * swing + Math.abs(cos(this.phase)) * 0.03 * pep * swing;
+
+    // What to do with idle hands.
+    const idle = still > 0.9 && !doing && !cheer && !this.wave && !this.hello && !this.reach && !this.calm && !stiff;
+    if (!idle) { this.#act = null; this.#free = Math.max(this.#free, 1 + Math.random() * 2); } else if (this.#act) {
+      this.#since += dt;
+      if (this.#since > PASTIMES[this.#act]) { this.#act = null; this.#free = (this.bored ? 0.6 : 3) + Math.random() * 6; }
+    } else if ((this.#free -= dt) < 0) {
+      this.#act = this.bored ? ['tap', 'hips', 'wipe'][Math.floor(Math.random() * 3)] : IDLE[Math.floor(Math.random() * IDLE.length)];
+      if (this.carry && this.#act !== 'talk') this.#act = ['scratch', 'shade', 'wipe'][Math.floor(Math.random() * 3)];
+      this.#since = 0;
+      if (Math.random() < 0.5) this.#shift *= -1;
     }
-    this.arms.forEach((arm, i) => {
+    const act = this.#act;
+    const since = this.#since;
+    const how = act ? soften(0, 0.35, since) * (1 - soften(PASTIMES[act] - 0.4, PASTIMES[act], since)) : 0;
+
+    // Down on one knee by the bed, up again as the work ends.
+    const low = doing === 'waterer' ? 0.18 : doing ? 1 : 0;
+    this.#down += ((done > 0.86 ? 0.35 : 1) * low - this.#down) * quick(9);
+    const knee = this.#down;
+    const sink = 0.29 * knee;
+    rig.position.y -= sink;
+    [[0.12, 1.5], [-1.48, 1.46]].forEach(([hip, fold], i) => { legs[i].rotation.x += hip * knee; knees[i].rotation.x += fold * knee; });
+
+    // The back: bent over work or a counter, leaning into a walk, and always breathing.
+    const bend = sin(Math.min(1, this.reach) * PI);
+    let lean = bend * 0.22 + knee * 0.95 + swing * Math.min(0.2, speed * 0.045) + sin(time * 1.7) * 0.012;
+    let twist = gait * -0.13 * pep * swing;
+    let tilt = cos(this.phase) * -0.045 * pep * swing - this.#lean * swing + sin(time * 0.45 + kind) * 0.015 * still;
+    let [look, nod] = this.#look(dt, Boolean(doing));
+    // Standing on one hip, the other knee loose.
+    const loose = still * (1 - Math.min(1, knee * 3)) * (cheer || stiff ? 0 : 1);
+    this.#up += (this.#shift * loose - this.#up) * quick(2.2);
+    rig.position.x = this.#up * 0.028;
+    tilt += this.#up * -0.03;
+    const slack = this.#up > 0 ? 0 : 1;
+    if (!stiff) { legs[slack].rotation.x -= Math.abs(this.#up) * 0.17; knees[slack].rotation.x += Math.abs(this.#up) * 0.3; }
+
+    // Arms, as [forward, out to the side, elbow] for the left and the right. Down and loose to begin with.
+    const pose = [0, 1].map((i) => {
+      const held = i && this.carry;
       const s = i ? 1 : -1;
-      if (doing && !this.cheer) {
-        // Arms hang straight down whatever the back does.
-        const at = (i ? other : near) - knee * 0.62;
-        arm.rotation.x += (at - arm.rotation.x) * Math.min(1, dt * 22);
-        arm.rotation.y = 0;
-        arm.rotation.z += (s * this.splay * (i ? 1 : 0.2) + (i ? 0 : side) - arm.rotation.z) * Math.min(1, dt * 14);
-        return;
+      return [gait * s * (0.62 + stride * 0.35) * pep * swing * (held ? 0.3 : 1) - (held ? 0.12 : 0.02), this.splay + 0.03 * sin(time * 1.7), -0.12 - swing * (0.35 + 0.22 * speed / 3 - gait * s * 0.25) * (held ? 0.5 : 1)];
+    });
+    const blend = (i, to, k) => { pose[i] = pose[i].map((v, j) => v + ((to[j] ?? v) - v) * k); };
+    let flap = [0, 0]; // forearms swinging sideways, in a wave
+    if (act === 'hips') {
+      for (const i of [0, 1]) blend(i, [0.35, 0.72, -1.35], how); flap = [how * 1.0, how * -1.0]; tilt += 0.03 * how;
+    } else if (act === 'scratch') {
+      blend(0, [-2.3 + sin(since * 22) * 0.05, 0.5, -1.75 + sin(since * 22) * 0.12], how); look += 0.15 * how; nod += 0.12 * how;
+    } else if (act === 'stretch') {
+      for (const i of [0, 1]) blend(i, [-2.75, 0.35, -0.35], how); lean -= 0.16 * how; nod -= 0.3 * how;
+    } else if (act === 'shade') {
+      blend(0, [-1.75, 0.55, -1.75], how); look = look * (1 - how) + sin(since * 1.6) * 0.7 * how;
+    } else if (act === 'talk') {
+      blend(0, [-0.5 + sin(since * 5.1) * 0.16, 0.2, -1.25 + sin(since * 6.3) * 0.35], how); if (!this.carry) blend(1, [-0.4 + sin(since * 4.3 + 1) * 0.14, 0.2, -1.1 + sin(since * 5.7 + 2) * 0.3], how); nod += sin(since * 7) * 0.07 * how;
+    } else if (act === 'wipe') {
+      blend(0, [-1.7, 0.1 + sin(since * 6) * 0.22, -2.0], how); nod -= 0.1 * how;
+    } else if (act === 'tap') {
+      blend(0, [-0.35, 0.12, -1.75], how); blend(1, [-0.45, 0.12, -1.6], how); flap = [how * 0.9, how * -0.9]; legs[slack].rotation.x -= Math.max(0, sin(since * 13)) * 0.1 * how;
+    } else if (act === 'swing') {
+      for (const i of [0, 1]) blend(i, [sin(since * 5) * 0.4, null, -0.3], how); twist += sin(since * 5) * 0.12 * how;
+    }
+
+    // Handing something over the counter.
+    if (bend > 0) { blend(1, [-1.25, 0.05, -0.35], bend); nod += 0.12 * bend; }
+
+    if (doing) {
+      const straight = -knee * 0.62; // arms hang straight down whatever the back does
+      let near = -0.1;
+      let side = 0.02;
+      let fold = -0.25;
+      let other = straight - 0.02;
+      if (doing === 'planter') {
+        // Digs with two scoops, drops the seed, and pats the soil down.
+        if (done < 0.42) { near = -0.5 + sin(done * 30) * 0.42; side = 0.14 * sin(done * 30 + 1.5); fold = -0.45 - sin(done * 30 + 0.6) * 0.4; lean += sin(done * 30) * 0.05; } else if (done < 0.62) { near = -0.85; fold = -0.5; nod += 0.15; } else { const pat = Math.abs(sin(done * 28)); near = -0.4 - pat * 0.2; fold = -0.3 - pat * 0.5; lean -= pat * 0.03; }
+        twist = 0.24 * Math.min(1, knee * 2);
+      } else if (doing === 'picker') {
+        // Takes hold, leans back into it with a wriggle, and up it comes.
+        const pull = soften(0.25, 0.8, done);
+        const out = soften(0.8, 0.95, done);
+        near = -0.5 + sin(done * 46) * 0.07 - out * 1.5;
+        fold = -0.15 - pull * 0.3 - out * 0.5;
+        lean -= pull * 0.16 + out * 0.2;
+        tilt += sin(done * 46) * 0.035 * (1 - out);
+        twist = 0.2 * Math.min(1, knee * 2);
+      } else if (doing === 'waterer') {
+        other = -1.05 + sin(done * 14) * 0.08;
+        twist = (-0.12 + sin(done * 7) * 0.2) * Math.min(1, knee * 6);
+        lean += 0.06;
       }
-      const up = this.wave && i === 0 ? 2.75 + sin(this.phase * 3.4) * 0.35 : 0;
-      arm.rotation.set((i ? step : -step) * 0.8 - bend * 1.3 - (this.cheer && !up ? 2.7 : 0), 0, s * (this.splay + (this.cheer ? 0.25 : 0)) - up);
+      blend(0, [near + straight, side, fold], 1);
+      blend(1, [other, this.splay, doing === 'waterer' ? -0.35 : -0.1], 1);
+    }
+
+    // Hello! High and wide, from the elbow, or with both arms.
+    const greet = this.wave || this.hello ? 1 : 0;
+    if (greet && !doing) {
+      const beat = sin(time * 9);
+      if (kind === 1 || kind === 4) { blend(0, [-0.35, 1.25, -0.1], 1); flap[0] = -1.35 + beat * 0.42; } else { blend(0, [0, 2.6 + beat * 0.12, -0.1], 1); flap[0] = beat * 0.45; }
+      if ((kind === 3 || young) && !this.carry) { blend(1, [0, 2.6 - beat * 0.12, -0.1], 1); flap[1] = beat * 0.45; if (!stiff) this.#crouch(0.03 + 0.03 * sin(time * 9)); }
+      tilt += 0.05;
+      nod -= 0.08;
+    }
+
+    // Hooray: jumps, a fist in the air, or a twirl.
+    if (cheer) {
+      const beat = sin(cheer * 8);
+      const up = Math.abs(beat);
+      const fly = kind === 2 ? 0.05 : 0.17 * pep;
+      rig.position.y += up * fly;
+      if (!stiff) this.#crouch((1 - soften(0, 0.45, up)) * 0.1);
+      if (kind === 2) { blend(0, [-2.7 + up * 0.5, 0.2, -1.5 + up * 1.2], 1); twist += beat * 0.12; } else {
+        for (const i of [0, 1]) blend(i, [-0.2, (i && this.carry ? 1.5 : 2.45) + beat * 0.2, -0.25], 1);
+        if (kind === 4 || young) rig.rotation.y = soften(0, 1, Math.min(1, cheer / 1.2)) * PI * 2;
+      }
+      nod -= 0.18;
+      look *= 0.4;
+    }
+
+    // Ease every joint to where it should be, so that nothing ever snaps.
+    const soon = quick(doing ? 20 : 13);
+    pose.forEach(([forward, out, fold], i) => {
+      const s = i ? 1 : -1;
+      const r = arms[i].rotation;
+      r.x += (forward - r.x) * soon;
+      r.y = 0;
+      r.z += (s * out - r.z) * soon;
+      const e = elbows[i].rotation;
+      if (!stiff) { e.x += (Math.min(0, fold) - e.x) * soon; e.z += (flap[i] - e.z) * soon; }
     });
-    const hop = this.cheer ? Math.abs(sin(this.cheer * 9)) * 0.16 : 0;
-    this.top.position.y = Math.abs(cos(this.phase)) * 0.045 * this.swing + sin(this.phase * 0.7) * 0.008 + hop;
-    this.legs.forEach((leg, i) => {
-      leg.position.y = 0.62 + hop - knee * 0.25;
-      leg.rotation.x += (i ? -0.95 : 1.0) * knee;
-    });
+    const t = top.rotation;
+    t.x += (lean - t.x) * quick(14);
+    t.y += (twist - t.y) * quick(14);
+    t.z += (tilt - t.z) * quick(14);
     // The back bends at the hips, not at the feet.
-    const lean = bend * 0.45 + knee * 0.95;
-    this.top.rotation.x = lean;
-    this.top.rotation.y = twist * Math.min(1, knee * 2);
-    this.top.position.y += 0.62 * (1 - cos(lean)) - knee * 0.25;
-    this.top.position.z = -0.62 * sin(lean);
-    this.top.rotation.z = sin(this.phase) * 0.04 * this.swing;
-    if (this.carry) this.carry.rotation.x += ((doing === 'waterer' ? 1.0 + 0.75 * Math.min(1, done * 5) : knee * 0.6) - this.carry.rotation.x) * Math.min(1, dt * 12);
+    top.position.set(HIP * sin(t.z), HIP * (1 - cos(t.x)), -HIP * sin(t.x));
+    if (!stiff) {
+      const h = head.rotation;
+      h.y += (look - twist * 0.8 - h.y) * quick(5);
+      h.x += (nod - t.x * 0.55 - h.x) * quick(7);
+      h.z += (-tilt * 0.8 + sin(time * 0.6 + kind) * 0.03 * still - h.z) * quick(6);
+    }
+    if (this.carry) {
+      // Things in the hand hang level.
+      const pour = 1.0 + 0.75 * Math.min(1, done * 5);
+      const level = -(arms[1].rotation.x + elbows[1].rotation.x) - t.x;
+      this.carry.rotation.x += ((doing === 'waterer' ? pour : cheer || !carriedLevel(this) ? knee * 0.6 : level) - this.carry.rotation.x) * quick(12);
+    }
+    if (this.gift) this.gift.rotation.x = -(arms[0].rotation.x + elbows[0].rotation.x) - t.x;
   }
 }
+const carriedLevel = (person) => !person.who; // a bell, a flask or a spyglass is held firmly
 
 // ---- Held things ----
 

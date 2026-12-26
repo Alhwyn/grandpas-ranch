@@ -6,13 +6,13 @@ import { tune } from './tuning.js';
 // time: seconds to grow. again: seconds until it bears once more, for plants that are picked TIMES times.
 export const CROPS = [
   { id: 'carrot', name: 'Carrot', many: 'carrots', packet: 0, seed: 0, pays: 5, time: 30 },
-  { id: 'strawberry', name: 'Strawberry', many: 'strawberries', packet: 80, seed: 12, pays: 11, time: 42, again: 22 },
-  { id: 'corn', name: 'Corn', many: 'corn', packet: 600, seed: 14, pays: 42, time: 52 },
-  { id: 'tomato', name: 'Tomato', many: 'tomatoes', packet: 7500, seed: 130, pays: 105, time: 62, again: 28 },
-  { id: 'pumpkin', name: 'Pumpkin', many: 'pumpkins', packet: 110000, seed: 400, pays: 1150, time: 76 },
-  { id: 'sunflower', name: 'Sunflower', many: 'sunflowers', packet: 1000000, seed: 1500, pays: 3600, time: 88 },
-  { id: 'watermelon', name: 'Watermelon', many: 'watermelons', packet: 13000000, seed: 3500, pays: 9000, time: 102 },
-  { id: 'cloudberry', name: 'Cloudberry', many: 'cloudberries', packet: 60000000, seed: 24000, pays: 15000, time: 120, again: 36 },
+  { id: 'strawberry', name: 'Strawberry', many: 'strawberries', packet: 50, seed: 12, pays: 11, time: 42, again: 22 },
+  { id: 'corn', name: 'Corn', many: 'corn', packet: 350, seed: 14, pays: 42, time: 52 },
+  { id: 'tomato', name: 'Tomato', many: 'tomatoes', packet: 4500, seed: 130, pays: 105, time: 62, again: 28 },
+  { id: 'pumpkin', name: 'Pumpkin', many: 'pumpkins', packet: 60000, seed: 400, pays: 1150, time: 76 },
+  { id: 'sunflower', name: 'Sunflower', many: 'sunflowers', packet: 550000, seed: 1500, pays: 3600, time: 88 },
+  { id: 'watermelon', name: 'Watermelon', many: 'watermelons', packet: 7000000, seed: 3500, pays: 9000, time: 102 },
+  { id: 'cloudberry', name: 'Cloudberry', many: 'cloudberries', packet: 32000000, seed: 24000, pays: 15000, time: 120, again: 36 },
   // Fruit, sold by the seed at the seed cart, a few at a time. They cost nothing more to plant and bear `times` times.
   // from: how many kinds of seed you need before the cart brings it. rare: 0 to 4, see RARITY. price: of one seed. lots: least and most it brings.
   { id: 'blueberry', name: 'Blueberry', many: 'blueberries', rare: 0, from: 2, price: 60, lots: [4, 8], pays: 26, time: 56, again: 24, times: 8 },
@@ -104,13 +104,13 @@ export const GIANT = 2.2; // times one golden one
 export const FOND = 1.5; // times the price, for a favourite
 export const RUN = { each: 0.02, most: 0.5, time: 2.4 }; // more for every pick in a row
 
-export const FIELD_PRICES = [0, 300, 13000, 270000, 4000000, 52000000];
-export const STAND_PRICE = 150;
+export const FIELD_PRICES = [0, 220, 8000, 150000, 2200000, 28000000];
+export const STAND_PRICE = 90;
 
 // What the stand can grow into. Every step opens another till, so one more person is served at the same time.
 export const SHOPS = [
-  { name: 'Side stalls', about: 'A second till, roofs and flags. Two people are served at once, and more of them come.', price: 9000 },
-  { name: 'Umbrella stall', about: 'A third till. Shopkeepers get quicker too.', price: 550000 },
+  { name: 'Side stalls', about: 'A second till, roofs and flags. Two people are served at once, and more of them come.', price: 5500 },
+  { name: 'Umbrella stall', about: 'A third till. Shopkeepers get quicker too.', price: 300000 },
   { name: 'Market hall', about: 'One big roof, four tills, and people coming from everywhere.', price: 21000000 },
 ];
 export const tills = (game) => (game.stand ? 1 + game.shop : 0);
@@ -188,10 +188,10 @@ export const charm = (game) => (owns(game, 'sheep') ? 1.1 : 1);
 export const has = (game, id) => game.folk.includes(id);
 
 export const JOBS = [
-  { id: 'planter', name: 'Planter', about: 'Plants every empty bed again, with the seed you chose last.', price: 400, more: 40, most: 3, who: ['Walt', 'Ida', 'Percy'], look: [13, 20, 27] },
-  { id: 'keeper', name: 'Shopkeeper', about: 'Serves people at the stand.', price: 1200, more: 20, most: 2, who: ['Marge', 'Otis'], look: [2, 9] },
-  { id: 'waterer', name: 'Waterer', about: 'Waters everything that is growing.', price: 2500, more: 38, most: 3, who: ['Benny', 'Lou', 'Fern'], look: [5, 11, 12] },
-  { id: 'picker', name: 'Harvest hand', about: 'Pulls up what is full grown and carries it to the stand. Plants the bed again if nobody else does.', price: 9000, more: 12, most: 5, who: ['Rosa', 'Hank', 'Junie', 'Abel', 'Maud'], look: [8, 15, 22, 29, 36] },
+  { id: 'planter', name: 'Planter', about: 'Plants every empty bed again, with the seed you chose last.', price: 180, more: 40, most: 3, who: ['Walt', 'Ida', 'Percy'], look: [13, 20, 27] },
+  { id: 'keeper', name: 'Shopkeeper', about: 'Serves people at the stand.', price: 700, more: 20, most: 2, who: ['Marge', 'Otis'], look: [2, 9] },
+  { id: 'waterer', name: 'Waterer', about: 'Waters everything that is growing.', price: 1400, more: 38, most: 3, who: ['Benny', 'Lou', 'Fern'], look: [5, 11, 12] },
+  { id: 'picker', name: 'Harvest hand', about: 'Pulls up what is full grown and carries it to the stand. Plants the bed again if nobody else does.', price: 4500, more: 12, most: 5, who: ['Rosa', 'Hank', 'Junie', 'Abel', 'Maud'], look: [8, 15, 22, 29, 36] },
 ];
 
 // Your own work, done by holding the button. `time` is how many seconds each one takes with bare hands.
@@ -199,17 +199,17 @@ export const JOBS = [
 export const WORK = { plant: 1.3, water: 1, pick: 1, giant: 0.8, dig: 2.2, sell: 1.1, serve: 0.7, fix: 3, seed: 1.8, nest: 0.8 };
 export const TOOLS = [
   { id: 'glove', job: 'pick', steps: [
-    { name: 'Work gloves', about: 'A better grip. You pull crops up twice as fast.', price: 8 },
-    { name: 'Grandpa\'s gloves', about: 'Still a little magic in them. The crops beside it come up too.', price: 450 },
-    { name: 'Grandpa\'s whistle', about: 'Works by itself: full-grown crops hop into your basket as you walk by.', price: 14000 }] },
+    { name: 'Work gloves', about: 'A better grip. You pull crops up twice as fast.', price: 6 },
+    { name: 'Grandpa\'s gloves', about: 'Still a little magic in them. The crops beside it come up too.', price: 250 },
+    { name: 'Grandpa\'s whistle', about: 'Works by itself: full-grown crops hop into your basket as you walk by.', price: 7000 }] },
   { id: 'sow', job: 'plant', steps: [
-    { name: 'Planting stick', about: 'One poke makes the hole. You plant twice as fast.', price: 12 },
-    { name: 'Seed drill', about: 'Pushes seed and soil in together, in the beds beside it too.', price: 300 },
-    { name: 'Seed pouch', about: 'Works by itself: every bed you empty is planted again at once.', price: 6000 }] },
+    { name: 'Planting stick', about: 'One poke makes the hole. You plant twice as fast.', price: 9 },
+    { name: 'Seed drill', about: 'Pushes seed and soil in together, in the beds beside it too.', price: 180 },
+    { name: 'Seed pouch', about: 'Works by itself: every bed you empty is planted again at once.', price: 3000 }] },
   { id: 'pour', job: 'water', steps: [
-    { name: 'Garden hose', about: 'Water at a squeeze. You water twice as fast.', price: 16 },
-    { name: 'Rose nozzle', about: 'A wide, soft spray that waters the beds beside it too.', price: 220 },
-    { name: 'Clay water jars', about: 'Work by themselves: one in every bed of the first two fields keeps it watered.', price: 1600 }] },
+    { name: 'Garden hose', about: 'Water at a squeeze. You water twice as fast.', price: 12 },
+    { name: 'Rose nozzle', about: 'A wide, soft spray that waters the beds beside it too.', price: 140 },
+    { name: 'Clay water jars', about: 'Work by themselves: one in every bed of the first two fields keeps it watered.', price: 1000 }] },
 ];
 const FASTER = [1, 2, 2.8, 2.8];
 const JARRED = 2; // fields with a clay jar in every bed
@@ -299,7 +299,7 @@ export const pace = (game) => (1 + 0.08 * game.debt.won) * (game.earned ? 1 : 1.
 
 // The first field is dug one bed at a time, in this order, from the corner by the gate outwards. The price of each.
 export const BEDS = [12, 13, 8, 9, 14, 10, 4, 5, 6, 15, 11, 7, 0, 1, 2, 3];
-const BED_PRICES = [0, 4, 6, 10, 10, 15, 15, 20, 20, 25, 25, 30, 30, 35, 35, 40];
+const BED_PRICES = [0, 3, 4, 6, 6, 8, 8, 10, 10, 12, 12, 15, 15, 18, 18, 20];
 export const bedPrice = (game) => (game.fields > 1 ? null : BED_PRICES[game.beds] ?? null);
 
 // The catalogue starts small: each page turns up once there is a use for it.

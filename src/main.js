@@ -13,6 +13,7 @@ import { LETTERS, SKY, mail, goal, learning } from './story.js';
 import { Garden, EMPTY, GROWING, RIPE } from './garden.js';
 import { Visitors, Crew, Crowd, nameOf } from './people.js';
 import { Folk, CHAT, BEEPS } from './folk.js';
+import { Busy } from './busy.js';
 import { SeedCart, SHOWN } from './cart.js';
 import { Sprinklers, Tractor } from './machines.js';
 import { Weather } from './weather.js';
@@ -348,6 +349,7 @@ function chatter(dt) {
   chatter.last = person;
   person.said = ((person.said ?? Math.floor(Math.random() * lines.length)) + 1) % lines.length;
   speak(person, lines[person.said]);
+  if (person.job) noise.say('laugh', person, true); else noise.beep(person);
   chatWait = 16;
 }
 
@@ -355,8 +357,13 @@ function chatter(dt) {
 
 function earn(amount) { game.money += amount; game.earned += amount; }
 
+const noise = new Busy(sound);
+Person.eye = player.position;
+Person.stepped = (person) => noise.work('step', person);
+
 const visitors = new Visitors(scene, game, stock, {
   want,
+  hello: (person) => noise.say('hello', person),
   served({ person, items: sold, price, lucky, fond, dish }) {
     earn(price);
     game.served++;
@@ -368,6 +375,7 @@ const visitors = new Visitors(scene, game, stock, {
     const till = new THREE.Vector3(STAND.x + 0.4, 1.3, STAND.z - 2.3);
     for (let i = 0; i < Math.min(5, sold.length + 1); i++) pickups.add(COIN, from, till, { delay: i * 0.06, arrive: i ? undefined : near(STAND, 24, () => sound.till()) });
     float(`${fond ? '\u2665 ' : ''}+$${short(price)}`, from.setY(from.y + 1.1), lucky ? 'gold' : fond ? 'fond' : '');
+    noise.say('thanks', person, true);
     if (lucky) bits.burst(person.position.x, 2, person.position.z, 14, { color: colors.gold, size: 0.05, speed: 4, lift: 1.4, float: 0.5 });
   },
   invited(from, friend) {
@@ -384,6 +392,15 @@ function near(place, reach, then) {
 const team = new Crew(scene, game, garden, {
   serve: (person) => visitors.serve(person),
   buyers: () => visitors.ready,
+  joined(w) { noise.say('happy', w, true); },
+  beeps(robot, hello) { noise.beep(robot, hello); },
+  starts(w) {
+    if (w.job && w.doing !== 'picker') noise.work(w.doing, w); else if (!w.job) noise.work(w.sleek ? 'pod' : 'tin', w);
+    if (w.job && w.doing !== 'waterer' && Math.random() < 0.15) noise.say('hup', w);
+  },
+  ends(w) {
+    if (w.doing === 'picker') noise.work('picker', w); else if (w.doing === 'planter') noise.work('planter', w, 0.4);
+  },
   water(i) {
     garden.water(i);
     bits.burst(plotX(i), 0.7, plotZ(i), 5, { color: colors.water, size: 0.03, speed: 2, lift: 0.6, spread: 0.6 });
@@ -397,6 +414,7 @@ const team = new Crew(scene, game, garden, {
   pick(i, w) {
     const item = gather(i);
     w.load.push(item);
+    if (w.job && (item.luck || item.giant)) noise.say('happy', w);
     if (!near(w.position, 26)) return;
     spot.set(plotX(i), 0.4, plotZ(i));
     pickups.add(item.crop, spot, w.position.clone().setY(w.position.y + 0.75), { size: 0.8 * item.size, high: 0.7 });
@@ -410,6 +428,7 @@ const team = new Crew(scene, game, garden, {
   },
   canPlant: () => true,
   unload(w) {
+    noise.work('unload', w);
     let extra = 0;
     for (const item of w.load) if (stock[item.crop].length < ROOM) stock[item.crop].push(item); else extra += worth(item);
     if (extra) earn(extra); // the truck takes what does not fit
@@ -2295,6 +2314,7 @@ function simulate(dt) {
   robots.update(dt, player.position);
   cooking(dt);
   pets.update(dt, player.position);
+  noise.update(dt, { x: player.position.x, z: player.position.z, yaw: player.yaw }, team.workers, robots.all, kitchen.drone.carries ? kitchen.drone.position : null);
   folk.sync();
   folk.update(dt, player.position);
   chatter(dt);
@@ -2356,12 +2376,14 @@ function tick(dt) {
     if (story.since > 2.4 && !story.crash) $('#turn-page').classList.add('on'); else $('#turn-page').classList.remove('on');
     sound.update(dt);
     sound.hush(Boolean(story.crash));
+    noise.quiet();
     music.update(dt, sound);
     input.endFrame();
     return;
   }
   const open = [menu, shop, sheet, album].find((screen) => screen.open);
   if (open) {
+    noise.quiet();
     if (started && open !== sheet && (input.pressed('pad9') || input.pressed('pad1') || (open === shop && input.pressed('pad3')) || (open === album && input.pressed('pad8')))) play();
     else open.update(input);
     showKeys($('#menu .controls'), CONTROLS[input.device]);
@@ -2485,7 +2507,7 @@ if (!Object.keys(game.book).length) for (const id of game.grown) game.book[id] =
 count(game);
 shownMoney = game.money;
 if (game.parts === PARTS.length) inflated = 1;
-team.sync();
+team.sync(true);
 world.barn.show(game.barn);
 robots.sync(true);
 folk.sync(true);

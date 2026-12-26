@@ -5,7 +5,7 @@ const files = import.meta.glob('./sound/*.mp3', { query: '?url', import: 'defaul
 // Lines read aloud, one file each, and when each word of them begins, in seconds.
 const voices = import.meta.glob('./voice/*.mp3', { query: '?url', import: 'default', eager: true });
 export { default as wordTimes } from './voice/times.json';
-const LOOPS = ['day', 'rain', 'snow'];
+const LOOPS = ['day', 'rain', 'snow', 'tin-roll', 'pod-hover', 'drone-fly'];
 // How loud each thing in the story is.
 const TOLD = { chuckle: 0.55, blossom: 0.8, sign: 0.45, drain: 0.5, cups: 0.6, letter: 0.7, ember: 0.45, falling: 0.9, maw: 0.7, inhale: 0.5, gulp: 0.8, burp: 0.75 };
 const EDGE = 0.1; // seconds at each end of a loop that are only there to spare its seam
@@ -21,6 +21,7 @@ export class Sound {
   #takes = {}; // name: decoded takes
   #last = {};
   #recent = 0;
+  #heard = {}; // how loud each loop that follows something is
 
   resume() {
     if (!this.context) {
@@ -47,10 +48,19 @@ export class Sound {
   #loop(name, buffer) {
     const gain = this[name] = new GainNode(this.context, { gain: 0 });
     const source = new AudioBufferSourceNode(this.context, { buffer, loop: true, loopStart: EDGE, loopEnd: buffer.duration - EDGE });
-    source.connect(gain).connect(this.master);
+    const side = this[`side ${name}`] = new StereoPannerNode(this.context);
+    source.connect(gain).connect(side).connect(this.master);
     source.start();
     if (name === 'day' && !this.told) gain.gain.setTargetAtTime(0.5, this.context.currentTime, 1.5);
     if (name === `tale-${this.told}`) this.scene(this.told); // the story began before it was ready
+  }
+
+  // Turns a loop up or down and to one side, as what makes it moves about.
+  follow(name, volume, pan) {
+    if (!this[name] || (Math.abs(volume - (this.#heard[name] ?? 0)) < 0.01 && (volume || !this.#heard[name]))) return;
+    this.#heard[name] = volume;
+    this[name].gain.setTargetAtTime(volume, this.context.currentTime, 0.12);
+    this[`side ${name}`].pan.setTargetAtTime(pan, this.context.currentTime, 0.12);
   }
 
   suspend() { this.context?.suspend().catch(() => {}); }
@@ -63,13 +73,14 @@ export class Sound {
   update(dt) { this.#recent = Math.max(0, this.#recent - dt * 24); }
 
   // Plays one take, never the same twice in a row. `vary` is how far the speed may drift.
-  play(name, { volume = 1, rate = 1, vary = 0.06, delay = 0, to = this.master } = {}) {
+  play(name, { volume = 1, rate = 1, vary = 0.06, delay = 0, pan = 0, to = this.master } = {}) {
     const takes = this.#takes[name];
     if (!takes) return null;
     const take = takes.length > 1 ? any(takes.filter((t) => t !== this.#last[name])) : takes[0];
     this.#last[name] = take;
     const source = new AudioBufferSourceNode(this.context, { buffer: take, playbackRate: rate * (1 + (Math.random() - 0.5) * 2 * vary) });
-    source.connect(new GainNode(this.context, { gain: volume })).connect(to);
+    const loud = source.connect(new GainNode(this.context, { gain: volume }));
+    (pan ? loud.connect(new StereoPannerNode(this.context, { pan })) : loud).connect(to);
     source.start(this.context.currentTime + delay);
     return source;
   }

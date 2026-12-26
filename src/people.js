@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { STAND, ROAD, HILL, plotX, plotZ, height, random } from './place.js';
 import { JOBS, known, VALLEY, FOND, worth, arrivalGap, orderSize, tills, bustle, charm, STAND as MARKUP } from './economy.js';
-import { Person } from './ranch.js';
+import { Person, satchel } from './ranch.js';
+import { mesh } from './models.js';
 import { EMPTY, GROWING } from './garden.js';
 
 // Even places wear dresses and buns, odd ones beards; see `parts` in ranch.js.
@@ -21,6 +22,8 @@ export const TILLS = [2.3, -2.3, -5.6, 5.6].map((x, i) => ({ x: STAND.x + 2.4, z
 const queueSpot = (j) => { const row = Math.floor(j / 7); const k = j % 7; return { x: STAND.x + 4.1 + row * 1.25, z: COUNTER.z - 0.4 + (row % 2 ? 6 - k : k) * 1.05 }; };
 const lineSpot = (i) => (i < 6 ? { x: COUNTER.x + (i ? 0.35 : 0), z: COUNTER.z + i * 1.05 } : { x: COUNTER.x + 1.7, z: COUNTER.z + (11 - i) * 1.05 });
 const PATIENCE = 30;
+// What was bought goes home in a little sack.
+const sack = () => { const one = mesh(satchel); one.scale.setScalar(0.62); one.position.set(0, -0.56, 0.03); one.castShadow = false; return one; };
 
 export function walk(person, x, z, speed, dt) {
   const dx = x - person.position.x;
@@ -54,11 +57,13 @@ export class Visitors {
     person.number = n;
     const north = Math.random() < 0.5;
     person.position.set(ROAD + (Math.random() - 0.5) * 2, 0, (north ? -1 : 1) * (42 + Math.random() * 6));
+    person.greeted = false;
     person.pace = 2.3 + Math.random() * 0.7;
     person.waited = 0;
     person.crop = null;
     person.dish = null;
-    person.wave = 0;
+    person.wave = person.bored = 0;
+    person.bring(null);
     person.route = 'road';
     person.till = -1;
     person.keeper = null;
@@ -94,7 +99,9 @@ export class Visitors {
       const spot = person.till >= 0 ? TILLS[person.till] : open_ > 1 ? queueSpot(i - 1) : lineSpot(i);
       const there = walk(person, spot.x, spot.z, person.pace, dt);
       if (there) person.face(-1, i ? -0.4 : 0, dt);
+      if (there && !person.greeted) { person.greeted = true; person.hello = 1.3; this.on.hello?.(person); }
       person.ready = there && person.till >= 0;
+      person.bored = person.waited > 9 ? 1 : 0;
       if (person.ready && !this.#choose(person)) {
         person.waited += dt;
         if (person.waited > PATIENCE) this.#leave(person, false);
@@ -175,6 +182,8 @@ export class Visitors {
     person.ready = false;
     person.away = Math.random() < 0.5 ? 1 : -1;
     person.cheer = happy ? (lucky ? 1.6 : 0.9) : 0;
+    person.bored = 0;
+    if (happy) person.bring(sack());
     this.on.want(person, null);
     this.#leaving.push(person);
   }
@@ -197,7 +206,7 @@ export class Crew {
   constructor(scene, game, garden, on) { Object.assign(this, { scene, game, garden, on }); }
 
   // Brings in anyone newly hired.
-  sync() {
+  sync(quiet) {
     JOBS.forEach(({ id, who, look }) => {
       while (this.workers.filter((w) => w.job === id).length < this.game.jobs[id]) {
         const n = this.workers.filter((w) => w.job === id).length;
@@ -207,6 +216,8 @@ export class Crew {
         person.position.set(x + n * 0.9, height(x, z), z + n * 1.4);
         this.scene.add(person);
         this.workers.push(person);
+        // Glad to be here.
+        if (!quiet) { person.cheer = 1.6; person.hello = 3.4; person.rest = 3; person.face(1, 1, 1); this.on.joined?.(person); }
       }
     });
   }
@@ -219,6 +230,7 @@ export class Crew {
   update(dt) {
     for (const w of this.workers) {
       w.rest -= dt;
+      if (w.hello || (w.cheer && !w.doing)) { w.animate(dt, 0); continue; }
       if (w.job === 'keeper') this.#keep(w, dt);
       else this.#tend(w, dt);
     }
@@ -266,8 +278,10 @@ export class Crew {
     w.position.y = height(w.position.x, w.position.z);
     // Down to the bed, the work itself, and up again.
     const i = w.target;
-    if (!w.doing) { w.doing = w.again ? 'planter' : w.job; w.done = 0; }
+    if (!w.doing) { w.doing = w.again ? 'planter' : w.job; w.done = 0; this.on.starts?.(w); }
+    const before = w.done;
     w.done = Math.min(1, w.done + dt / TASK[w.doing]);
+    if (before < 0.84 && w.done >= 0.84) this.on.ends?.(w);
     w.animate(dt, 0);
     if (w.doing === 'waterer') this.on.pouring(i, w);
     else if (w.doing === 'picker') garden.plots[i].pull = Math.min(1, w.done * 1.2);

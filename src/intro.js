@@ -201,7 +201,7 @@ export class Story {
       return sheet.add(m, x, z, { s, turn: x * 3, late });
     };
     const bush = (kind, x, z, s, color) => { const m = new THREE.InstancedMesh(props[kind], this.leafy, 1); m.setMatrixAt(0, new THREE.Matrix4()); m.setColorAt(0, tone(color)); m.castShadow = true; m.frustumCulled = false; return sheet.add(m, x, z, { s, turn: x, late: 0.3 }); };
-    const someone = (n, job, x, z, turn, late, s = 1.12) => { const one = sheet.add(new Person(n, job), x, z, { s, turn, late }); one.animate(0, 0); (sheet.people ??= []).push(one); return one; };
+    const someone = (n, job, x, z, turn, late, s = 1.12) => { const one = sheet.add(new Person(n, job), x, z, { s, turn, late }); one.calm = true; one.animate(0, 0); (sheet.people ??= []).push(one); return one; };
     const GRASS = ['#3d7a2c', '#7fb044'];
 
     if (name === 'gold') {

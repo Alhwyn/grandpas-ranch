@@ -209,9 +209,11 @@ export class Robots {
     if (robot.busy > 0) { // its first steps, out through the door
       robot.busy -= dt;
       const there = walk(robot, robot.home.x, robot.home.z, 1.7, dt);
-      if (there) { robot.face(player.x - robot.position.x, player.z - robot.position.z, dt); if (!robot.greeted) { robot.greeted = true; robot.cheer = 2.4; robot.busy = 2.6; } }
+      robot.moving = !there;
+      if (there) { robot.face(player.x - robot.position.x, player.z - robot.position.z, dt); if (!robot.greeted) { robot.greeted = true; this.on.beeps?.(robot, true); robot.cheer = 2.4; robot.busy = 2.6; } }
       return;
     }
+    robot.moving = true;
     const speed = (robot.sleek ? 5.4 : 3.9) * (0.7 + 0.3 * quick);
     const wants = (i, plot) => { const s = garden.state(i); return s === GROWING ? !plot.wet && !garden.raining : s === EMPTY ? this.on.canPlant() : garden.spare(i); };
     const full = robot.load.length >= HOLDS;
@@ -231,9 +233,10 @@ export class Robots {
           robot.rest = 0.5;
         }
       } else if (walk(robot, robot.home.x, robot.home.z, speed * 0.7, dt)) {
+        robot.moving = false;
         const near = Math.hypot(player.x - robot.position.x, player.z - robot.position.z) < 6;
         if (near) robot.face(player.x - robot.position.x, player.z - robot.position.z, dt); else robot.face(1, 0.2, dt);
-        if (near && !robot.met) robot.cheer = 1.1;
+        if (near && !robot.met) { robot.cheer = 1.1; this.on.beeps?.(robot); }
         robot.met = near;
       }
       return;
@@ -248,6 +251,8 @@ export class Robots {
     // Its arms go up and down while it works, and the bed shows how far it is.
     const i = robot.target;
     const doing = garden.state(i);
+    robot.moving = false;
+    if (!robot.done) this.on.starts?.(robot);
     robot.done = Math.min(1, (robot.done ?? 0) + dt * quick / 1.05);
     if (robot.done < 0.9) robot.reach = 0.5 + 0.3 * sin(robot.done * 22);
     if (doing === EMPTY) garden.plots[i].hole = robot.done; else if (doing !== GROWING) garden.plots[i].pull = robot.done; else this.on.pouring(i, robot);
