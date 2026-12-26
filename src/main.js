@@ -1416,6 +1416,7 @@ const story = new Story(renderer, sound, {
   say: narrate,
   bill() {
     $('#told').replaceChildren();
+    $('#bill h1').textContent = 'All they left was a bill.';
     $('#bill').hidden = false;
     $('#sign').textContent = 'Sign here';
   },
@@ -1434,7 +1435,7 @@ function tellStory(then) {
   smoothness.rest();
   story.start();
 }
-// The opening is a film of the ranch. Then you sign for it, and it is yours.
+// The opening is a film of grandpa's story. Then you sign for it, and it is yours.
 const film = $('#film');
 let filming = false;
 function showFilm(then) {
@@ -1477,6 +1478,7 @@ function filmOver() {
   clearTimeout(film.patience);
   film.pause();
   film.classList.add('over');
+  $('#bill h1').textContent = 'He left me this, too.';
   $('#sign').textContent = 'Sign here';
   $('#bill').hidden = false;
   sound.page();
