@@ -1,16 +1,35 @@
 // Grandpa's letters, and what to do next.
 import { STAND_PRICE, ready, crew, freed, BILL, PARTS, JOBS } from './economy.js';
 
-// The pages of the book, told by you. Each `lines` entry is one click; `scene` names what stands on the page (src/intro.js).
+// The pages of the book, told by you. Each line is one click; `scene` names what stands on the page (src/intro.js).
+// A line's recording is named after it: gold-1, gold-2, bloom-1 and so on.
 export const TALE = [
-  { scene: 'gold', lines: ['My grandpa had a magic farm. When it rained, the pumpkins turned to gold.', 'He always said it was just good soil. It was not just good soil.'] },
-  { scene: 'bloom', lines: ['When I was little, he gave me a dead seed. It bloomed in my hand. He only smiled, as if he had been waiting for it.'] },
-  { scene: 'dry', lines: ['Then came the dry year. Five neighbors were about to lose everything, so Grandpa signed his name for all of them.', 'It saved them. It took all the magic he had. The color went out of the farm, and it fell asleep.'] },
-  { scene: 'gifts', lines: ['He left me three things: the ranch, a balloon he never got to finish, and one last seed.'] },
+  { scene: 'gold', lines: [
+    'When I was small, my grandpa had a farm that was a little bit magic. When it rained, the pumpkins turned to gold.',
+    'I asked him how he did it. "Good soil," he said, and he winked.',
+  ] },
+  { scene: 'bloom', lines: [
+    'One summer I found a dead seed, and I cried over it. He put it back in my hand. "Some things only need somebody to wait with them."',
+    'So we waited, he and I. And it bloomed.',
+  ] },
+  { scene: 'dry', lines: [
+    'Then came the year without rain. Five families were about to lose their homes.',
+    'Grandpa signed his name for every one of them. He never told me. He never told anyone.',
+    'It took all the magic he had. The color went out of the farm, and it fell asleep.',
+  ] },
+  { scene: 'porch', lines: [
+    'I grew up. I moved to the city. I always meant to come back and visit.',
+    'Every evening he set out two cups. Just in case.',
+    'Then one day a letter came. It was not from him.',
+  ] },
+  { scene: 'gifts', lines: [
+    'He left me the ranch, and a balloon he never got to finish. And one last seed.',
+    'There was a note tied to it. "Wait with this one for me."',
+  ] },
 ];
 
 // What you say once the desk has landed on the book: as he starts, and when there is nothing left to take.
-export const TAKEN = ['Then the tax men came. They took everything that was not nailed down.', 'They missed the seed.'];
+export const TAKEN = ['Then the tax men came. They took everything that was not nailed down.', 'They never even looked at the seed.'];
 
 export const LETTERS = [
   { title: 'The ranch is yours', text: `Hey kiddo,
@@ -54,7 +73,7 @@ One last thing. Do not go until the ranch can run without you. Not because it ne
 // Said one at a time on the way up.
 export const SKY = [
   'Well, look at that.',
-  'There is the house. There is the stand.',
+  'There is the porch. I set out two cups every evening, you know.',
   'All those people. You did that.',
   'I always thought the work was what I would leave you.',
   'It was never the work, kiddo.',
@@ -62,9 +81,6 @@ export const SKY = [
   'Nothing left to do today.',
   'Go and see where the wind goes.',
 ];
-
-// The same, with Mr. Pinch along.
-export const SKY_BOTH = [...SKY.slice(0, 5), 'It was this. And whoever is standing next to you.', 'Is that the tax man? Well. There is room.', SKY[7]];
 
 // Which letters have arrived.
 export const mail = (game) => (game.parts > 0 ? 3 + game.parts : crew(game) || game.jobs.keeper + game.jobs.waterer + game.jobs.picker + game.jobs.planter > 0 ? 3 : game.stand ? 2 : game.beds > 3 || game.fields > 1 ? 1 : 0);
@@ -85,7 +101,7 @@ const FIRST = [
   { text: 'Serve your first neighbors', of: 5, done: (g) => g.served, at: 'stand' },
   { text: 'Buy a new kind of seed', of: 1, done: (g) => g.seeds - 1 },
   { text: 'Hire someone to plant the empty beds again', of: 1, done: (g) => Object.values(g.jobs).reduce((a, b) => a + b, 0) },
-  { text: 'See what the man with the desk wants', of: 1, done: (g) => g.debt.heard, at: 'gate' },
+  { text: 'Open the letter from the Tax Department', of: 1, done: (g) => g.debt.heard, at: 'mail' },
   { text: 'Earn $1,000 in all, and Nora\'s farm wakes up', of: 1, done: (g) => g.debt.won },
   { text: 'Plant a fruit from the seed cart', of: 1, done: (g) => g.fruited, at: 'cart' },
   { text: 'See what is on the hill', of: 1, done: (g, s) => Number(s.hill || g.parts > 0), at: 'hill' },
@@ -93,7 +109,7 @@ const FIRST = [
 
 export function goal(game, seen) {
   if (!game.woke) return { text: 'Plant grandpa\'s last seed', have: 0, of: 1, at: 'tree' };
-  if (game.money >= BILL && !freed(game) && game.debt.heard) return { text: 'You have a billion dollars. Pay Mr. Pinch', have: 1, of: 1, at: 'gate' };
+  if (game.money >= BILL && !freed(game) && game.debt.heard) return { text: 'You have a billion dollars. Pay grandpa\'s bill at the mailbox', have: 1, of: 1, at: 'mail' };
   while (game.step < FIRST.length && FIRST[game.step].done(game, seen) >= FIRST[game.step].of) game.step++;
   const first = FIRST[game.step];
   if (first?.price) return { text: first.text, have: game.money, of: first.price, money: true, at: first.at };

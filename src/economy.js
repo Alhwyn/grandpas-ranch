@@ -268,8 +268,8 @@ export const newGame = () => ({
   read: [], flown: false, step: 0,
   ripened: 0, full: 0, giants: 0, bestRun: 0, wishes: 0, wish: null,
   woke: false, // whether grandpa's last seed is in the ground
-  // `won` farms are awake, `heard` times the tax man has said his piece, `done` once the bill is paid.
-  debt: { won: 0, heard: 0, done: false, joined: null },
+  // `won` farms are awake, `heard` once the bill has been read, `done` once the bill is paid.
+  debt: { won: 0, heard: 0, done: false },
 });
 
 export const supply = (game, id) => SUPPLIES.find((s) => s.id === id).values[game.supplies[id]];
@@ -283,7 +283,7 @@ const PARTS_THEN = [400, 20000, 600000, 25000000, 974379600];
 export function carryOver(game, was) {
   if (!was || 'done' in was) return 0;
   const back = was.won < PARTS_THEN.length ? PARTS_THEN.slice(0, was.won).reduce((a, b) => a + b, 0) + (was.paid ?? 0) : 0;
-  game.debt = { won: was.won, heard: was.heard, done: was.won >= PARTS_THEN.length, joined: was.joined ?? null };
+  game.debt = { won: was.won, heard: was.heard, done: was.won >= PARTS_THEN.length };
   game.money += back;
   return back;
 }

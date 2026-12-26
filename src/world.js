@@ -1,6 +1,6 @@
 // The sky, the weather, the ground, the grass and everything that stands around the ranch.
 import * as THREE from 'three';
-import { FIELDS, FIELD, ROWS, GAP, HOUSE, BARN, MILL, STAND, TRUCK, MAILBOX, HILL, ROAD, FARMS, FARM, height, heightGLSL, pathGLSL, wild, random, GATE, CART, TREE } from './place.js';
+import { FIELDS, FIELD, ROWS, GAP, HOUSE, BARN, MILL, STAND, TRUCK, MAILBOX, HILL, ROAD, FARMS, FARM, height, heightGLSL, pathGLSL, wild, random, CART, TREE } from './place.js';
 import { LOOK, glsl, hazeGLSL, noiseGLSL } from './look.js';
 import { tune } from './tuning.js';
 import { cabin, sign, cloud, reflect, mesh, trees, props, leafMaterial, wind, Scatter } from './models.js';
@@ -144,8 +144,7 @@ vec2 lawnAt(vec2 at) {
   vec2 field = fieldAt(at);
   float path = pathAt(at);
   float size = (0.55 + noise2(at * 0.35) * 0.8) * (1.0 - path) * (1.0 - field.x) * (1.0 + field.y * 0.9) * (1.0 - farmAt(at).x * 0.8);
-  // Trodden down where the desk and the seed cart stand.
-  size *= mix(0.25, 1.0, smoothstep(0.7, 1.5, length((at - vec2(${GATE.x.toFixed(1)}, ${GATE.z.toFixed(1)})) * vec2(0.8, 1.0))));
+  // Trodden down where the seed cart stands.
   size *= mix(0.12, 1.0, smoothstep(1.6, 3.0, distance(at, vec2(${CART.x.toFixed(1)}, ${CART.z.toFixed(1)}) + vec2(0.4, 0.7))));
   size *= mix(0.1, 1.0, smoothstep(0.7, 1.6, distance(at, vec2(${TREE.x.toFixed(1)}, ${TREE.z.toFixed(1)}))));
   return vec2(size, path);

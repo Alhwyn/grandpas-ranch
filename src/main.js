@@ -2,14 +2,14 @@ import '@fontsource-variable/fraunces/full.css';
 import '@fontsource-variable/nunito';
 import './style.css';
 import * as THREE from 'three';
-import { pathDistance, STAND, TRUCK, MAILBOX, HILL, TREE, NEST, CART, FIELDS, FARMS, GATE, plotX, plotZ, height } from './place.js';
+import { pathDistance, STAND, TRUCK, MAILBOX, HILL, TREE, NEST, CART, FIELDS, FARMS, plotX, plotZ, height } from './place.js';
 import { CROPS, BASIC, RARITY, isFruit, bears, choices, JOBS, PARTS, ROBOTS, FOLK, SHOPS, DISHES, TODAY, STAND as MARKUP, fill, brew, nextToday, ANIMALS, EGGS, note, count, stamps, has, turnedUp, bedPrice, BEDS, STAND_PRICE, VALLEY, LUCK, RUN, newGame, supply, WORK, TOOLS, skill, span, width, alone, crew as hasCrew, ready, pace, freed, BILL, WAKES, progress, carryOver, offers, buy, worth, short, times, special, look as looks, MARKS, RARE_MARKS } from './economy.js';
-import { TaxMan, HOME, started as called } from './taxman.js';
+import { DEMAND, RECEIPT, HOME, due, started as called } from './bill.js';
 import { Story } from './intro.js';
 import { Tree, lastSeed } from './tree.js';
 import { wake, paintWake } from './wake.js';
 import { art } from './art.js';
-import { LETTERS, SKY, SKY_BOTH, mail, goal } from './story.js';
+import { LETTERS, SKY, mail, goal } from './story.js';
 import { Garden, EMPTY, GROWING, RIPE } from './garden.js';
 import { Visitors, Crew, Crowd, nameOf } from './people.js';
 import { Folk, CHAT, BEEPS } from './folk.js';
@@ -29,7 +29,7 @@ import { CRATES, Person, coin } from './ranch.js';
 import { mesh, sculpture } from './models.js';
 import { Player } from './player.js';
 import { Bits, Pickups } from './effects.js';
-import { Sound, Music } from './sound.js';
+import { Sound, Music, wordTimes } from './sound.js';
 import { World } from './world.js';
 import { takePictures } from './pictures.js';
 import { LOOK } from './look.js';
@@ -512,14 +512,8 @@ const sprinklers = new Sprinklers(scene, game, {
 });
 const tractor = new Tractor(scene, game, garden, { over: workPlot });
 player.obstacles.push({ x: CART.x, z: CART.z, r: 1.5 });
-const taxman = new TaxMan(scene, game, {
-  sat() {
-    for (let i = 0; i < 4; i++) puffs.burst(GATE.x - 0.9 + i * 0.6, 0.3, GATE.z, 3, { color: colors.dust, size: 0.4, speed: 2.5, lift: 0.8, float: 0.93, span: 0.9 });
-    sound.stamp();
-  },
-});
 const tree = new Tree(scene);
-player.obstacles.push(taxman.block, tree.block);
+player.obstacles.push(tree.block);
 
 // The magic goes further as the ranch earns more, one farm at a time.
 function awaken() {
@@ -533,7 +527,8 @@ function awaken() {
   save();
 }
 
-function say(text) {
+function say(text, id) {
+  sound.read(id);
   const words = $('#sky');
   words.classList.remove('on');
   void words.offsetWidth;
@@ -604,10 +599,6 @@ function look() {
       return { kind: 'none', index, text: `Growing, ${ready}` };
     }
   }
-  if (Math.hypot(x - GATE.x, z - GATE.z) < 3.4) {
-    if (taxman.waiting) return { kind: 'talk', text: `${KEY()}: talk to ${game.debt.heard ? 'Mr. Pinch' : 'the man with the desk'}` };
-    if (taxman.state === 'here') return game.money >= BILL ? { kind: 'pay', text: `${KEY()}: pay Mr. Pinch the whole $${number(BILL)}` } : { kind: 'none', text: 'Mr. Pinch is waiting for one billion dollars, all at once' };
-  }
   const friend = folk.near(player.position);
   if (friend) {
     const { name, price } = FOLK.find((one) => one.id === friend.who);
@@ -633,7 +624,10 @@ function look() {
     const total = basket.reduce((sum, item) => sum + worth(item), 0);
     return basket.length ? { kind: 'sell', text: `${HOLD()}: sell your basket for $${number(total)}` } : { kind: 'none', text: 'The truck buys anything you pick' };
   }
-  if (mail(game) && Math.hypot(x - MAILBOX.x, z - MAILBOX.z) < 2.6) return { kind: 'mail', text: `${KEY()}: ${unread() >= 0 ? 'read the new letter' : 'read the letters again'}` };
+  const atMail = Math.hypot(x - MAILBOX.x, z - MAILBOX.z) < 2.6;
+  if (atMail && due(game)) return { kind: 'bill', text: `${KEY()}: open the bill` };
+  if (atMail && called(game) && !freed(game) && game.money >= BILL) return { kind: 'pay', text: `${KEY()}: pay grandpa's bill, all $${number(BILL)}` };
+  if (mail(game) && atMail) return { kind: 'mail', text: `${KEY()}: ${unread() >= 0 ? 'read the new letter' : 'read the letters again'}` };
   if (Math.hypot(x - HILL.x, z - HILL.z) < 6.5) {
     if (ready(game)) return { kind: 'fly', text: inflated > 0.98 ? `${KEY()}: climb in` : 'Filling with warm air...' };
     if (!turnedUp(game, 'balloon')) return { kind: 'none', text: 'Grandpa\'s balloon. He never got to finish it' };
@@ -718,7 +712,7 @@ function work(dt) {
 
 function act({ kind, index }) {
   wait = Math.max(wait, WORK[kind] ? 0.05 : 0.35);
-  const deed = { plant: plantAt, water: waterAt, pick: pickAt, dig, fix: () => shopFor('stand'), serve, sell, mail: readMail, talk, pay, seed: plantSeed, fly: board, balloon: () => openShop('balloon'), burner, cart: () => openShop('cart'), workshop: () => openShop('machines'), kitchen: () => openShop('kitchen'), nest: () => openShop('animals'), pat: (pet) => { pets.pat(pet); wait = 0.4; }, chat, climb, hop }[kind];
+  const deed = { plant: plantAt, water: waterAt, pick: pickAt, dig, fix: () => shopFor('stand'), serve, sell, mail: readMail, bill: openBill, pay, seed: plantSeed, fly: () => { if (inflated > 0.98) takeOff(); }, balloon: () => openShop('balloon'), burner, cart: () => openShop('cart'), workshop: () => openShop('machines'), kitchen: () => openShop('kitchen'), nest: () => openShop('animals'), pat: (pet) => { pets.pat(pet); wait = 0.4; }, chat, climb, hop }[kind];
   deed?.(index);
 }
 
@@ -1148,19 +1142,22 @@ function letter(i) {
   lastRead = i;
   if (!game.read.includes(i)) game.read.push(i);
   sound.page();
-  paper(LETTERS[i].title, LETTERS[i].text, [[game.earned || i ? 'Back to the ranch' : 'Get to work', play]], true);
+  paper(LETTERS[i].title, LETTERS[i].text, [[game.earned || i ? 'Back to the ranch' : 'Get to work', () => { sound.read(null); play(); }]], true);
+  sound.read(`letter-${i + 1}`);
 }
 
-// Mr. Pinch says his piece, and you say yours.
-function talk() {
-  const { title, text, answer } = taxman.visit;
+// Grandpa's bill, out of the mailbox.
+function openBill() {
   sound.page();
-  paper(title, text(game.money), [[answer, () => { taxman.heard(); if (game.debt.heard === 1) toast('The five farms around you are still asleep. They wake up as your ranch earns more', 'friend', 11); save(); play(); }]], false, 'taxman');
+  sound.read('bill-1');
+  paper(DEMAND.title, DEMAND.text, [[DEMAND.answer, () => { sound.read(null); game.debt.heard = 1; toast('The five farms around you are still asleep. They wake up as your ranch earns more', 'friend', 11); save(); play(); }]]);
 }
 
 // The whole billion at once. What follows is in `paid`.
 function pay() {
-  if (!taxman.pay()) { sound.no(); wait = 0.8; return; }
+  if (freed(game) || !called(game) || game.money < BILL) { sound.no(); wait = 0.8; return; }
+  game.money -= BILL;
+  game.debt.done = true;
   shot = { time: 0, paid: true };
   sound.bought();
   save();
@@ -1171,9 +1168,12 @@ function pay() {
 let sprout = 99; // seconds since the seed went into the ground
 let after = null; // what follows the story
 const story = new Story(renderer, sound, {
-  say(text) {
+  // Words come up as they are spoken, or at a steady pace if nobody reads the line.
+  say(text, id) {
     const root = $('#told');
-    root.replaceChildren(...text.split(/(?<= )/).map((word, i) => { const span = document.createElement('span'); span.textContent = word; span.style.animationDelay = `${0.25 + i * 0.075}s`; return span; }));
+    sound.read(id);
+    const at = wordTimes[id];
+    root.replaceChildren(...text.split(/(?<= )/).map((word, i) => { const span = document.createElement('span'); span.textContent = word; span.style.animationDelay = `${at?.[i] !== undefined ? at[i] + 0.1 : 0.25 + i * 0.075}s`; return span; }));
     $('#turn-page').classList.remove('on');
   },
   bill() {
@@ -1203,6 +1203,7 @@ function endStory() {
   setTimeout(() => {
     leaving = false;
     story.stop();
+    sound.read(null);
     renderer.shadowMap.needsUpdate = true;
     $('#story').hidden = true;
     $('#vignette').hidden = false;
@@ -1252,7 +1253,7 @@ function growing(dt) {
   }
   const passed = (t) => before < t && sprout >= t;
   if (passed(0.7)) { sound.home(); for (const c of [colors.gold, colors.bow, colors.spark]) bits.burst(TREE.x, 0.4, TREE.z, 22, { color: c, size: 0.06, speed: 4.5, lift: 2.2, float: 0.55, span: 1.8 }); }
-  if (passed(1.4)) say('It was never just good soil.');
+  if (passed(1.4)) say('Good soil, he said.', 'bloomed');
   if (passed(3)) sound.lucky(2);
   if (sprout > 0.7) tree.update(dt, game);
   // Two waves of color: this one as far as the fences and a little past, and the one that follows the last payment.
@@ -1264,7 +1265,7 @@ function growing(dt) {
     ring: t >= 0 && t < 6 ? 1.1 * (1 - smooth(4.5, 6, t)) : sprout < 7 ? 0.6 * smooth(0.7, 1.2, sprout) * (1 - smooth(4.6, 7, sprout)) : 0 });
 }
 
-// The billion goes over the desk, the stamp comes down, and the magic runs out over the hills.
+// The billion goes into the mailbox, the stamp comes down, and the magic runs out over the hills.
 const rubber = sculpture(art.stamp);
 rubber.visible = false;
 scene.add(rubber);
@@ -1276,22 +1277,22 @@ function paid(dt) {
   if (t < 1.9) {
     if (Math.floor(t * 30) !== Math.floor(before * 30)) {
       const a = Math.random() * 6.3;
-      pickups.add(COIN, spot.set(GATE.x + Math.cos(a) * 3, 5 + Math.random() * 2, GATE.z - 2 + Math.sin(a) * 2), new THREE.Vector3(GATE.x + (Math.random() - 0.5) * 1.2, 1, GATE.z), { size: 1.6 });
+      pickups.add(COIN, spot.set(MAILBOX.x + Math.cos(a) * 3, 5 + Math.random() * 2, MAILBOX.z - 2 + Math.sin(a) * 2), new THREE.Vector3(MAILBOX.x + (Math.random() - 0.5) * 1.2, 1, MAILBOX.z), { size: 1.6 });
       if (Math.random() < 0.5) sound.coin();
     }
   }
   rubber.visible = t > 1.5 && t < 3.6;
   const drop = Math.max(0, 1 - (t - 1.5) / 0.55);
   const lift = Math.max(0, t - 2.7) ** 2 * 16;
-  rubber.position.set(GATE.x, 0.98 + (t < 2.05 ? drop * drop * 11 : lift), GATE.z);
+  rubber.position.set(MAILBOX.x, 1.42 + (t < 2.05 ? drop * drop * 11 : lift), MAILBOX.z);
   rubber.rotation.set(0, -0.12, 0);
   if (passed(2.05)) {
     sound.stamp(); sound.giant();
     $('#paid').hidden = false;
     setTimeout(() => { $('#paid').hidden = true; }, 1900);
     shot.jolt = 1;
-    for (let i = 0; i < 12; i++) puffs.burst(GATE.x + Math.cos(i / 2) * 1.3, 0.5, GATE.z + Math.sin(i / 2), 2, { color: colors.dust, size: 0.5, speed: 4.5, lift: 0.8, float: 0.93, span: 1.1 });
-    bits.burst(GATE.x, 1.2, GATE.z, 50, { color: colors.gold, size: 0.07, speed: 8, lift: 1.4, float: 0.35, span: 1.6 });
+    for (let i = 0; i < 12; i++) puffs.burst(MAILBOX.x + Math.cos(i / 2) * 1.3, 0.5, MAILBOX.z + Math.sin(i / 2), 2, { color: colors.dust, size: 0.5, speed: 4.5, lift: 0.8, float: 0.93, span: 1.1 });
+    bits.burst(MAILBOX.x, 1.2, MAILBOX.z, 50, { color: colors.gold, size: 0.07, speed: 8, lift: 1.4, float: 0.35, span: 1.6 });
   }
   if (passed(4)) {
     game.debt.won = FARMS.length;
@@ -1312,8 +1313,8 @@ function paid(dt) {
   shot.jolt = Math.max(0, (shot.jolt ?? 0) - dt * 2);
   const shake = () => (Math.random() - 0.5) * shot.jolt * 0.14;
   if (t < 3.7) {
-    camera.position.set(GATE.x - 1.5 + shake(), 2.05 + shake(), GATE.z - 3.1 + t * 0.08);
-    camera.lookAt(GATE.x, 1.4, GATE.z);
+    camera.position.set(MAILBOX.x - 1.5 + shake(), 2.05 + shake(), MAILBOX.z - 3.1 + t * 0.08);
+    camera.lookAt(MAILBOX.x, 1.4, MAILBOX.z);
   } else {
     // Up and back, until the whole valley is in view.
     const up = smooth(3.9, 11, t);
@@ -1326,18 +1327,10 @@ function paid(dt) {
     rubber.visible = false;
     $('#sky').classList.remove('on');
     save();
-    talk();
+    sound.page();
+    sound.read('bill-2');
+    paper(RECEIPT.title, RECEIPT.text, [[RECEIPT.answer, () => { sound.read(null); play(); }]]);
   }
-}
-
-// Two people fit in the basket. Asked once the balloon is ready.
-function board() {
-  if (inflated < 0.98) return;
-  if (game.debt.joined !== null || !freed(game)) { takeOff(); return; }
-  const answer = (joined) => () => { game.debt.joined = joined; play(); takeOff(); };
-  paper('Room for one more', `Mr. Pinch is standing by the balloon with his hat in his hands. He says he is only here to check the ropes.
-
-He has never taken a day off. Grandpa made the basket big enough for two.`, [['Climb in, Mr. Pinch', answer(true)], ['Go up alone', answer(false)]], false, 'taxman');
 }
 
 function paper(title, text, buttons, written, face) {
@@ -1384,10 +1377,8 @@ function takeOff() {
   Object.assign(world.sun.shadow.camera, { left: -95, right: 95, top: 95, bottom: -95 });
   world.sun.shadow.camera.updateProjectionMatrix();
   weather.set('sun', 200);
-  if (game.debt.joined) { companion ??= new Person(1, 'guest'); flying.add(companion); }
   sound.burner();
 }
-let companion = null;
 
 function burner() {
   flight.fire = 1.1;
@@ -1411,18 +1402,9 @@ function fly(dt) {
   f.turned = turned;
   flying.position.set(x - HILL.x, y - hillTop + 0.12, z - HILL.z);
   flying.rotation.z = Math.sin(t * 0.7) * 0.012;
-  const lean = (game.debt.joined ? 0.3 : 0.55) * smooth(0, 3, f.time); // up to the rim, on the side you look
+  const lean = 0.55 * smooth(0, 3, f.time); // up to the rim, on the side you look
   player.position.set(x - Math.sin(player.yaw) * lean, y + 0.3, z - Math.cos(player.yaw) * lean);
   player.velocity.set(0, 0, 0);
-  if (game.debt.joined) {
-    player.position.x -= Math.cos(player.yaw) * 0.35 * smooth(0, 3, f.time);
-    player.position.z += Math.sin(player.yaw) * 0.35 * smooth(0, 3, f.time);
-    // At the rim to your right, facing home.
-    const home = Math.PI - turned;
-    companion.position.set(-Math.sin(home) * 0.6 + Math.cos(home) * 0.8, 0.1, -Math.cos(home) * 0.6 - Math.sin(home) * 0.8);
-    companion.rotation.y = home + Math.PI + 1.3 + Math.sin(f.time * 0.21) * 0.5 + 0.7 * smooth(52, 54, f.time) * smooth(63, 60, f.time);
-    companion.animate(dt, 0);
-  }
   flame.visible = f.fire > 0;
   flame.scale.set(1, 0.8 + Math.random() * 0.45, 1);
   envelope.material.emissiveIntensity += ((f.fire > 0 ? 0.32 : 0.05) - envelope.material.emissiveIntensity) * Math.min(1, dt * 8);
@@ -1431,8 +1413,7 @@ function fly(dt) {
   const line = Math.floor((f.time - 9) / 7.5);
   if (line !== f.line && line >= 0) {
     f.line = line;
-    const lines = game.debt.joined ? SKY_BOTH : SKY;
-    if (line < lines.length) say(lines[line]); else $('#sky').classList.remove('on');
+    if (line < SKY.length) say(SKY[line], `sky-${line + 1}`); else $('#sky').classList.remove('on');
     if (line === SKY.length + 1) theEnd();
   }
 }
@@ -1442,7 +1423,7 @@ function theEnd() {
   game.flown = true;
   save();
   const helpers = Object.values(game.jobs).reduce((a, b) => a + b, 0);
-  paper('The whole valley', `Grandpa never got to see it. You did${game.debt.joined ? ', and so did the tax man' : ''}, in ${clock(game.time)}.
+  paper('The whole valley', `Grandpa never got to see it. You did, in ${clock(game.time)}.
 
 Not a dollar owed, and five farms wide awake. ${number(game.picked)} crops picked. ${number(game.served)} people served. ${game.giants} giants pulled up, and ${game.wishes} wishes granted. ${game.known} neighbors who know your name, and ${helpers} friends minding the ranch.
 
@@ -1451,7 +1432,6 @@ There is nothing left you have to do.`, [['Stay up here a while', play], ['Back 
 
 function land() {
   flight = null;
-  companion?.removeFromParent();
   flying.position.set(0, 0.12, 0);
   flying.rotation.z = 0;
   flame.visible = false;
@@ -1751,7 +1731,6 @@ function restart() {
   count(game);
   world.barn.show(0);
   visitors.clear();
-  taxman.clear();
   shot = null;
   crowdWait = 100;
   cart.draw();
@@ -1861,7 +1840,7 @@ function showNext(dt) {
   price.map.needsUpdate = true;
 }
 
-const PLACES = { field: [FIELDS[0][0], 2.6, FIELDS[0][1]], truck: [TRUCK.x, 3, TRUCK.z], stand: [STAND.x, 4, STAND.z], hill: [HILL.x, hillTop + 3.6, HILL.z], gate: [GATE.x, 2.9, GATE.z], tree: [TREE.x, 1.5, TREE.z], cart: [CART.x, 3.4, CART.z] };
+const PLACES = { field: [FIELDS[0][0], 2.6, FIELDS[0][1]], truck: [TRUCK.x, 3, TRUCK.z], stand: [STAND.x, 4, STAND.z], hill: [HILL.x, hillTop + 3.6, HILL.z], mail: [MAILBOX.x, 2.4, MAILBOX.z], tree: [TREE.x, 1.5, TREE.z], cart: [CART.x, 3.4, CART.z] };
 
 // Where the marker goes in the field: over the bed that wants something, or wherever the next dollar is.
 function spotInField(at) {
@@ -1884,7 +1863,7 @@ let centered = null; // the seed that the row of seeds has slid to
 // What a job looks like, for the tag at the bottom.
 function pictureOf({ kind, index }) {
   const at = garden.plots[index]?.crop;
-  return { plant: CROPS[game.seed].id, seed: 'sprout', water: 'can', pick: at >= 0 ? CROPS[at].id : null, dig: 'trowel', sell: 'basket', serve: 'coin', fix: 'stand', talk: 'taxman', pay: 'coin', chat: FOLK[index]?.id, pat: index?.who, nest: EGGS[0].id, kitchen: `dish-${DISHES[0].id}`, workshop: `barn${Math.max(1, game.barn)}`, cart: 'sow3', mail: 'letter', climb: 'tractor', balloon: 'burner' }[kind];
+  return { plant: CROPS[game.seed].id, seed: 'sprout', water: 'can', pick: at >= 0 ? CROPS[at].id : null, dig: 'trowel', sell: 'basket', serve: 'coin', fix: 'stand', bill: 'letter', pay: 'coin', chat: FOLK[index]?.id, pat: index?.who, nest: EGGS[0].id, kitchen: `dish-${DISHES[0].id}`, workshop: `barn${Math.max(1, game.barn)}`, cart: 'sow3', mail: 'letter', climb: 'tractor', balloon: 'burner' }[kind];
 }
 // The tag that says what your hands would do: a key, a picture and a few words.
 function prompt(text, job) {
@@ -1916,7 +1895,7 @@ function mission(next) {
   if (job.state === 'done') {
     if (waiting < 950 && sign.classList.contains('done')) return false;
     if (sign.querySelector('span').textContent !== next.text) sign.querySelector('span').textContent = next.text;
-    const id = next.picture ?? { bed: 'carrot', truck: 'basket', next: 'trowel', stand: 'stand', gate: 'taxman', cart: 'sow3', hill: 'burner', tree: 'sprout' }[next.at] ?? (next.money ? 'coin' : 'letter');
+    const id = next.picture ?? { bed: 'carrot', truck: 'basket', next: 'trowel', stand: 'stand', mail: 'letter', cart: 'sow3', hill: 'burner', tree: 'sprout' }[next.at] ?? (next.money ? 'coin' : 'letter');
     sign.querySelector('img').src = pictureURL[id] ?? pictureURL.carrot;
     show('fresh');
   } else if (job.state === 'fresh' && waiting > 2600 + next.text.length * 22) show('up');
@@ -1941,7 +1920,7 @@ function hud(dt) {
   const next = goal(game, seen);
   // Points the way in the world, or to a waiting letter.
   const inField = next.at === 'bed' || next.at === 'next' ? spotInField(next.at) : null;
-  const place = inField === 'truck' ? PLACES.truck : inField !== null ? [plotX(inField), 1.35, plotZ(inField)] : next.at === 'gate' && taxman.state !== 'here' ? null : next.at ? PLACES[next.at] : taxman.waiting ? PLACES.gate : unread() >= 0 ? [MAILBOX.x, 2.4, MAILBOX.z] : null;
+  const place = inField === 'truck' ? PLACES.truck : inField !== null ? [plotX(inField), 1.35, plotZ(inField)] : next.at ? PLACES[next.at] : unread() >= 0 ? [MAILBOX.x, 2.4, MAILBOX.z] : null;
   marker.visible = !flight && Boolean(place) && Math.hypot(place[0] - player.position.x, place[2] - player.position.z) > (inField !== null && inField !== 'truck' ? 0 : 3);
   if (place) marker.position.set(place[0], place[1] + Math.sin(performance.now() / 260) * 0.18, place[2]);
   marker.rotation.y += dt * 2;
@@ -2205,7 +2184,6 @@ function simulate(dt) {
   sprinklers.update(dt, player.position, garden.raining);
   tractor.update(dt);
   visitors.update(dt, game.stand);
-  if (!shot) taxman.update(dt, player.position);
   awaken();
   growing(dt);
   world.turning += (Number(game.woke && sprout > 3) - world.turning) * Math.min(1, dt);
@@ -2336,7 +2314,7 @@ function tick(dt) {
     world.look(camera);
     const off = Number(Math.hypot(camera.position.x - STAND.x, camera.position.z - STAND.z) > 11);
     for (const pair of shelves) pair.forEach((m, i) => { m.visible = m.all > 0 && i === off; });
-    const focus = shot?.barn ? fromBarn(0, 0, 6, spot) : shot?.paid ? spot.set(GATE.x - 5, 0, GATE.z - 8) : shot ? spot.set(FARMS[shot.farm].x, 0, FARMS[shot.farm].z) : started ? player.position : spot.set(0, 0, 2);
+    const focus = shot?.barn ? fromBarn(0, 0, 6, spot) : shot?.paid ? spot.set(MAILBOX.x - 5, 0, MAILBOX.z - 8) : shot ? spot.set(FARMS[shot.farm].x, 0, FARMS[shot.farm].z) : started ? player.position : spot.set(0, 0, 2);
     const at = { x: focus.x, z: focus.z };
     camera.updateMatrixWorld();
     if (tractor.riding) eye.copy(player.position).setY(player.position.y + 1.2); else eye.set(-0.4, -0.45, -0.8).applyMatrix4(camera.matrixWorld);
@@ -2388,7 +2366,6 @@ if (saved) {
   if (back) setTimeout(() => toast(`The bill is one single payment now. You got back the $${number(back)} you had paid`, 'gold', 12), 1500);
   else if (saved.game.debt && 'done' in saved.game.debt) game.debt = { ...game.debt, ...saved.game.debt };
   tree.settle(game);
-  taxman.settle();
   world.valley.settle(game.debt.won);
   tractor.park();
   cart.draw();
@@ -2439,7 +2416,7 @@ if (import.meta.env.DEV) {
     openBook, buy: shopFor, openShop, look, choose, drawStock, hasCrew, ready,
     get playing() { return playing; },
     get flight() { return flight; },
-    worth, taxman, cart, tractor, sprinklers, climb, hop,
+    worth, cart, tractor, sprinklers, climb, hop,
     get shot() { return shot; },
     weather,
     hold: () => { running = false; },

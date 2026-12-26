@@ -12,11 +12,11 @@ const money = (n) => `$${Math.floor(n).toLocaleString('en-US')}`;
 
 // What he says: once as he arrives, once after each farm wakes up, and once when he has been paid. `answer` is yours.
 export const VISITS = [
-  { title: 'Mr. Pinch, Tax Department', text: (have) => `You signed. Good. We already took everything that was not nailed down: the tractor, the stand, the pumpkins, the good chairs. It came to nothing. It always does.
+  { title: 'Mr. Pinch, Tax Department', text: () => `You signed. Good. We already took everything that was not nailed down: the tractor, the stand, the pumpkins, the good chairs. It came to nothing. It always does.
 
 So there is ${money(BILL)} left. One payment. Not parts, not promises. All of it, here, on this desk.
 
-You have ${money(have)}. I will wait. I do not get tired, or bored, or anything else.`, answer: 'He did the right thing' },
+I can see your pockets from here. I will wait. I do not get tired, or bored, or anything else.`, answer: 'He did the right thing' },
   { title: 'Mr. Pinch has a question', text: () => `Nora's farm has been grey on my map for nine years. This morning it is green. I cleaned my monocle. It is still green.
 
 Did you do that? There is no form for that.`, answer: 'Get used to it' },

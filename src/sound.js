@@ -2,6 +2,9 @@
 import { settings } from './settings.js';
 
 const files = import.meta.glob('./sound/*.mp3', { query: '?url', import: 'default', eager: true });
+// Lines read aloud, one file each, and when each word of them begins, in seconds.
+const voices = import.meta.glob('./voice/*.mp3', { query: '?url', import: 'default', eager: true });
+export { default as wordTimes } from './voice/times.json';
 const LOOPS = ['day', 'rain', 'snow'];
 const EDGE = 0.1; // seconds at each end of a loop that are only there to spare its seam
 const any = (list) => list[Math.floor(Math.random() * list.length)];
@@ -92,6 +95,24 @@ export class Sound {
   giant() { this.play('giant', { volume: 1.2, vary: 0.03 }); }
   lucky(level) { this.play('golden', { volume: 0.5 + level * 0.2, rate: 1 + level * 0.04, vary: 0.02 }); }
   glint(step) { this.play('chime', { volume: 0.16, rate: 0.9 + (step % 8) * 0.07 }); }
+  // Reads a line aloud and quiets the guitar under it. One line at a time: a new one, or null, stops the last.
+  async read(id) {
+    const turn = this.turn = (this.turn ?? 0) + 1;
+    this.reading?.fade.gain.setTargetAtTime(0, this.context.currentTime, 0.06);
+    this.reading?.source.stop(this.context.currentTime + 0.4);
+    this.reading = null;
+    const url = id && voices[`./voice/${id}.mp3`];
+    if (!url || !this.context) { this.tunes?.gain.setTargetAtTime(settings.music, this.context.currentTime, 0.5); return; }
+    const buffer = await this.context.decodeAudioData(await bytes(url));
+    if (turn !== this.turn) return;
+    const source = new AudioBufferSourceNode(this.context, { buffer });
+    const fade = new GainNode(this.context, { gain: 1.25 });
+    source.connect(fade).connect(this.master);
+    source.start(this.context.currentTime + 0.2);
+    this.tunes.gain.setTargetAtTime(settings.music * 0.3, this.context.currentTime, 0.4);
+    source.onended = () => { if (turn === this.turn) { this.reading = null; this.tunes.gain.setTargetAtTime(settings.music, this.context.currentTime, 0.8); } };
+    this.reading = { source, fade };
+  }
   // Quiets the guitar while something loud goes on.
   hush(quiet) { this.tunes?.gain.setTargetAtTime(quiet ? 0 : settings.music, this.context.currentTime, 0.35); }
   step(path) { this.play(path ? 'path' : 'step', { volume: 0.42, vary: 0.1 }); }
@@ -117,9 +138,7 @@ export class Sound {
   plop() { this.play('pop', { volume: 1.1, rate: 0.8 }); }
   // What an animal says. A rabbit only rustles, and a dragon breathes out.
   call(kind) {
-    if (kind === 'rabbit') this.play('grab', { volume: 0.7, rate: 1.3 });
-    else if (kind === 'dragon') { this.play('fire', { volume: 0.5, rate: 1.5 }); this.play('pig', { volume: 0.5, rate: 0.6 }); }
-    else this.play(kind, { volume: kind === 'hen' ? 1.6 : 1 });
+    this.play(kind);
   }
   bell() { for (const delay of [0, 0.28, 0.56]) this.play('bell', { delay, vary: 0.01 }); }
   home() { this.play('cheer', { vary: 0 }); this.play('chime', { volume: 0.5, delay: 0.5 }); }

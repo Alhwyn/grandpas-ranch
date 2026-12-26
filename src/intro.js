@@ -10,6 +10,8 @@ import { Person, balloon, basketShape, stand, windmill } from './ranch.js';
 import { Bits } from './effects.js';
 import { glow, lastSeed } from './tree.js';
 import { FARMS } from './place.js';
+import letterPicture from './gui/letter.webp';
+import tagPicture from './gui/tag.webp';
 
 const { PI, sin, cos, min, max } = Math;
 const smooth = (a, b, v) => { const t = min(1, max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -260,7 +262,61 @@ export class Story {
       };
       sheet.write(0);
     }
+    if (name === 'porch') {
+      land(GRASS, 6, 3.4);
+      sheet.add(cabin(), -2.7, -2.0, { s: 0.68, turn: PI + 0.22, late: 0.1 });
+      sheet.windows = [[-3.67, 1.41, 0.12], [-1.22, 1.41, -0.42]].map(([x, y, z]) => { const g = glow(3.1, '#ffa63a', 0.9); g.position.set(x, y, z); group.add(g); return g; });
+      tree('round', 3.0, -3.6, 0.5, '#8fce3f', 0.2); tree('pine', 5.4, -2.5, 0.36, '#6fb546', 0.25); tree('pine', -6.0, -2.3, 0.36, '#6fb546', 0.25); tree('birch', 4.3, -3.2, 0.4, '#c2d94e', 0.3);
+      bush('flower', -5.0, 0.7, 1.4, '#fff3d9'); bush('flower', 4.9, 0.2, 1.4, '#c9a4dc');
+      // The road he looks down, and nobody on it.
+      const road = new THREE.CatmullRomCurve3([[-1.6, 0.15], [0.6, 1.45], [2.6, 0.75], [4.2, -0.4], [6.1, -0.7]].map(([x, z]) => new THREE.Vector3(x, 0, z)));
+      const strip = [];
+      const rows = road.getSpacedPoints(60).map((p, i, all) => { const q = all[min(60, i + 1)]; const o = all[max(0, i - 1)]; const d = new THREE.Vector3(-(q.z - o.z), 0, q.x - o.x).normalize().multiplyScalar(0.40 + 0.04 * sin(i * 1.7)); return [p.clone().add(d), p.clone().sub(d)]; });
+      for (let i = 0; i < 60; i++) { const [a, b] = rows[i]; const [c, d] = rows[i + 1]; strip.push(a, b, c, b, d, c); }
+      const path = new THREE.BufferGeometry().setFromPoints(strip);
+      path.computeVertexNormals();
+      const lane = new THREE.Mesh(path, new THREE.MeshLambertMaterial({ color: '#d9b27c', emissive: '#7a5a38', emissiveIntensity: 0.7, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4 }));
+      lane.receiveShadow = true;
+      sheet.add(lane, 0, 0, { y: 0.27, late: 0.15 });
+      // A round table for two.
+      const cup = (x, z, color, turn) => [part(new THREE.LatheGeometry([[0, 0], [0.10, 0], [0.13, 0.03], [0.15, 0.22], [0.135, 0.22], [0.12, 0.05], [0, 0.04]].map(([a, b]) => new THREE.Vector2(a, b)), 32), color, { at: [x, 0.9, z] }), part(new THREE.TorusGeometry(0.065, 0.02, 12, 24), color, { at: [x + 0.18 * cos(turn), 1.02, z - 0.18 * sin(turn)], turn: [0, turn, 0] }), part(cylinder(0.13, 0.13, 0.01, 24), '#6b3a1c', { at: [x, 1.08, z] })];
+      sheet.add(mesh(join(part(cylinder(0.66, 0.66, 0.08, 48), LOOK.wood, { at: [0, 0.86, 0] }), part(cylinder(0.08, 0.10, 0.8, 20), LOOK.wood, { at: [0, 0.43, 0] }), part(cylinder(0.34, 0.40, 0.08, 32), LOOK.wood, { at: [0, 0.04, 0] }))), 1.35, -0.55, { late: 0.35, s: 1.15 });
+      const cups = new THREE.Group();
+      cups.add(mesh(join(cup(-0.27, 0.12, '#d8452f', PI), cup(0.27, 0.10, '#f4e3bd', 0))));
+      sheet.add(cups, 1.35, -0.55, { late: 0.35, s: 1.15 });
+      sheet.cups = cups;
+      sheet.steam = [-0.31, 0.31].map((x) => { const g = glow(0.6, '#ffe9c8', 0.3); g.position.set(1.35 + x, 1.6, -0.42); group.add(g); return g; });
+      sheet.lamp = glow(6.5, '#ffa94a', 0.6);
+      sheet.lamp.position.set(1.0, 1.5, 0.5);
+      group.add(sheet.lamp);
+      sheet.grandpa = someone(1, 'grandpa', 0.15, -0.35, 1.05, 0.45, 1.55);
+      sheet.grandpaHolder = sheet.props.at(-1);
+      sheet.stars = Array.from({ length: 46 }, (_, i) => { const g = glow(0.16 + (i * 7 % 5) * 0.05, i % 4 ? '#fff3d6' : '#bcd4ff', 0.9); g.position.set(-9 + (i * 61 % 100) / 100 * 18, 3.6 + (i * 37 % 100) / 100 * 3.6, -4.6 - (i % 3)); group.add(g); return g; });
+      const moon = new THREE.Mesh(new THREE.SphereGeometry(0.55, 48, 32), new THREE.MeshBasicMaterial({ color: '#fff4d2', fog: false }));
+      moon.position.set(3.4, 4.75, -4.4);
+      const shine = glow(4.2, '#fff0c4', 0.5);
+      shine.position.copy(moon.position);
+      group.add(moon, shine);
+      sheet.sky = [moon, shine];
+      const picture = new THREE.TextureLoader().load(letterPicture);
+      picture.colorSpace = THREE.SRGBColorSpace;
+      const letter = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 1.33), new THREE.MeshBasicMaterial({ map: picture, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, fog: false }));
+      letter.castShadow = true;
+      letter.visible = false;
+      group.add(letter);
+      sheet.letter = letter;
+    }
     if (name === 'gifts') {
+      const paper = document.createElement('canvas');
+      paper.width = 660; paper.height = 200;
+      const map = new THREE.CanvasTexture(paper);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.anisotropy = 4;
+      const back = Object.assign(new Image(), { onload: () => { const g = paper.getContext('2d'); g.drawImage(back, 0, 0, 660, 200); g.fillStyle = '#5a2f2a'; g.textAlign = 'center'; g.font = '700 50px "Fraunces Variable", serif'; g.fillText('Wait with this', 372, 92); g.fillText('one for me.', 372, 144); map.needsUpdate = true; }, src: tagPicture });
+      sheet.note = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 1).translate(1.35, 0, 0), new THREE.MeshBasicMaterial({ map, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, fog: false }));
+      sheet.note.position.set(0.5, 1.75, 1.9);
+      sheet.note.visible = false;
+      group.add(sheet.note);
       land(GRASS, 6.1, 3.4);
       sheet.add(cabin(), -3.7, -1.7, { s: 0.52, turn: PI + 0.45, late: 0.1 });
       const flying = balloon();
@@ -296,7 +352,7 @@ export class Story {
     this.fallen?.removeFromParent();
     this.fallen = null;
     this.book.rotation.set(0, 0, 0);
-    for (const sheet of this.sheets) { sheet.group.visible = false; sheet.time = 0; sheet.second = undefined; for (const f of sheet.fields ?? []) { f.luck.fill(0); f.pop.fill(0); } sheet.arc?.scale.setScalar(0.001); sheet.write?.(0); sheet.wrote = 0; sheet.laughed = sheet.bloomed = sheet.sighed = false; if (sheet.grandpa) sheet.grandpa.wave = sheet.grandpa.cheer = 0; }
+    for (const sheet of this.sheets) { sheet.group.visible = false; sheet.time = 0; sheet.second = sheet.third = undefined; for (const f of sheet.fields ?? []) { f.luck.fill(0); f.pop.fill(0); } sheet.arc?.scale.setScalar(0.001); sheet.write?.(0); sheet.wrote = 0; sheet.laughed = sheet.bloomed = sheet.sighed = sheet.came = sheet.tied = false; if (sheet.grandpa) sheet.grandpa.wave = sheet.grandpa.cheer = 0; }
     for (const holder of this.sheets.flatMap((s) => s.props)) { holder.rotation.x = 0; if (holder.userData.home) { holder.position.copy(holder.userData.home); holder.rotation.y = holder.userData.turn; holder.userData.gone = false; } }
     this.#next();
   }
@@ -306,14 +362,15 @@ export class Story {
     const now = TALE[this.page];
     if (now && this.line + 1 < now.lines.length) {
       this.line++;
-      this.sheets[this.page].second = this.sheets[this.page].time;
-      this.on.say(now.lines[this.line]);
+      const sheet = this.sheets[this.page];
+      sheet[this.line === 1 ? 'second' : 'third'] = sheet.time;
+      this.on.say(now.lines[this.line], `${now.scene}-${this.line + 1}`);
     } else if (this.page + 1 < TALE.length) {
       this.page++;
       this.line = 0;
       this.turn = 0;
       this.sound.page();
-      this.on.say(TALE[this.page].lines[0]);
+      this.on.say(TALE[this.page].lines[0], `${TALE[this.page].scene}-1`);
     } else this.#crash();
     this.since = 0;
   }
@@ -384,6 +441,12 @@ export class Story {
       flame.scale.set(1, f, 1);
       light.scale.setScalar(4.6 * (0.94 + f * 0.08));
     });
+    // Night falls for the porch.
+    const night = TALE[this.page]?.scene === 'porch' ? 1 : 0;
+    this.dusk = (this.dusk ?? 0) + (night - (this.dusk ?? 0)) * min(1, dt * 1.8);
+    this.sun.intensity = 3.3 - 2.45 * this.dusk;
+    this.sun.color.set('#ffd9a0').lerp(tone('#9fb4ff'), this.dusk);
+    this.fill.intensity = 1.15 - 0.35 * this.dusk;
     this.#look(dt);
   }
 
@@ -445,7 +508,7 @@ export class Story {
   }
 
   // Arms are set after `animate`, which would put them down again.
-  #pose({ name, grandpa, you, five, time }) {
+  #pose({ name, grandpa, you, five, time, second }) {
     if (name === 'bloom') {
       you.arms[1].rotation.set(-1.35 + 0.03 * sin(time * 2), 0, -0.1);
       you.arms[0].rotation.set(-1.25 + 0.03 * sin(time * 2 + 1), 0, 0.1);
@@ -456,7 +519,7 @@ export class Story {
     }
     if (name === 'dry') {
       five.forEach((one, i) => { one.top.rotation.x = 0.2 + 0.03 * sin(time * 1.3 + i); });
-      if (time > 0.9 && time < 4.6) grandpa.arms[1].rotation.set(-1.4 + 0.16 * sin(time * 14), 0, 0.25);
+      if (time > second + 0.5 && time < second + 4.2) grandpa.arms[1].rotation.set(-1.4 + 0.16 * sin(time * 14), 0, 0.25);
     }
   }
 
@@ -495,14 +558,18 @@ export class Story {
   }
 
   _bloom(sheet) {
-    const { time, flower, bloom } = sheet;
-    flower.visible = time > 0.9;
+    const { flower, bloom, second } = sheet;
+    flower.visible = sheet.time > 0.9;
+    const time = second === undefined ? min(2.2, sheet.time) : sheet.time - second + 1.4;
+    // Dead and dark until then.
+    flower.children[0].userData.light.visible = second !== undefined;
     flower.children[0].visible = time < 3.1;
     flower.children[0].scale.setScalar(0.34 * (1 - 0.75 * smooth(2.4, 3.1, time)));
     const t = spring((time - 2.4) / 1.5);
     bloom.scale.setScalar(max(0.001, 0.72 * t));
     bloom.rotation.y = -0.2 + (1 - t) * 3;
-    flower.children[2].scale.setScalar(1.4 + 3.4 * smooth(2.2, 3.4, time) + 0.2 * sin(time * 3));
+    flower.children[2].scale.setScalar(1.4 + 3.4 * smooth(2.2, 3.4, time) + 0.2 * sin(sheet.time * 3));
+    flower.children[2].visible = second !== undefined;
     if (time > 2.5 && !sheet.bloomed) {
       sheet.bloomed = true;
       this.sound.lucky(2);
@@ -511,19 +578,52 @@ export class Story {
   }
 
   _dry(sheet) {
-    const { time, second } = sheet;
-    const upTo = smooth(0.9, 4.6, time) * 5;
+    const { time, second, third } = sheet;
+    const upTo = second === undefined ? 0 : smooth(second + 0.5, second + 4.2, time) * 5;
     if (upTo !== sheet.wrote) { sheet.wrote = upTo; sheet.write(upTo); }
-    if (second === undefined) return;
-    const t = time - second;
+    if (third === undefined) return;
+    if (sheet.wrote < 5) sheet.write(sheet.wrote = 5);
+    const t = time - third;
     // It drains from the edges in, and reaches him last.
     Object.assign(this.wake, { x: -1.45, z: 0, grey: min(1, t * 2), reach: 17 * (1 - smooth(0.2, 3.2, t)) ** 1.4 - 1.2 * smooth(4, 5.2, t), ring: 0 });
     if (!sheet.sighed) { sheet.sighed = true; this.sound.ice(); }
     sheet.five.forEach((one, i) => { one.wave = t > 0.6 + i * 0.15 && t < 3.4 ? 1 : 0; });
   }
 
+  // Evening on the porch. It gets dark, and only what the lamp touches keeps its color.
+  _porch(sheet, dt) {
+    const { time, second, third, grandpa, letter } = sheet;
+    const gone = third === undefined ? 0 : smooth(third + 0.3, third + 2.4, time);
+    const lit = (1 - gone) * smooth(0.5, 1.6, time);
+    sheet.windows.forEach((g, i) => { g.material.opacity = 0.9 * lit * (0.94 + 0.06 * sin(time * 7 + i * 2)); });
+    sheet.lamp.material.opacity = 0.6 * lit;
+    sheet.stars.forEach((g, i) => { g.material.opacity = smooth(0.6 + i * 0.03, 1.8 + i * 0.03, time) * (0.45 + 0.5 * sin(time * 1.4 + i * 2.3) ** 2); });
+    sheet.sky.forEach((m) => { m.visible = time > 0.7; });
+    // The cups come on the second line, one after the other in the light.
+    sheet.cups.visible = second !== undefined;
+    if (second !== undefined && !sheet.poured) { sheet.poured = true; this.sound.plop(); }
+    if (second === undefined) sheet.poured = false;
+    sheet.cups.position.y = second === undefined ? 0 : 0.5 * (1 - spring((time - second) / 0.5));
+    sheet.steam.forEach((g, i) => { const u = (time * 0.35 + i * 0.5) % 1; g.visible = second !== undefined && !gone; g.position.y = 1.55 + u * 0.8; g.material.opacity = 0.32 * sin(u * PI) * lit; g.scale.setScalar(0.35 + u * 0.5); });
+    Object.assign(this.wake, { x: 0.4, z: -0.9, grey: 1, reach: 5.6 * (1 - gone) + 0.001, ring: 0 });
+    // He folds down into the page, as paper does.
+    const holder = sheet.grandpaHolder;
+    if (third !== undefined) holder.scale.y = max(0.001, holder.scale.y * (1 - smooth(third + 0.5, third + 2.0, time)));
+    holder.visible = holder.visible && gone < 0.97;
+    // He looks down the road, and now and then at the other cup.
+    grandpa.rotation.y = second === undefined ? 0 : -0.35 * smooth(second + 1.2, second + 2.2, time);
+    letter.visible = third !== undefined && time > third + 1.5;
+    if (!letter.visible) return;
+    const fall = min(1, (time - third - 1.5) / 2.6);
+    if (!sheet.came) { sheet.came = true; this.sound.page(); }
+    letter.position.set(1.1 + sin(fall * 9) * 0.8 * (1 - fall), 6.2 - 3.9 * fall, 1.5);
+    letter.rotation.set(-0.35 + sin(fall * 9 + 1) * 0.5 * (1 - fall), 0, cos(fall * 9) * 0.35 * (1 - fall) - 0.05);
+  }
+
   _gifts(sheet) {
-    const { time, seed } = sheet;
+    const { time, seed, second, note } = sheet;
+    note.visible = second !== undefined && !this.crash;
+    if (note.visible) { note.scale.setScalar(max(0.001, spring((time - second) / 0.7))); note.rotation.z = 0.05 * sin(time * 1.7) + 0.03; if (!sheet.tied) { sheet.tied = true; this.sound.page(); } }
     seed.position.y = 0.16 + 0.1 * sin(time * 1.8);
     seed.rotation.y = time * 0.7;
     const big = 1 + 0.12 * sin(time * 3);
@@ -574,7 +674,7 @@ export class Story {
     const EACH = 0.52;
     const FLY = 0.85;
     const last = FIRST + EACH * (loot.length - 1) + FLY;
-    if (t > 0.8 && !c.told) { c.told = true; this.on.say(TAKEN[0]); }
+    if (t > 0.8 && !c.told) { c.told = true; this.on.say(TAKEN[0], 'taken-1'); }
     const open = smooth(FIRST - 0.4, FIRST, t) * smooth(last + 0.25, last, t);
     const mouth = this.spot ??= new THREE.Vector3();
     maw.getWorldPosition(mouth);
@@ -627,7 +727,7 @@ export class Story {
     holder.scale.setScalar(s * (1 + 0.25 * smooth(last + 0.5, last + 1.1, t)));
     holder.rotation.set(0, 0, a * 6.1);
     seed.userData.light.scale.setScalar(3.2 + 2.6 * smooth(last + 0.4, last + 1.2, t) + 0.3 * sin(t * 4));
-    if (t > last + 0.6 && !c.missed) { c.missed = true; this.on.say(TAKEN[1]); this.sound.lucky(1); }
+    if (t > last + 0.6 && !c.missed) { c.missed = true; this.on.say(TAKEN[1], 'taken-2'); this.sound.lucky(1); }
     if (t > last + 2.6 && !c.asked) { c.asked = true; this.sound.stamp(); pinch.reach = 1; this.on.bill(); }
   }
 
@@ -637,7 +737,9 @@ export class Story {
     // Tall screens stand further back, so that both pages fit.
     const wide = min(1, camera.aspect / 1.55);
     const back = (camera.aspect < 1 ? 1.15 : 1) / max(0.42, wide);
-    const close = { bloom: camera.aspect < 1 ? 0.9 : 0.74, gifts: camera.aspect < 1 ? 1 : 0.92 }[TALE[this.page]?.scene] ?? 1;
+    const tall = camera.aspect < 1;
+    // Slowly nearer for as long as a line is read.
+    const close = ({ bloom: tall ? 0.9 : 0.74, porch: tall ? 1 : 0.96, gifts: tall ? 1 : 0.92 }[TALE[this.page]?.scene] ?? 1) * (1 - 0.07 * smooth(0, 10, this.since));
     this.zoom += ((this.crash?.hit ? 1.0 : close) - this.zoom) * (this.zoom ? min(1, dt * 1.6) : 1);
     const open = 1 + 0.5 * (1 - smooth(0, 2.2, this.time));
     const far = this.zoom * back * open;
