@@ -2955,6 +2955,7 @@ function tick(dt) {
 // ---- Saving ----
 
 function save() {
+  if (left) return; // up on the porch, which is no place to come back to
   store.save({ game, seen, basket: prize ? [...basket, prize.item] : basket, stock, plots: garden.save(), player: flight ? null : { x: player.position.x, z: player.position.z, yaw: player.yaw } });
 }
 const saved = store.load();
