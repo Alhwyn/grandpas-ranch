@@ -281,7 +281,7 @@ export const newGame = () => ({
   money: 0, earned: 0, time: 0, picked: 0, served: 0, lucky: 0, known: 0, visits: 0,
   seeds: 1, seed: 0, fields: 1, stand: false, jobs: { keeper: 0, waterer: 0, picker: 0 },
   tools: { glove: 0, sow: 0, pour: 0 }, // how far along each line of TOOLS
-  supplies: { boots: 0, reach: 0, soil: 0, tune: 0, carry: 0 }, belt: [0], packs: 1, // the kinds of seed at hand, in their slots
+  supplies: { boots: 0, reach: 0, soil: 0, tune: 0, carry: 0 }, belt: [0, null, null, null], packs: 1, // the kinds of seed at hand, in their slots
   barn: 0, robots: 0, shop: 0, folk: [],
   // Dishes on their way, dishes on the table, how many of each were ever made, and the dish of the day.
   pot: [], dishes: [], cooked: {}, today: 'pie', fancy: 0,
@@ -464,7 +464,7 @@ export function stockUp(game) {
   return fresh || come.length > 0;
 }
 // Every kind you can plant now: the ones from the catalogue, and fruit you hold a seed of.
-export const choices = (game) => CROPS.map((_, i) => i).filter((i) => (isFruit(i) ? game.bag[CROPS[i].id] > 0 : i < game.seeds));
+export const choices = (game) => CROPS.map((_, i) => i).filter((i) => (isFruit(i) || i < game.seeds) && owned(game, i) > 0);
 // How many seeds of a kind you have. Carrots never run out, so there is always something to plant.
 export const owned = (game, seed) => (seed ? game.bag[CROPS[seed].id] ?? 0 : Infinity);
 // Takes one seed out of the bag. False if there is none.
@@ -482,21 +482,21 @@ export function usable(game) {
 // Seeds of the kinds you know come in bags, bigger ones as the ranch grows.
 export const packOf = (game) => (game.beds < BEDS.length && game.fields < 2 ? 8 : game.fields < 3 ? 16 : game.fields < 5 ? 32 : 64);
 export const HAND = 4; // kinds of seed at hand, in the slots along the bottom
-// Puts a kind of seed at hand. With no slot free it takes the place of the one that pays least, but never of the free carrots.
+// Puts a kind of seed at hand, in the first empty slot. With none it takes the place of the one that pays least, but never of the free carrots.
 export function stow(game, seed, slot) {
   const { belt } = game;
   if (belt.includes(seed)) return;
-  if (slot === undefined && belt.length < HAND) { belt.push(seed); return; }
+  const free = belt.findIndex((crop) => crop === null);
   const least = belt.reduce((a, crop, i) => (crop && (a < 0 || CROPS[crop].pays < CROPS[belt[a]].pays) ? i : a), -1);
-  belt[slot ?? Math.max(0, least)] = seed;
+  belt[slot ?? (free >= 0 ? free : Math.max(0, least))] = seed;
 }
-// Used up seeds leave their slot, and a free slot fills itself.
+// Used up seeds leave their slot empty (null), the others stay where they are, and what you have more of fills the gaps.
 export function tidy(game) {
   const all = choices(game);
-  if (game.belt.some((crop) => !all.includes(crop))) game.belt = game.belt.filter((crop) => all.includes(crop));
+  if (!all.includes(game.seed)) game.seed = usable(game);
+  if (game.belt.length !== HAND || game.belt.some((crop) => crop !== null && !all.includes(crop))) game.belt = Array.from({ length: HAND }, (_, k) => (all.includes(game.belt[k]) ? game.belt[k] : null));
   stow(game, game.seed);
-  if (game.belt.length >= Math.min(all.length, HAND)) return;
-  for (const crop of all.sort((a, b) => Number(owned(game, b) > 0) - Number(owned(game, a) > 0) || CROPS[b].pays - CROPS[a].pays)) if (game.belt.length < HAND) stow(game, crop);
+  for (const crop of all.sort((a, b) => CROPS[b].pays - CROPS[a].pays)) if (game.belt.includes(null)) stow(game, crop);
 }
 // Every kind somebody may ask for.
 export const known = (game) => CROPS.map((_, i) => i).filter((i) => (isFruit(i) ? game.grown.includes(CROPS[i].id) : i < game.seeds));

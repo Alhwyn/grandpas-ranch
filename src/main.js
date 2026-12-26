@@ -1761,13 +1761,13 @@ function fillBag() {
   if (!basket.length) $('#bag-load div').textContent = 'Nothing in it.';
   $('#bag-belt').replaceChildren(...Array.from({ length: HAND }, (_, k) => {
     const crop = game.belt[k];
-    const pick = () => { slotAt = k; if (crop !== undefined) choose(crop); fillBag(); satchel.refocus(); };
-    return crop === undefined ? card(null, 'Empty', `Slot ${k + 1 + GRIPS.length}`, `empty ${k === slotAt ? 'now' : ''}`, pick) : card(CROPS[crop].id, CROPS[crop].name, seedName(crop), k === slotAt ? 'now' : '', pick);
+    const pick = () => { slotAt = k; if (typeof crop === 'number') choose(crop); fillBag(); satchel.refocus(); };
+    return typeof crop !== 'number' ? card(null, 'Empty', `Slot ${k + 1 + GRIPS.length}`, `empty ${k === slotAt ? 'now' : ''}`, pick) : card(CROPS[crop].id, CROPS[crop].name, seedName(crop), k === slotAt ? 'now' : '', pick);
   }));
   const rest = choices(game).filter((crop) => !game.belt.includes(crop));
   $('#bag-box').hidden = !rest.length;
   $('#bag-box div').replaceChildren(...rest.map((crop) => card(CROPS[crop].id, CROPS[crop].name, seedName(crop), '', () => {
-    stow(game, crop, slotAt < game.belt.length ? slotAt : undefined);
+    stow(game, crop, slotAt);
     choose(crop);
     fillBag();
     satchel.refocus();
@@ -2045,7 +2045,7 @@ const picture = (image, id) => { const src = pictureURL[id]; if (image.dataset.o
 function takeSlot(k) {
   if (k < GRIPS.length) { if (holding !== GRIPS[k]) { holding = GRIPS[k]; sound.click(); } return; }
   const seed = game.belt[k - GRIPS.length];
-  if (seed === undefined) return;
+  if (typeof seed !== 'number') return;
   if (seed !== game.seed) choose(seed); else if (holding !== 'plant') { holding = 'plant'; sound.click(); }
 }
 const slotButton = (key, press) => {
@@ -2071,12 +2071,11 @@ function drawSlots() {
   });
   [...$('#seeds').children].forEach((slot, k) => {
     const crop = game.belt[k];
-    const none = crop === undefined;
+    const none = typeof crop !== 'number';
     slot.classList.toggle('empty', none);
     slot.classList.toggle('fruit', !none && isFruit(crop));
     slot.classList.toggle('now', !none && crop === game.seed && holding === 'plant');
     slot.classList.toggle('chosen', !none && crop === game.seed && holding !== 'plant');
-    slot.classList.toggle('poor', !none && !owned(game, crop));
     write(slot, none ? '' : crop ? String(owned(game, crop)) : '');
     if (!none) picture(slot.children[1], CROPS[crop].id);
   });
@@ -2582,9 +2581,9 @@ function tick(dt) {
     for (let i = 0; i < SLOTS; i++) if (input.pressed(`seed${i + 1}`)) takeSlot(i);
     const step = Number(input.pressed('next')) - Number(input.pressed('previous'));
     if (step) {
-      const many = GRIPS.length + game.belt.length;
-      const now = GRIPS.includes(holding) ? GRIPS.indexOf(holding) : GRIPS.length + game.belt.indexOf(game.seed);
-      takeSlot((now + step + many) % many);
+      const full = Array.from({ length: SLOTS }, (_, k) => k).filter((k) => k < GRIPS.length || typeof game.belt[k - GRIPS.length] === 'number');
+      const now = full.indexOf(GRIPS.includes(holding) ? GRIPS.indexOf(holding) : GRIPS.length + game.belt.indexOf(game.seed));
+      takeSlot(full[(now + step + full.length) % full.length]);
     }
     if (flight) fly(dt);
     else if (tractor.riding && !shot) tractor.drive(dt, input, player);

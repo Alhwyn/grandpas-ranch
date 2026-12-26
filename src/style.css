@@ -330,3 +330,5 @@ body:has(#shop:not([hidden]), #bag:not([hidden]), #album:not([hidden])) #toasts 
 #bar { gap: 9px; } #pack { margin-left: 14px; }
 @media (max-width: 760px), (max-height: 520px) { #bar { gap: 5px; } #pack { margin-left: 4px; } }
 @media (max-width: 560px) { #bar kbd { display: none; } #bar { flex-direction: row; align-items: flex-end; left: 50%; transform: translateX(-50%); max-width: none; } #seeds { flex-wrap: nowrap; gap: 3px; } #tools, #pack { gap: 3px; } }
+/* An empty slot: only a hollow, until there are seeds for it. */
+#seeds .empty { opacity: 1; filter: none; } #seeds .empty::before { background: #2a181238; border: 2px dashed #fff3cf88; border-radius: 9px; inset: 14px 5px 2px; }
