@@ -53,3 +53,7 @@ Every job is done by holding the button until the ring is full: `WORK` in `src/e
 - `patch.json` names the project (alhwyn/grandpas-ranch), the version and the channel. For a new version: raise `version`, `npm run build`, `pch check dist`, then `pch publish`. Channel `private` is for trying it; `public` puts it out for everyone and cannot be deleted afterwards
 - `public/share.jpg` is the picture for shared links, `art/covers` the covers on Patch; `node test/cover.mjs <folder>` takes all three from the opening
 - `public/CREDITS.md` ships with the game and has to stay
+
+## License
+
+This project is licensed under the MIT License. See [LICENSE](LICENSE).
