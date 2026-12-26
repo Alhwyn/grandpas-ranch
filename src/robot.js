@@ -243,13 +243,17 @@ export class Robots {
     const dx = robot.position.x - x || 0.01;
     const dz = robot.position.z - z;
     const d = Math.hypot(dx, dz) || 1;
-    if (d > 0.95) { walk(robot, x + dx / d * 0.85, z + dz / d * 0.85, speed, dt); return; }
+    if (d > 0.95) { robot.done = 0; walk(robot, x + dx / d * 0.85, z + dz / d * 0.85, speed, dt); return; }
     robot.face(-dx, -dz, dt);
-    robot.animate(dt, 0);
-    if (robot.rest > 0) return;
-    robot.reach = 1;
-    robot.rest = 0.55 / quick;
+    // Its arms go up and down while it works, and the bed shows how far it is.
     const i = robot.target;
+    const doing = garden.state(i);
+    robot.done = Math.min(1, (robot.done ?? 0) + dt * quick / 1.05);
+    if (robot.done < 0.9) robot.reach = 0.5 + 0.3 * sin(robot.done * 22);
+    if (doing === EMPTY) garden.plots[i].hole = robot.done; else if (doing !== GROWING) garden.plots[i].pull = robot.done; else this.on.pouring(i, robot);
+    robot.animate(dt, 0);
+    if (robot.done < 1) return;
+    robot.done = 0;
     this.#drop(robot);
     // The floating kind reaches the plants around it too.
     for (const k of garden.around(i, robot.sleek ? 1.8 : 0)) {

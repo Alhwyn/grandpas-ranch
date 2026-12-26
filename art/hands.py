@@ -36,7 +36,8 @@ def joints(y, long, thick):
 THUMB = [np.array(p) for p in ((0.058, 0.018, 0.078), (0.040, 0.044, 0.066), (0.010, 0.052, 0.0545), (-0.020, 0.046, 0.0500), (-0.036, 0.043, 0.0465))]
 
 
-def arm():
+def arm(glove=None):
+    """`glove` is (leather, seam, cuff) for a gloved one."""
     fingers = []
     for y, long, r in FINGERS:
         p = joints(y, long, r)
@@ -69,7 +70,15 @@ def arm():
             for k in (-0.0035, 0.0035):
                 c = q + out * r * 1.10 + side * k
                 cuts.append(stroke([c - (0, r * 0.55, 0), c + (0, r * 0.55, 0)], 0.0011))
-    skin = carve(0.0025, skin, blend(0.001, *cuts))
+    if glove:
+        # Leather sits a little off the hand, and folds over at the wrist.
+        snug = skin
+        cuff = stroke([at(0.030), at(0.052), at(0.078)], [0.0385, 0.0445, 0.0515])
+        loose = lambda p: snug(p) - 0.0022 + 0.0007 * np.sin(p[..., 0] * 210) * np.sin(p[..., 1] * 190)
+        ends = lambda p: (p - WRIST) @ ALONG
+        skin = blend(0.006, lambda p: np.where(ends(p) < 0.05, loose(p), snug(p) + 0.0008), lambda p: np.maximum(cuff(p), ends(p) - 0.080))
+    else:
+        skin = carve(0.0025, skin, blend(0.001, *cuts))
 
     def tone(p, n):
         c = SKIN * (1 + 0.07 * wobble(p, 30, 2))
@@ -81,15 +90,25 @@ def arm():
         c = mix(c, FLUSH, red)
         # Freckles, and a little more sun on the outside of the arm.
         t = (p - WRIST) @ ALONG
+        if glove and t < 0.0815:
+            leather, seam, cuff = (linear(x) for x in glove)
+            c = mix(leather * (0.86 + 0.22 * wobble(p, 26, 4)), leather * 0.55, 0.30 * red)
+            for y, long, r in FINGERS:  # a row of stitches down each finger's back
+                j = joints(y, long, r)
+                near = min(np.linalg.norm(p - (j[0] + (j[1] - j[0]) * k / 5 + (0.010, 0, -0.010))) for k in range(1, 6))
+                c = mix(c, seam, 0.95 * step(0.0062, 0.0040, near))
+            if t > 0.034:
+                c = mix(cuff * (0.94 + 0.1 * wobble(p, 60, 2)), seam, step(0.0032, 0.0018, min(abs(t - 0.040), abs(t - 0.074))))
+            return c
         if t > 0.0:
             c = mix(c, DEEP, 0.10 * step(0, 0.1, t) + 0.30 * step(0.80, 0.93, 0.5 + 0.5 * wobble(p, 210, 5)))
         return c
-    things = [finish(surface('skin', skin, (-0.08, -0.22, -0.09), (0.27, 0.085, 0.42), 0.0036, 15000), tone, 0.40, 0.10, 0.30)]
+    things = [finish(surface('skin', skin, (-0.08, -0.22, -0.09), (0.27, 0.085, 0.42), 0.0036, 15000), tone, *((0.30, 0.45, 0.0) if glove else (0.40, 0.10, 0.30)))]
     # Nails, set into the tips.
-    for (y, long, r) in FINGERS:
+    for (y, long, r) in () if glove else FINGERS:
         p = joints(y, long, r)
         things.append(nail((p[3] + p[4]) / 2, p[4] - p[3], (-0.75, 0, 0.75), r))
-    things.append(nail(THUMB[4] * 0.62 + THUMB[3] * 0.38, THUMB[4] - THUMB[3], (0, 0.25, 1), 0.0168))
+    if not glove: things.append(nail(THUMB[4] * 0.62 + THUMB[3] * 0.38, THUMB[4] - THUMB[3], (0, 0.25, 1), 0.0168))
     things += sleeve()
     return things
 
@@ -267,7 +286,7 @@ def can():
 
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
-for name, build, reach in (('arm', arm, 0.05), ('held-trowel', trowel, 0.06), ('held-basket', basket, 0.12), ('held-can', can, 0.12)):
+for name, build, reach in (('arm', arm, 0.05), ('arm-glove', lambda: arm(('#d59a4a', '#fff0c8', '#c8402c')), 0.05), ('arm-magic', lambda: arm(('#2b4a8c', '#ffd35a', '#f0b63a')), 0.05), ('held-trowel', trowel, 0.06), ('held-basket', basket, 0.12), ('held-can', can, 0.12)):
     if ONLY and name not in ONLY:
         continue
     things = build()

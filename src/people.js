@@ -185,6 +185,9 @@ export class Visitors {
   }
 }
 
+// Seconds a helper needs for one bed.
+const TASK = { planter: 1.9, picker: 1.35, waterer: 1.3 };
+const DEED = { waterer: 'water', picker: 'pick', planter: 'plant' };
 const HOME = { keeper: [STAND.x - 1.1, STAND.z - 1.6], waterer: [2, 3], picker: [12, 2], planter: [-2, 3] };
 
 export class Crew {
@@ -237,10 +240,11 @@ export class Crew {
     const { garden } = this;
     const wants = {
       waterer: (i, plot) => !plot.wet && garden.state(i) === GROWING,
-      picker: (i) => garden.spare(i),
+      picker: (i) => (w.again ? garden.state(i) === EMPTY : garden.spare(i)),
       planter: (i) => garden.state(i) === EMPTY && this.on.canPlant(),
     }[w.job];
     const full = w.load.length >= 14;
+    if (w.target < 0) w.doing = null;
     if (w.target >= 0 && !wants(w.target, garden.plots[w.target])) this.#drop(w);
     if (w.target < 0 && !full) {
       w.target = garden.find(w.position.x, w.position.z, wants);
@@ -257,21 +261,31 @@ export class Crew {
     const dx = w.position.x - x || 0.01;
     const dz = w.position.z - z;
     const d = Math.hypot(dx, dz) || 1;
-    if (d > 0.85) { walk(w, x + dx / d * 0.75, z + dz / d * 0.75, 3.2, dt); return; }
+    if (d > 0.78) { w.doing = null; walk(w, x + dx / d * 0.68, z + dz / d * 0.68, 3.2, dt); return; }
     w.face(-dx, -dz, dt);
     w.position.y = height(w.position.x, w.position.z);
-    w.animate(dt, 0);
-    if (w.rest > 0) return;
-    w.reach = 1;
-    w.rest = 0.45;
+    // Down to the bed, the work itself, and up again.
     const i = w.target;
+    if (!w.doing) { w.doing = w.again ? 'planter' : w.job; w.done = 0; }
+    w.done = Math.min(1, w.done + dt / TASK[w.doing]);
+    w.animate(dt, 0);
+    if (w.doing === 'waterer') this.on.pouring(i, w);
+    else if (w.doing === 'picker') garden.plots[i].pull = Math.min(1, w.done * 1.2);
+    else garden.plots[i].hole = w.done;
+    if (w.done < 1) return;
+    this.on[DEED[w.doing]](i, w);
+    const picked = w.doing === 'picker';
     this.#drop(w);
-    this.on[{ waterer: 'water', picker: 'pick', planter: 'plant' }[w.job]](i, w);
+    // A harvest hand plants the bed again, unless there is someone for that.
+    w.again = picked && !this.game.jobs.planter && garden.state(i) === EMPTY && !garden.plots[i].busy;
+    if (w.again) { w.target = i; garden.plots[i].busy = w; }
   }
 
   #drop(w) {
     if (this.garden.plots[w.target]?.busy === w) this.garden.plots[w.target].busy = null;
     w.target = -1;
+    w.doing = null;
+    w.again = false;
   }
 }
 

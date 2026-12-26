@@ -7,7 +7,7 @@ export const tune = {
   luck: 1,
   visitors: 1,
   // Hands
-  repeat: 0.17, // seconds between plants while you hold the button
+  work: 1, // how fast the jobs go that you hold the button for
   bounce: 1,
   // Move
   walkSpeed: 5.5,
@@ -29,7 +29,7 @@ export const defaults = { ...tune };
 
 const GROUPS = {
   Ranch: [['speed', 'Game speed', 0.1, 3], ['grow', 'Growing speed', 0.2, 5], ['luck', 'Golden and giant crops', 0, 10], ['visitors', 'Visitors', 0.2, 5]],
-  Hands: [['repeat', 'Time between plants', 0.05, 0.5], ['bounce', 'Bounce when picked', 0, 3]],
+  Hands: [['work', 'Speed of your work', 0.3, 3], ['bounce', 'Bounce when picked', 0, 3]],
   Move: [['walkSpeed', 'Walk speed', 2, 12], ['runSpeed', 'Run speed', 4, 20], ['view', 'Field of view', 50, 100]],
   Light: [['sunColor', 'Sun color'], ['sunPower', 'Sun strength', 0, 8], ['sunHeight', 'Sun height', 8, 80], ['shade', 'Light in shadows', 0.3, 5], ['hazeColor', 'Haze color'], ['hazeStart', 'Haze distance', 0, 0.8], ['exposure', 'Brightness', 0.4, 2]],
   World: [['grass', 'Grass height', 0, 3], ['wind', 'Wind', 0, 4]],

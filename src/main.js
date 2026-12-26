@@ -3,7 +3,7 @@ import '@fontsource-variable/nunito';
 import './style.css';
 import * as THREE from 'three';
 import { pathDistance, STAND, TRUCK, MAILBOX, HILL, TREE, NEST, CART, FIELDS, FARMS, GATE, plotX, plotZ, height } from './place.js';
-import { CROPS, BASIC, RARITY, isFruit, bears, choices, JOBS, PARTS, ROBOTS, FOLK, SHOPS, DISHES, TODAY, STAND as MARKUP, fill, brew, nextToday, ANIMALS, EGGS, note, count, stamps, has, turnedUp, bedPrice, BEDS, STAND_PRICE, VALLEY, LUCK, RUN, newGame, supply, crew as hasCrew, ready, pace, freed, BILL, WAKES, progress, carryOver, offers, buy, worth, short, times, special, look as looks, MARKS, RARE_MARKS } from './economy.js';
+import { CROPS, BASIC, RARITY, isFruit, bears, choices, JOBS, PARTS, ROBOTS, FOLK, SHOPS, DISHES, TODAY, STAND as MARKUP, fill, brew, nextToday, ANIMALS, EGGS, note, count, stamps, has, turnedUp, bedPrice, BEDS, STAND_PRICE, VALLEY, LUCK, RUN, newGame, supply, WORK, TOOLS, skill, span, width, alone, crew as hasCrew, ready, pace, freed, BILL, WAKES, progress, carryOver, offers, buy, worth, short, times, special, look as looks, MARKS, RARE_MARKS } from './economy.js';
 import { TaxMan, HOME, started as called } from './taxman.js';
 import { Story } from './intro.js';
 import { Tree, lastSeed } from './tree.js';
@@ -119,20 +119,35 @@ const tools = {};
     camera.add(group);
     return group;
   };
-  tools.plant = right(held(art['held-trowel']));
-  tools.water = right(held(art['held-can']), { at: [0, 0.2, 0.205], turn: [-0.6, 0, 0] });
+  // One for each step of TOOLS in economy.js.
+  tools.plant = ['held-trowel', 'held-stick', 'held-drill'].map((name) => right(held(art[name])));
+  tools.water = [right(held(art['held-can']), { at: [0, 0.2, 0.205], turn: [-0.6, 0, 0] }), right(held(art['held-hose']))];
   tools.seed = right(lastSeed(0.11), { at: [0, -0.055, 0.02] });
   // The bare hand: it goes down to the leaves, and comes up with what it pulled.
   tools.pull = right(new THREE.Group());
   // It has further to go than the others, so the forearm is longer.
-  const long = art.arm.clone();
+  const longer = (arm) => {
+  const long = arm.clone();
   const { position } = long.attributes;
   const [wx, wy, wz, ax, ay, az] = [0.062, -0.012, 0.118, 0.398, -0.418, 0.816]; // wrist, and which way the arm runs from it
   for (let i = 0; i < position.count; i++) {
     const past = Math.max(0, (position.getX(i) - wx) * ax + (position.getY(i) - wy) * ay + (position.getZ(i) - wz) * az - 0.1) * 1.3;
     position.setXYZ(i, position.getX(i) + ax * past, position.getY(i) + ay * past, position.getZ(i) + az * past);
   }
-  tools.pull.children[1].geometry = long;
+  return long;
+  };
+  const sleeves = [art.arm, art['arm-glove'], art['arm-magic']];
+  const reaching = sleeves.map(longer);
+  let worn = 0;
+  // Puts on the gloves you have, on every hand but the one with grandpa's seed.
+  tools.wear = (n) => {
+    if (n === worn) return;
+    worn = n;
+    for (const one of tools.water) one.children[1].geometry = sleeves[n];
+    for (const one of [...tools.plant, tools.pull]) one.children[1].geometry = reaching[n];
+    left.geometry = reaching[n];
+  };
+  for (const one of [...tools.plant, tools.pull]) one.children[1].geometry = reaching[0];
   tools.pull.prize = CROPS.map(({ id }) => {
     const m = cropMesh(items[id], 1, firm);
     m.castShadow = m.receiveShadow = false;
@@ -147,6 +162,7 @@ const tools = {};
   tools.basket = new THREE.Group();
   const left = held(art.arm);
   left.position.set(-0.03, 0.33, 0);
+  left.geometry = reaching[0];
   left.scale.x = -1;
   left.rotation.z = -Math.PI / 2;
   tools.basket.add(held(art['held-basket']), left);
@@ -365,14 +381,25 @@ const team = new Crew(scene, game, garden, {
     garden.water(i);
     bits.burst(plotX(i), 0.7, plotZ(i), 5, { color: colors.water, size: 0.03, speed: 2, lift: 0.6, spread: 0.6 });
   },
+  // While somebody pours: the bed darkens and drops fall from the can.
+  pouring(i, w) {
+    const plot = garden.plots[i];
+    plot.damp = Math.max(plot.damp, w.done);
+    if (w.done > 0.15 && near(w.position, 26)) drops.fall(w.position.x + (plotX(i) - w.position.x) * 0.95, w.position.y + 0.62, w.position.z + (plotZ(i) - w.position.z) * 0.95, (plotX(i) - w.position.x) * 0.3, (plotZ(i) - w.position.z) * 0.3);
+  },
   pick(i, w) {
-    w.load.push(gather(i));
+    const item = gather(i);
+    w.load.push(item);
+    if (!near(w.position, 26)) return;
+    spot.set(plotX(i), 0.4, plotZ(i));
+    pickups.add(item.crop, spot, w.position.clone().setY(w.position.y + 0.75), { size: 0.8 * item.size, high: 0.7 });
+    bits.burst(plotX(i), 0.2, plotZ(i), 5, { color: colors.soil, size: 0.045, speed: 2.8, lift: 1.3 });
   },
   plant(i) {
     const crop = affordable();
     game.money -= CROPS[crop].seed;
     garden.plant(i, crop);
-    if (Math.random() < 0.3 && near({ x: plotX(i), z: plotZ(i) }, 12)) bits.burst(plotX(i), 0.25, plotZ(i), 4, { color: colors.soil, size: 0.04, speed: 2.6, lift: 1 });
+    if (near({ x: plotX(i), z: plotZ(i) }, 12)) bits.burst(plotX(i), 0.25, plotZ(i), 4, { color: colors.soil, size: 0.04, speed: 2.6, lift: 1 });
   },
   canPlant: () => true,
   unload(w) {
@@ -536,8 +563,8 @@ function affordable() {
 
 // ---- Using things ----
 
-const KEY = () => ({ keyboard: 'Click', pad: 'A', touch: 'Tap Use' }[input.device]);
-const HOLD = () => ({ keyboard: 'Hold click', pad: 'Hold A', touch: 'Hold Use' }[input.device]);
+const KEY = () => ({ keyboard: 'E', pad: 'A', touch: 'Tap Use' }[input.device]);
+const HOLD = () => ({ keyboard: 'Hold E', pad: 'Hold A', touch: 'Hold Use' }[input.device]);
 
 // What the player is looking at or standing by.
 function look() {
@@ -546,7 +573,7 @@ function look() {
   if (tractor.near(player.position)) return { kind: 'climb', text: `${KEY()}: drive the tractor` };
   camera.getWorldDirection(direction);
   const { x, z } = player.position;
-  if (!game.woke) return Math.hypot(x - TREE.x, z - TREE.z) < 4.4 ? { kind: 'seed', text: `${KEY()}: plant grandpa's last seed` } : null;
+  if (!game.woke) return Math.hypot(x - TREE.x, z - TREE.z) < 4.4 ? { kind: 'seed', text: `${HOLD()}: plant grandpa's last seed` } : null;
   if (sprout < 5) return null;
   if (direction.y < -0.02) {
     const t = Math.min(REACH + 0.6, (camera.position.y - 0.35) / -direction.y * 1);
@@ -558,15 +585,15 @@ function look() {
     if (next >= 0 && game.earned) {
       const off = Math.hypot(plotX(next) - ax, plotZ(next) - az);
       const price = bedPrice(game);
-      if (off < 1 && (index < 0 || off < Math.hypot(plotX(index) - ax, plotZ(index) - az))) return game.money >= price ? { kind: 'dig', index: next, text: `${KEY()}: dig a new bed for $${price}` } : { kind: 'none', text: `A new bed costs $${price}. Sell some carrots first` };
+      if (off < 1 && (index < 0 || off < Math.hypot(plotX(index) - ax, plotZ(index) - az))) return game.money >= price ? { kind: 'dig', index: next, text: `${HOLD()}: dig a new bed for $${price}` } : { kind: 'none', text: `A new bed costs $${price}. Sell some carrots first` };
     }
     if (index >= 0) {
       const state = garden.state(index);
-      if (state === EMPTY) return { kind: 'plant', index, text: `${KEY()}: plant ${game.seed ? CROPS[game.seed].many : 'a carrot'}${isFruit(game.seed) ? `, bears ${bears(game.seed)} times` : ''}` };
+      if (state === EMPTY) return { kind: 'plant', index, text: `${HOLD()}: plant ${game.seed ? CROPS[game.seed].many : 'a carrot'}${isFruit(game.seed) ? `, bears ${bears(game.seed)} times` : ''}` };
       if (state === RIPE) return { kind: 'pick', index, text: pickText(index) };
       const left = Math.ceil(garden.left(index, pace(game)));
       const ready = `ready in ${left} second${left === 1 ? '' : 's'}`;
-      if (!garden.plots[index].wet && watering()) return { kind: 'water', index, text: `${KEY()}: water, ${ready}` };
+      if (!garden.plots[index].wet && watering()) return { kind: 'water', index, text: `${HOLD()}: water, ${ready}` };
       return { kind: 'none', index, text: `Growing, ${ready}` };
     }
   }
@@ -590,14 +617,14 @@ function look() {
   }
   if (cart.open && Math.hypot(x - CART.x, z - CART.z) < 3.6) return { kind: 'cart', text: `${KEY()}: look through the seed cart` };
   if (Math.hypot(x - STAND.x, z - STAND.z) < 4.6) {
-    if (!game.stand) return { kind: 'fix', text: game.money >= STAND_PRICE ? `${KEY()}: fix the stand for $${STAND_PRICE}` : `Fixing the stand takes $${STAND_PRICE}` };
-    if (visitors.waiting) return { kind: 'serve', text: `${KEY()}: serve ${nameOf(visitors.waiting.number)}` };
+    if (!game.stand) return { kind: 'fix', text: game.money >= STAND_PRICE ? `${HOLD()}: fix the stand for $${STAND_PRICE}` : `Fixing the stand takes $${STAND_PRICE}` };
+    if (visitors.waiting) return { kind: 'serve', text: `${HOLD()}: serve ${nameOf(visitors.waiting.number)}` };
     if (stock.every((list) => !list.length)) return { kind: 'none', text: 'The crates are empty. Bring something you picked.' };
     return { kind: 'none', text: '' };
   }
   if (Math.hypot(x - TRUCK.x, z - TRUCK.z) < 3.8) {
     const total = basket.reduce((sum, item) => sum + worth(item), 0);
-    return basket.length ? { kind: 'sell', text: `${KEY()}: sell your basket for $${number(total)}` } : { kind: 'none', text: 'The truck buys anything you pick' };
+    return basket.length ? { kind: 'sell', text: `${HOLD()}: sell your basket for $${number(total)}` } : { kind: 'none', text: 'The truck buys anything you pick' };
   }
   if (mail(game) && Math.hypot(x - MAILBOX.x, z - MAILBOX.z) < 2.6) return { kind: 'mail', text: `${KEY()}: ${unread() >= 0 ? 'read the new letter' : 'read the letters again'}` };
   if (Math.hypot(x - HILL.x, z - HILL.z) < 6.5) {
@@ -625,27 +652,131 @@ function pickText(index) {
   const name = special(item);
   const now = `$${short(worth(item))}${name ? ` (${name}, \u00d7${Math.round(times(item) * 10) / 10})` : ''}`;
   if (item.giant) return `${HOLD()}: pull up the giant for ${now}`;
-  if (garden.hope(index)) return `Leave these four until they are full grown: they join into a giant. ${KEY()}: pick now for ${now}`;
-  if (!game.earned) return `${KEY()}: pull up the carrot`;
-  if (item.grown >= 1) return `${KEY()}: pick for ${now}, full grown`;
-  return `${KEY()}: pick for ${now}, or wait for $${short(worth({ ...item, grown: 1 }))}`;
+  if (garden.hope(index)) return `Leave these four until they are full grown: they join into a giant. ${HOLD()}: pick now for ${now}`;
+  if (!game.earned) return `${HOLD()}: pull up the carrot`;
+  if (item.grown >= 1) return `${HOLD()}: pick for ${now}, full grown`;
+  return `${HOLD()}: pick for ${now}, or wait for $${short(worth({ ...item, grown: 1 }))}`;
 }
 
+// Every job takes holding the button for a moment, longer with bare hands than with good tools, see WORK and TOOLS.
+// Let go and it slips back. Beds go on one after another for as long as you hold.
+let task = null; // { kind, index, aim, time, span, beat }
+let clicked = false; // whether the button has gone down since the last thing got done
+const BEDS_TOO = ['plant', 'water', 'pick'];
+const spanOf = ({ kind, index }) => (kind === 'pick' && garden.isGiant(index) ? span(game, 'giant') : WORK[kind] ? span(game, kind) : 0);
+
 function use(dt) {
-  if (pulling) { aimed = null; heave(dt); return; }
-  aimed = look();
+  work(dt);
+  const { digging } = garden;
+  if (task?.kind === 'dig') Object.assign(digging, { i: task.index, far: task.time / task.span }); else digging.i = -1;
+}
+
+function work(dt) {
   wait -= dt;
-  if (!aimed || !input.held('use')) return;
-  const tending = ['plant', 'water', 'pick'].includes(aimed.kind);
-  // Holding works through the plants; everything else takes a fresh press.
-  if (tending ? wait > 0 : !input.pressed('use') && !(aimed.kind === 'serve' && wait <= 0)) return;
-  if (aimed.kind === 'pick') {
-    if (input.pressed('use')) sweepAll = garden.plots[aimed.index].over < 1;
-    else if (!sweeps(aimed.index)) return;
-  } else if (input.pressed('use')) sweepAll = false;
-  if (aimed.kind !== 'none') wait = tending ? tune.repeat : 0.35;
-  const act = { plant: plantAt, water: waterAt, pick: pickAt, dig, fix: () => shopFor('stand'), serve, sell, mail: readMail, talk, pay, seed: plantSeed, fly: board, balloon: () => openShop('balloon'), burner, cart: () => openShop('cart'), workshop: () => openShop('machines'), kitchen: () => openShop('kitchen'), nest: () => openShop('animals'), pat: (pet) => { pets.pat(pet); wait = 0.4; }, chat, climb, hop }[aimed.kind];
-  act?.(aimed.index);
+  if (input.pressed('use')) clicked = true;
+  const held = input.held('use');
+  aimed = look();
+  if (task) {
+    if (aimed?.kind === task.kind && aimed.index === task.index) task.aim = aimed;
+    else if (onIt()) aimed = task.aim;
+    else task = null;
+  }
+  if (!held) {
+    clicked = false;
+    if (task && (task.time -= dt * 2.5) <= 0) task = null;
+    return;
+  }
+  if (!aimed || aimed.kind === 'none') return;
+  const long = spanOf(aimed);
+  if (!long) { if (clicked && wait <= 0) { clicked = false; act(aimed); } return; }
+  if (!task) {
+    if (wait > 0 || !(clicked || BEDS_TOO.includes(aimed.kind) || aimed.kind === 'serve')) return;
+    if (aimed.kind === 'pick') {
+      if (clicked) sweepAll = garden.plots[aimed.index].over < 1;
+      else if (!sweeps(aimed.index)) return;
+    } else sweepAll = false;
+    if (!can(aimed)) { clicked = false; wait = 0.8; return; }
+    task = { kind: aimed.kind, index: aimed.index, aim: aimed, time: 0, span: long, beat: 0 };
+  }
+  const before = task.time / task.span;
+  task.time += dt * tune.work;
+  labor(task, before, Math.min(1, task.time / task.span), dt);
+  if (task.time < task.span) return;
+  const { aim } = task;
+  task = null;
+  clicked = false;
+  wait = 0.05;
+  act(aim);
+}
+
+function act({ kind, index }) {
+  wait = Math.max(wait, WORK[kind] ? 0.05 : 0.35);
+  const deed = { plant: plantAt, water: waterAt, pick: pickAt, dig, fix: () => shopFor('stand'), serve, sell, mail: readMail, talk, pay, seed: plantSeed, fly: board, balloon: () => openShop('balloon'), burner, cart: () => openShop('cart'), workshop: () => openShop('machines'), kitchen: () => openShop('kitchen'), nest: () => openShop('animals'), pat: (pet) => { pets.pat(pet); wait = 0.4; }, chat, climb, hop }[kind];
+  deed?.(index);
+}
+
+// Whether there is enough of what it takes. Says so if not.
+function can({ kind }) {
+  const crop = CROPS[game.seed];
+  if (kind === 'fix' && game.money < STAND_PRICE) { sound.no(); return false; }
+  if (kind !== 'plant' || isFruit(game.seed) || game.money >= crop.seed) return true;
+  sound.no();
+  toast(`${crop.name} seed costs $${short(crop.seed)}. Carrots are free: press 1.`);
+  return false;
+}
+
+// Still at the same thing, even if your eyes have drifted a little.
+const toward = new THREE.Vector3();
+function onIt() {
+  const { kind, index } = task;
+  if (kind === 'dig') return garden.next === index && facing(index);
+  if (!BEDS_TOO.includes(kind)) return false;
+  const state = garden.state(index);
+  return state === { plant: EMPTY, water: GROWING, pick: RIPE }[kind] && !(kind === 'water' && garden.plots[index].wet) && facing(index);
+}
+function facing(index) {
+  toward.set(plotX(index), 0.3, plotZ(index)).sub(camera.position);
+  const far = toward.length();
+  return far < REACH + 1.6 && toward.dot(camera.getWorldDirection(direction)) / far > 0.9;
+}
+
+// The work itself, bit by bit: what you see and hear between the first moment and the last.
+function labor({ kind, index }, before, now, dt) {
+  const passed = (...at) => at.some((t) => before <= t && now > t);
+  const start = before <= 0;
+  holding = { plant: 'plant', water: 'water', pick: 'pull', dig: 'plant' }[kind] ?? holding;
+  if (kind === 'plant') {
+    const [x, z] = [plotX(index), plotZ(index)];
+    for (const i of garden.around(index, width(game, 'plant'))) if (garden.state(i) === EMPTY && !garden.plots[i].busy) garden.plots[i].hole = now;
+    if (start || (passed(0.22) && !skill(game, 'plant'))) { sound.scoop(); bits.burst(x, 0.16, z, 6, { color: colors.soil, size: 0.045, speed: 2.6, lift: 1.3 }); }
+    if (passed(0.6)) { sound.seed(); bits.burst(x, 0.14, z, 3, { color: colors.soil, size: 0.03, speed: 1.6, lift: 0.9 }); }
+    if (passed(0.7, 0.82, 0.93)) { sound.pat(); puffs.burst(x, 0.16, z, 1, { color: colors.dust, size: 0.12, speed: 1, lift: 0.5, float: 0.93, span: 0.5 }); }
+  } else if (kind === 'water') {
+    if (start) sound.water();
+    for (const i of garden.around(index, width(game, 'water'))) {
+      const plot = garden.plots[i];
+      if (plot.crop >= 0) plot.damp = Math.max(plot.damp, now);
+    }
+  } else if (kind === 'pick') {
+    if (start) sound.grab();
+    if (passed(0.55)) sound.strain();
+    if (garden.isGiant(index)) return;
+    for (const i of garden.around(index, width(game, 'pick'))) if (i === index || (garden.state(i) === RIPE && !garden.isGiant(i) && sweeps(i))) garden.plots[i].pull = now;
+    if (Math.random() < dt * 26 * now) bits.burst(plotX(index), 0.14, plotZ(index), 1, { color: colors.soil, size: 0.045, speed: 2, lift: 1.2 });
+  } else if (kind === 'dig') {
+    if (start || passed(0.25, 0.5, 0.75)) {
+      sound.scoop();
+      player.kick(-0.005, 0);
+      bits.burst(plotX(index) + 0.2, 0.15, plotZ(index), 9, { color: colors.soil, size: 0.06, speed: 3.4, lift: 1.5, spread: 0.5 });
+      bits.burst(plotX(index), 0.2, plotZ(index), 4, { color: colors.leaf, size: 0.05, speed: 3, lift: 1.3, float: 0.4, spread: 0.8 });
+    }
+  } else if (kind === 'fix') {
+    if (start || passed(0.2, 0.4, 0.6, 0.8)) {
+      gesture = 1;
+      sound.knock();
+      puffs.burst(STAND.x + 0.6, 0.8 + Math.random(), STAND.z - 2 + Math.random() * 4, 4, { color: colors.dust, size: 0.35, speed: 3, lift: 0.8, float: 0.93, span: 0.8 });
+    }
+  } else if (kind === 'sell' && (start || passed(0.33, 0.66))) sound.drop(0.5);
 }
 
 // Holding the button passes over whatever is better left to grow. A fresh press takes anything.
@@ -705,7 +836,13 @@ function workPlot(i, along) {
   }
   const plot = garden.plots[i];
   if (!game.machines.harvester || along < 0 || garden.state(i) !== RIPE || plot.over < 1 || garden.isGiant(i) || garden.hope(i)) return;
+  whisk(i);
+}
+
+// A full-grown crop comes up by itself and hops into the basket.
+function whisk(i) {
   const item = gather(i);
+  replant(i);
   game.full++;
   if (item.luck) game.lucky++;
   spot.set(plotX(i), 0.7, plotZ(i));
@@ -719,25 +856,19 @@ function workPlot(i, along) {
 }
 
 function plantAt(index) {
-  const crop = CROPS[game.seed];
+  const seed = game.seed;
   let done = 0;
-  for (const i of garden.around(index, supply(game, 'reach'))) {
-    if (CROPS[game.seed] === crop && sow(i)) done++;
-  }
-  if (!done) { sound.no(); toast(`${crop.name} seed costs $${short(crop.seed)}. Carrots are free: press 1.`); wait = 0.8; return; }
-  hold('plant');
-  sound.plant();
+  for (const i of garden.around(index, width(game, 'plant'))) if (!garden.plots[i].busy && game.seed === seed && sow(i)) done++;
+  if (done) sound.plant();
 }
 
 function waterAt(index) {
-  for (const i of garden.around(index, supply(game, 'reach'))) {
+  for (const i of garden.around(index, width(game, 'water'))) {
     if (garden.state(i) !== GROWING || garden.plots[i].wet) continue;
     garden.water(i);
     seen.watered++;
-    bits.burst(plotX(i), 0.9, plotZ(i), 12, { color: colors.water, size: 0.035, speed: 2.4, lift: 0.7, spread: 0.7, span: 0.6 });
+    bits.burst(plotX(i), 0.35, plotZ(i), 8, { color: colors.water, size: 0.03, speed: 2.4, lift: 1, spread: 0.6, span: 0.5 });
   }
-  hold('water');
-  sound.water();
 }
 
 // Digs the next bed of the first field.
@@ -745,7 +876,6 @@ function dig(index) {
   game.money -= bedPrice(game);
   game.beds++;
   garden.dug[index] = 0.45; // as far as marking it out had got
-  hold('plant');
   sound.dig();
   player.kick(-0.012, 0);
   const [x, z] = [plotX(index), plotZ(index)];
@@ -757,29 +887,14 @@ function dig(index) {
   save();
 }
 
-// A pull takes a moment: the hand closes, it holds, and it lets go. Quicker once you are going.
-let pulling = null; // { index, time, span }
 let prize = null; // what you hold up, and for how long still
+const ADMIRE = 0.5; // seconds, with bare hands
 function pickAt(index) {
   if (garden.isGiant(index)) { pullGiant(index); return; }
   if (run.time <= 0) run.count = 0;
-  pulling = { index, time: 0, span: run.count < 1 ? 0.42 : run.count < 3 ? 0.24 : 0.13 };
-  garden.plots[index].busy ??= 'you';
-  holding = 'pull';
-  sound.grab();
-}
-function heave(dt) {
-  const { index, span } = pulling;
-  const plot = garden.plots[index];
-  pulling.time += dt;
-  plot.pull = Math.min(1, pulling.time / span);
-  if (span > 0.3 && Math.random() < dt * 30) bits.burst(plotX(index), 0.14, plotZ(index), 1, { color: colors.soil, size: 0.045, speed: 2, lift: 1.2 });
-  if (pulling.time < span) return;
-  plot.pull = 0;
-  if (plot.busy === 'you') plot.busy = null;
-  pulling = null;
-  wait = 0.05;
-  if (garden.state(index) === RIPE && !garden.isGiant(index)) comeAway(index, span > 0.3);
+  const slow = skill(game, 'pick') < 2;
+  comeAway(index, slow);
+  if (slow) wait = ADMIRE * (skill(game, 'pick') ? 0.4 : 0.75);
 }
 
 // Into the basket, with the sound of it.
@@ -790,18 +905,54 @@ function keep(item) {
   sound.drop(item.grown);
 }
 
+// What you were holding up goes into the basket.
+function bank() {
+  if (!prize) return;
+  tools.pull.updateWorldMatrix(true, false);
+  const { item } = prize;
+  pickups.add(item.crop, new THREE.Vector3(0, -0.15, 0).applyMatrix4(tools.pull.matrixWorld), eye, { size: 0.55, high: 0.18, arrive: () => keep(item) });
+  prize = null;
+}
+
+// Things that work by themselves: the seed pouch plants a bed you emptied, and the whistle calls full-grown crops.
+const pouch = []; // beds it is busy with
+function replant(i) {
+  if (!alone(game, 'plant') || garden.state(i) !== EMPTY || garden.plots[i].busy) return;
+  garden.plots[i].busy = 'pouch';
+  pouch.push({ i, time: -0.15 });
+}
+let whistle = 0;
+function magic(dt) {
+  for (let k = pouch.length - 1; k >= 0; k--) {
+    const one = pouch[k];
+    one.time += dt;
+    garden.plots[one.i].hole = Math.max(0, one.time / 0.9);
+    if (one.time < 0.9) continue;
+    pouch.splice(k, 1);
+    garden.plots[one.i].busy = null;
+    team.on.plant(one.i);
+  }
+  if (!alone(game, 'pick') || flight || shot || tractor.riding || (whistle -= dt) > 0) return;
+  const { x, z } = player.position;
+  const i = garden.find(x, z, (k, plot) => garden.state(k) === RIPE && plot.over >= 1 && !garden.isGiant(k) && !garden.hope(k) && Math.hypot(plotX(k) - x, plotZ(k) - z) < 2.9);
+  if (i < 0) return;
+  whistle = 0.11;
+  whisk(i);
+}
+
 // `slow` ones are held up for a moment first.
 function comeAway(index, slow) {
   let grown = 0;
   const root = CROPS[garden.plots[index].crop].id === 'carrot';
-  for (const i of garden.around(index, supply(game, 'reach'))) {
+  for (const i of garden.around(index, width(game, 'pick'))) {
     if (garden.state(i) !== RIPE || garden.isGiant(i) || (i !== index && !sweeps(i))) continue;
     const item = gather(i);
+    replant(i);
     run.count++;
     item.more = 1 + Math.min(RUN.most, (run.count - 1) * RUN.each);
     grown = Math.max(grown, item.grown);
     if (item.grown >= 1) game.full++;
-    if (slow && i === index) prize = { item, left: 0.55 };
+    if (slow && i === index) { bank(); prize = { item, left: ADMIRE }; }
     else {
       spot.set(plotX(i), 0.5, plotZ(i));
       pickups.add(item.crop, spot, eye, { size: item.size * (1 + item.grown) * 1.1, arrive: () => keep(item) });
@@ -831,7 +982,6 @@ function pullGiant(index) {
   const [x, z] = garden.center(index);
   holding = 'pull';
   gesture = 1;
-  wait = 0.42;
   bits.burst(x, 0.3, z, 14, { color: colors.soil, size: 0.08, speed: 5, lift: 1.3, spread: 1.6 });
   player.kick(-0.02, 0);
   if (!garden.tug(index)) { sound.tug(); return; }
@@ -932,7 +1082,7 @@ function fillStand() {
 }
 
 function serve() {
-  if (visitors.serve()) { gesture = 1; wait = 0.35; }
+  if (visitors.serve()) { gesture = 1; wait = 0.15; }
 }
 
 function shopFor(id) {
@@ -1326,9 +1476,9 @@ const weather = new Weather(scene, game, garden, world, {
     puffs.burst(x, 0.3, z, 3, { color: colors.smoke, size: 0.3, speed: 1.6, lift: 1.5, float: 0.95, span: 1.2 });
     if (far < 14) player.kick(0.03 * (1 - far / 14), 0);
   },
+  falling(x, z) { if (Math.hypot(player.position.x - x, player.position.z - z) < 45) sound.star(); },
   landed(x, z) {
     const far = Math.hypot(player.position.x - x, player.position.z - z);
-    if (far < 45) sound.star();
     bits.burst(x, 0.6, z, 26, { color: colors.star, size: 0.06, speed: 6, lift: 1.6, float: 0.5, span: 1.4 });
     bits.burst(x, 0.6, z, 14, { color: colors.gold, size: 0.05, speed: 4, lift: 1.8, float: 0.6, span: 1.6 });
     if (far < 10) player.kick(0.015, 0);
@@ -1347,6 +1497,7 @@ function changeWeather(dt) {
   world.raining = garden.raining;
   world.snowing = weather.kind === 'snow' || (world.snowing && !garden.raining);
   sound.raining(garden.raining ? Math.min(1.2, world.grey) : 0);
+  sound.snowing(weather.kind === 'snow' ? 1 : 0);
 }
 
 // ---- Screens ----
@@ -1373,9 +1524,9 @@ function toggleTuning(open = !tuning.open) {
 const clock = (s) => `${s >= 3600 ? `${Math.floor(s / 3600)} h ` : ''}${Math.floor(s / 60) % 60} min`;
 
 const CONTROLS = {
-  keyboard: [['WASD', 'walk or drive'], ['Mouse', 'look'], ['Click or E', 'use, or hold to keep going'], ['Shift', 'run'], ['1 to 8, or wheel', 'choose a seed'], ['Q', 'catalogue'], ['T', 'tuning'], ['Esc', 'pause']],
-  touch: [['Left side', 'drag to walk'], ['Right side', 'drag to look'], ['Seeds', 'tap to choose']],
-  pad: [['Left stick', 'walk'], ['Right stick', 'look'], ['A or right trigger', 'use'], ['Bumpers', 'choose a seed'], ['Y', 'catalogue'], ['Start', 'pause']],
+  keyboard: [['WASD', 'walk or drive'], ['Mouse', 'look'], ['Hold E, or the mouse button', 'work'], ['Shift', 'run'], ['1 to 8, or wheel', 'choose a seed'], ['Q', 'catalogue'], ['T', 'tuning'], ['Esc', 'pause']],
+  touch: [['Hold Use', 'work'], ['Left side', 'drag to walk'], ['Right side', 'drag to look'], ['Seeds', 'tap to choose']],
+  pad: [['Left stick', 'walk'], ['Right stick', 'look'], ['Hold A or right trigger', 'work'], ['Bumpers', 'choose a seed'], ['Y', 'catalogue'], ['Start', 'pause']],
 };
 function showKeys(root, list) {
   const wanted = list.flat().join();
@@ -1454,18 +1605,18 @@ $('#close-album').addEventListener('click', play);
 $('#open-story').addEventListener('click', () => tellStory(openBook));
 $('#tell').addEventListener('click', () => tellStory(showMenu));
 
-let page = 'seeds';
+let page = 'tools';
 function openShop(to = page) {
-  if (!playing || flight || !game.stand) return;
+  if (!playing || flight || !turnedUp(game, 'tools')) return;
   stop();
-  page = to;
+  page = turnedUp(game, to) ? to : 'tools';
   sound.page();
   fillShop();
   shop.show();
   shop.focus(pages().indexOf(page) + 1);
 }
 
-const PAGES = { seeds: ['Seeds', 'New things to grow. You keep each kind for good.'], cart: ['Seed cart', ''], machines: ['Barn', 'Machines and robots, for when your hands are full.'], help: ['Help', 'People who would love to work here. They stay for good.'], animals: ['Animals', 'Eggs for the nest by the barn. Every one hatches into someone new.'], ranch: ['Ranch', 'More room and better tools.'], kitchen: ['Kitchen', ''], balloon: ['Balloon', 'What grandpa started. Finish it, hire one person for every job, and go.'] };
+const PAGES = { tools: ['Tools', 'Better tools for your own hands. The last of each line works by itself.'], seeds: ['Seeds', 'New things to grow. You keep each kind for good.'], cart: ['Seed cart', ''], machines: ['Barn', 'Machines and robots, for when your hands are full.'], help: ['Help', 'People who would love to work here. They stay for good.'], animals: ['Animals', 'Eggs for the nest by the barn. Every one hatches into someone new.'], ranch: ['Ranch', 'More room and better tools.'], kitchen: ['Kitchen', ''], balloon: ['Balloon', 'What grandpa started. Finish it, hire one person for every job, and go.'] };
 const pages = () => Object.keys(PAGES).filter((id) => turnedUp(game, id));
 function kitchenText() {
   const queue = game.pot.length - kitchen.moving.length;
@@ -1539,7 +1690,7 @@ function fillShop() {
       words.append(dots);
     }
     const price = document.createElement('em');
-    price.textContent = have ? 'Yours' : offer.locked && offer.why && ['help', 'machines', 'cart', 'animals', 'balloon', 'ranch'].includes(offer.page) ? (offer.hidden ? 'Later' : offer.why) : `$${number(offer.price)}`;
+    price.textContent = have ? 'Yours' : offer.locked && offer.why && ['tools', 'help', 'machines', 'cart', 'animals', 'balloon', 'ranch'].includes(offer.page) ? (offer.hidden ? 'Later' : offer.why) : `$${number(offer.price)}`;
     button.append(image, words, price);
     button.addEventListener('click', () => {
       if (have) return;
@@ -1582,7 +1733,8 @@ function restart() {
   garden.plots.forEach((plot) => Object.assign(plot, { crop: -1, age: 0, over: 0, part: -1, busy: null, luck: 0, marks: 0 }));
   garden.shown = 1;
   garden.dug.fill(0);
-  pulling = prize = null;
+  task = prize = null;
+  pouch.length = 0;
   known_ = null;
   team.clear();
   robots.clear();
@@ -1718,7 +1870,7 @@ function newPages() {
   const now = pages();
   const added = known_ ? now.filter((id) => !known_.includes(id) && !['seeds', 'ranch', 'cart', 'kitchen'].includes(id)) : [];
   known_ = now;
-  for (const id of added) toast(`New in the catalogue: ${{ machines: 'machines for the barn', help: 'people to hire', animals: 'eggs for the nest', balloon: 'grandpa\'s balloon' }[id]}`, 'gold', 7);
+  for (const id of added) toast(`New in the catalogue: ${{ tools: 'better tools, press Q to look', machines: 'machines for the barn', help: 'people to hire', animals: 'eggs for the nest', balloon: 'grandpa\'s balloon' }[id]}`, 'gold', 7);
 }
 
 let centered = null; // the seed that the row of seeds has slid to
@@ -1764,9 +1916,10 @@ function hud(dt) {
     const [row, slot] = [$('#seeds'), $('#seeds').children[game.seed]];
     row.scrollTo({ left: slot.offsetLeft - (row.clientWidth - slot.offsetWidth) / 2, behavior: 'smooth' });
   }
-  const open = !flight && offers(game).filter((o) => o.price !== null && !o.locked && o.price <= game.money && o.id !== 'stand' && o.page !== 'cart' && turnedUp(game, o.page)).length;
-  $('#can').hidden = !open || !game.stand;
-  $('#touch .shop').hidden = !game.stand;
+  const open = flight ? [] : offers(game).filter((o) => o.price !== null && !o.locked && o.price <= game.money && o.id !== 'stand' && o.page !== 'cart' && turnedUp(game, o.page));
+  const shopping = turnedUp(game, 'tools');
+  $('#can').hidden = !open.length || !shopping;
+  $('#touch .shop').hidden = !shopping;
   newPages();
   const owing = called(game) && !freed(game);
   $('#debt').hidden = !owing;
@@ -1782,10 +1935,14 @@ function hud(dt) {
   $('#run').hidden = run.time <= 0 || run.count < 3 || Boolean(flight);
   $('#run b').textContent = `${run.count} in a row`;
   $('#run span').textContent = `+${Math.round(Math.min(RUN.most, (run.count - 1) * RUN.each) * 100)}% on each`;
-  $('#can').textContent = { keyboard: 'Q', pad: 'Y', touch: 'Shop' }[input.device] + `: ${open} thing${open === 1 ? '' : 's'} you can buy`;
+  $('#can').textContent = { keyboard: 'Q', pad: 'Y', touch: 'Shop' }[input.device] + `: ${open.length === 1 ? `${open[0].name}, $${short(open[0].price)}` : `${open.length} things you can buy`}`;
   $('#hud').classList.toggle('flying', Boolean(flight || shot));
   if (flight && !flight.over && flight.time > 7) { $('#prompt').textContent = ''; return; }
   $('#prompt').textContent = input.device === 'keyboard' && !document.pointerLockElement && !input.freeLook && !tuning.open ? 'Click to look around' : aimed?.text ?? '';
+  const ring = $('#ring');
+  const far = task ? Math.min(1, task.time / task.span) : 0;
+  ring.classList.toggle('on', far > 0);
+  ring.lastElementChild.style.strokeDashoffset = 100 - far * 100;
   $('#crosshair').classList.toggle('on', Boolean(aimed && aimed.kind !== 'none' && !tractor.riding));
 }
 
@@ -1826,26 +1983,25 @@ function draw() {
 // The bare hand, as it pulls something up and holds it up to see.
 const leaves = new THREE.Vector3();
 const hadLeaves = new THREE.Vector3();
+let stretched = 0; // how far the arm is on its way down to the bed
 let lift = 0; // 0 down at the leaves, 1 up before your eyes
 function reach(dt, show, g) {
   const { pull } = tools;
   pull.visible = show && holding === 'pull';
   if (prize) {
     prize.left -= dt;
-    if (prize.left <= 0) {
-      pull.updateWorldMatrix(true, false);
-      pickups.add(prize.item.crop, new THREE.Vector3(0, -0.15, 0).applyMatrix4(pull.matrixWorld), eye, { size: 0.55, high: 0.18, arrive: ((item) => () => keep(item))(prize.item) });
-      prize = null;
-    }
+    if (prize.left <= 0) bank();
   }
   lift += ((prize ? 1 : 0) - lift) * Math.min(1, dt * (prize ? 17 : 9));
+  const pulling = task?.kind === 'pick' ? task : null;
   const tug = pulling ? Math.min(1, pulling.time / pulling.span) : 0;
-  const shiver = Math.sin(performance.now() / 22) * tug * 0.012;
-  const low = Math.max(Math.min(1, tug * 4), g);
+  const shiver = Math.sin(performance.now() / 26) * Math.sin(performance.now() / 110) * tug * 0.016;
+  stretched += ((pulling ? 1 : 0) - stretched) * Math.min(1, dt * (pulling ? 13 : 8));
+  const low = Math.max(stretched, g);
   pull.position.set(0.36 - lift * 0.12, -0.52 + lift * 0.40, -0.66 - lift * 0.06);
   if (low > 0) {
     // Out along the line to its leaves, as far as the arm goes.
-    if (pulling) leaves.set(plotX(pulling.index), 0.42 + tug * tug * 0.17, plotZ(pulling.index)); else leaves.copy(hadLeaves);
+    if (pulling) leaves.set(plotX(pulling.index), 0.40 + tug * tug * 0.24, plotZ(pulling.index)); else leaves.copy(hadLeaves);
     hadLeaves.copy(leaves);
     camera.updateMatrixWorld();
     camera.worldToLocal(leaves).setLength(Math.min(1.15, leaves.length()));
@@ -1857,9 +2013,9 @@ function reach(dt, show, g) {
   pull.prize.forEach((m, crop) => {
     const mine = prize?.item.crop === crop;
     if (mine) {
-      const swell = (1 + (prize.item.size - 1) * 0.6) * (1 + 0.4 * (prize.item.grown ?? 0)) * (1 + 0.16 * Math.max(0, Math.sin((0.55 - prize.left) * 14)) * (prize.left / 0.55));
+      const swell = (1 + (prize.item.size - 1) * 0.6) * (1 + 0.4 * (prize.item.grown ?? 0)) * (1 + 0.16 * Math.max(0, Math.sin((ADMIRE - prize.left) * 14)) * (prize.left / ADMIRE));
       dummy.position.set(0, 0, 0);
-      dummy.rotation.set(0, (0.55 - prize.left) * 2.2, 0);
+      dummy.rotation.set(0, (ADMIRE - prize.left) * 2.2, 0);
       dummy.scale.setScalar(swell);
       dummy.updateMatrix();
       m.setMatrixAt(0, dummy.matrix);
@@ -1869,24 +2025,92 @@ function reach(dt, show, g) {
   });
 }
 
+// Points a tool at a bed: `along` is how far its tip is from the fist, `off` how far to the right of the middle it lands,
+// so that you can see what you are doing. `busy` goes from 0 (at rest) to 1 (at the bed).
+const aimAt = new THREE.Vector3();
+const from = new THREE.Vector3();
+const slant = new THREE.Vector3(0.30, 0.24, 0.16);
+const UP = new THREE.Vector3(0, 1, 0);
+const tilt = new THREE.Quaternion();
+const twist = new THREE.Quaternion();
+const elbow = new THREE.Vector3();
+const across = new THREE.Vector3();
+const basis = new THREE.Matrix4();
+let busy = 0;
+function toBed(tool, index, { along, off = 0.17, high = 0.1, back = 0, turn = 0 }) {
+  camera.updateMatrixWorld();
+  camera.worldToLocal(aimAt.set(plotX(index), high, plotZ(index)));
+  aimAt.x += off;
+  aimAt.setLength(Math.min(1.22, aimAt.length()));
+  from.copy(aimAt).add(slant); // it comes down from the right
+  const line = from.sub(aimAt).negate().normalize();
+  aimAt.addScaledVector(line, -along - back);
+  tool.position.lerp(aimAt, busy);
+  // The elbow stays low and to the right, as it does on a person.
+  const out = elbow.set(0.1, -1, 0.6).addScaledVector(line, -elbow.dot(line)).normalize();
+  tilt.setFromRotationMatrix(basis.makeBasis(across.crossVectors(line, out), line, out)).multiply(twist.setFromAxisAngle(UP, turn * 0.35 - 0.55));
+  tool.quaternion.slerp(tilt, busy);
+}
+
+let lastBed = 0;
 function poseHands(dt) {
   gesture = Math.max(0, gesture - dt * 4.2);
   const g = Math.sin(gesture * Math.PI);
   const sway = Math.sin(performance.now() / 700) * 0.006;
   const show = started && !flight && !shot && !tractor.riding;
+  const p = task ? Math.min(1, task.time / task.span) : 0;
+  const atBed = task && ['plant', 'water', 'dig'].includes(task.kind);
+  if (atBed) lastBed = task.index;
+  busy += ((atBed ? 1 : 0) - busy) * Math.min(1, dt * (atBed ? 12 : 7));
+  tools.wear(skill(game, 'pick') > 1 ? 2 : skill(game, 'pick'));
   tools.seed.visible = show && !game.woke;
-  tools.seed.position.set(0.3, -0.3 + sway * 2, -0.72);
-  tools.plant.visible = show && game.woke && holding === 'plant';
-  tools.water.visible = show && holding === 'water';
+  const push = task?.kind === 'seed' ? smooth(0, 0.7, p) : 0;
+  tools.seed.position.set(0.3 - push * 0.16, -0.3 + sway * 2 - push * 0.14, -0.72 - push * 0.2);
+  const planting = Math.min(2, skill(game, 'plant'));
+  tools.plant.forEach((tool, i) => {
+    tool.visible = show && game.woke && holding === 'plant' && i === planting;
+    if (!tool.visible) return;
+    tool.position.set(0.36 - g * 0.12, -0.33 + sway - g * 0.1, -0.68 - g * 0.16);
+    tool.rotation.set(-0.5 - g * 1.25, 0.25, 0.22);
+    if (busy < 0.01) return;
+    const along = [0.34, 0.31, 0.36][i];
+    // How far it is drawn back from the ground, and which way the blade is turned.
+    let back = 0.05;
+    let turn = 0;
+    if (task?.kind === 'dig') { const k = (p * 4) % 1; back = 0.17 * (1 - smooth(0, 0.3, k)) + 0.1 * smooth(0.55, 1, k); turn = 0.7 * smooth(0.3, 0.8, k); }
+    else if (task && i) back = p < 0.45 ? 0.16 - 0.19 * smooth(0.08, 0.35, p) : p < 0.62 ? 0.16 * smooth(0.45, 0.6, p) : 0.05 + 0.1 * Math.abs(Math.cos((p - 0.62) * 25));
+    else if (task) {
+      if (p < 0.44) { const k = (p / 0.22) % 1; back = 0.15 * (1 - smooth(0, 0.35, k)) + 0.12 * smooth(0.6, 1, k); turn = 0.6 * smooth(0.35, 0.9, k); }
+      else if (p < 0.62) { back = 0.18; turn = 0.6; }
+      else { back = 0.04 + 0.11 * Math.abs(Math.cos((p - 0.62) * 25)); turn = 0.25; }
+    }
+    toBed(tool, lastBed, { along, back, turn, off: p > 0.62 && task?.kind === 'plant' ? 0.05 : 0.15 });
+  });
+  const pouring = Math.min(1, skill(game, 'water'));
+  tools.water.forEach((tool, i) => {
+    tool.visible = show && holding === 'water' && i === pouring;
+    if (!tool.visible) return;
+    const drift = Math.sin(performance.now() / 260) * busy;
+    tool.position.set((i ? 0.34 : 0.38) - busy * (i ? 0.1 : -0.06) + drift * 0.025, (i ? -0.32 : -0.6) + sway + busy * (i ? 0.03 : 0.13), -0.72 - busy * 0.12 - (i ? 0 : 0.08));
+    // It turns so that the spout comes out from behind it, and the wrist gives as it tips.
+    tool.rotation.set(i ? 0.1 - busy * 0.25 : 0.05 - busy * 0.42, 0.14 + busy * (i ? 0.35 : 0.75) + drift * 0.09, busy * (i ? 0 : 0.16) + drift * 0.03);
+    if (!i) tool.children[1].rotation.set(-0.6 + busy * 0.55, -busy * 0.5, 0);
+    if (task?.kind !== 'water' || p < 0.06) return;
+    tool.updateWorldMatrix(true, false);
+    const rose = spot.set(0, i ? 0.236 : 0.215, i ? -0.185 : -0.465).applyMatrix4(tool.matrixWorld);
+    const wide = width(game, 'water') ? 1.5 : 0.45;
+    const beds = Math.ceil(dt * 200);
+    for (let k = 0; k < beds; k++) {
+      const fly = 0.36;
+      drops.pour(rose, plotX(task.index) + (Math.random() - 0.5) * wide * 2, 0.12, plotZ(task.index) + (Math.random() - 0.5) * wide * 2, fly);
+    }
+  });
   reach(dt, show, g);
+  const tip = task?.kind === 'sell' ? smooth(0, 0.9, p) : 0; // over the edge of the truck
   tools.basket.visible = show && game.woke;
-  tools.plant.position.set(0.36 - g * 0.12, -0.33 + sway - g * 0.1, -0.68 - g * 0.16);
-  tools.plant.rotation.set(-0.5 - g * 1.25, 0.25, 0.22);
-  tools.water.position.set(0.36 - g * 0.1, -0.6 + sway + g * 0.1, -0.8);
-  tools.water.rotation.set(0.05 - g * 0.75, 0.14, 0);
   bump = Math.max(0, bump - dt * 4.5);
-  tools.basket.position.set(-0.55, -0.57 - sway + g * 0.03 - Math.sin(bump * Math.PI) * 0.045, -0.98);
-  tools.basket.rotation.set(0.3, 0.45, 0.03);
+  tools.basket.position.set(-0.55 + tip * 0.13, -0.57 - sway + g * 0.03 - Math.sin(bump * Math.PI) * 0.045 + tip * 0.10, -0.98 - tip * 0.05);
+  tools.basket.rotation.set(0.3 + Math.sin(p * 40) * tip * 0.03, 0.45, 0.03 - tip * 0.16);
 }
 
 // Everything that goes on whether or not you are there.
@@ -1911,6 +2135,7 @@ function simulate(dt) {
     if (near({ x, z }, 40)) sound.giant();
     if (game.giants < 6) toast(`A giant ${CROPS[garden.plots[i].crop].name.toLowerCase()} is waiting for you in the field`, 'gold', 6);
   } });
+  magic(dt);
   wishing(dt);
   crowds(dt);
   cart.update(dt, player.position);
@@ -2085,6 +2310,8 @@ if (saved) {
   const { supplies } = game;
   Object.assign(game, saved.game);
   game.supplies = { ...supplies, ...saved.game.supplies };
+  if (!saved.game.tools && game.stand) game.tools = { glove: 1, sow: 1, pour: 1 }; // from before there were any
+  game.tools = { ...newGame().tools, ...game.tools };
   Object.assign(seen, saved.seen);
   basket.push(...saved.basket);
   saved.stock.forEach((list, i) => stock[i].push(...list));
@@ -2153,7 +2380,7 @@ if (import.meta.env.DEV) {
     get shot() { return shot; },
     weather,
     hold: () => { running = false; },
-    get pulling() { return pulling; }, get prize() { return prize; }, sound, music, turnedUp, bedPrice,
+    get task() { return task; }, span, skill, alone, get aimed() { return aimed; }, get prize() { return prize; }, sound, music, turnedUp, bedPrice,
     draw: () => { if (story.playing) { draw(); return; } wake.vale = world.free.value; paintWake(renderer); renderer.shadowMap.needsUpdate = true; world.look(camera); for (const x of world.scatters) x.update(world.frustum, camera.position); garden.draw(0, camera.position, world.frustum); renderer.render(scene, camera); },
     smoothness, Robot, robots,
   };

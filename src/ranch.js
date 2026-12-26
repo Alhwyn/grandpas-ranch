@@ -313,7 +313,7 @@ function parts(n, job) {
 }
 
 const carried = {
-  waterer: () => can().scale(0.75, 0.75, 0.75),
+  waterer: () => can().rotateY(PI).scale(0.75, 0.75, 0.75),
   picker: () => basketShape().scale(0.95, 0.95, 0.95),
   planter: () => join(part(sculpt(pill(0.12, 0.1), () => {}), ['#a78355', '#dcbf8a'], { at: [0, 0, 0] }), part(ring(0.09, 0.015), LOOK.red, { at: [0, 0.1, 0], turn: [PI / 2, 0, 0] })),
 };
@@ -324,6 +324,9 @@ export class Person extends THREE.Group {
   reach = 0; // 1 just after doing something with the hands
   wave = 0; // 1 while waving
   cheer = 0; // seconds of happy hopping left
+  doing = null; // the job at the bed in front: planter, picker or waterer
+  done = 0; // how far along that is, from 0 to 1
+  #down = 0; // how far down on one knee
 
   constructor(n, job) {
     super();
@@ -340,13 +343,13 @@ export class Person extends THREE.Group {
       const held = sculpture(art[`hold-${SPECIAL[job].hold}`], art[`hold-${SPECIAL[job].hold}-far`], 9);
       held.position.set(0, -0.45, 0.035);
       this.arms[1].add(held);
-      this.load = held;
+      this.load = this.carry = held;
     }
     if (carried[job]) {
       const load = mesh(carried[job]());
       load.position.set(0, -0.62, 0.08);
       this.arms[1].add(load);
-      this.load = load;
+      this.load = this.carry = load;
     }
     this.scale.setScalar((job === 'taxman' ? 1.24 : job === 'guest' ? 0.9 : job ? 1.04 : 0.9 + (n * 37 % 20) / 100) * (small(n) && !job ? 0.76 : 1));
   }
@@ -374,16 +377,53 @@ export class Person extends THREE.Group {
     this.legs[0].rotation.x = step;
     this.legs[1].rotation.x = -step;
     const bend = sin(Math.min(1, this.reach) * PI);
+    // Down on one knee by the bed, up again as the work ends.
+    const { doing, done } = this;
+    const low = doing === 'waterer' ? 0.22 : doing ? 1 : 0;
+    this.#down += ((done > 0.86 ? 0.35 : 1) * low - this.#down) * Math.min(1, dt * 9);
+    const knee = this.#down;
+    let near = 0; // how the free arm swings on top of hanging down
+    let side = 0;
+    let other = 0; // and the one that carries something
+    let twist = 0;
+    if (doing === 'planter') {
+      // Digs with two scoops, drops the seed, and pats the soil down.
+      if (done < 0.42) { near = -0.55 + sin(done * 30) * 0.45; side = 0.12 * sin(done * 30 + 1.5); } else if (done < 0.62) near = -0.95; else near = -0.45 - Math.abs(sin(done * 28)) * 0.35;
+      twist = 0.22;
+    } else if (doing === 'picker') {
+      near = done < 0.8 ? -0.5 + sin(done * 46) * 0.07 : -0.5 - (done - 0.8) * 7;
+      twist = 0.2 + sin(done * 46) * 0.03;
+    } else if (doing === 'waterer') {
+      other = -1.15 + sin(done * 14) * 0.08;
+      twist = -0.12 + sin(done * 7) * 0.16;
+    }
     this.arms.forEach((arm, i) => {
       const s = i ? 1 : -1;
+      if (doing && !this.cheer) {
+        // Arms hang straight down whatever the back does.
+        const at = (i ? other : near) - knee * 0.62;
+        arm.rotation.x += (at - arm.rotation.x) * Math.min(1, dt * 22);
+        arm.rotation.y = 0;
+        arm.rotation.z += (s * this.splay * (i ? 1 : 0.2) + (i ? 0 : side) - arm.rotation.z) * Math.min(1, dt * 14);
+        return;
+      }
       const up = this.wave && i === 0 ? 2.75 + sin(this.phase * 3.4) * 0.35 : 0;
       arm.rotation.set((i ? step : -step) * 0.8 - bend * 1.3 - (this.cheer && !up ? 2.7 : 0), 0, s * (this.splay + (this.cheer ? 0.25 : 0)) - up);
     });
     const hop = this.cheer ? Math.abs(sin(this.cheer * 9)) * 0.16 : 0;
     this.top.position.y = Math.abs(cos(this.phase)) * 0.045 * this.swing + sin(this.phase * 0.7) * 0.008 + hop;
-    this.legs.forEach((leg) => { leg.position.y = 0.62 + hop; });
-    this.top.rotation.x = bend * 0.45;
+    this.legs.forEach((leg, i) => {
+      leg.position.y = 0.62 + hop - knee * 0.25;
+      leg.rotation.x += (i ? -0.95 : 1.0) * knee;
+    });
+    // The back bends at the hips, not at the feet.
+    const lean = bend * 0.45 + knee * 0.95;
+    this.top.rotation.x = lean;
+    this.top.rotation.y = twist * Math.min(1, knee * 2);
+    this.top.position.y += 0.62 * (1 - cos(lean)) - knee * 0.25;
+    this.top.position.z = -0.62 * sin(lean);
     this.top.rotation.z = sin(this.phase) * 0.04 * this.swing;
+    if (this.carry) this.carry.rotation.x += ((doing === 'waterer' ? 1.0 + 0.75 * Math.min(1, done * 5) : knee * 0.6) - this.carry.rotation.x) * Math.min(1, dt * 12);
   }
 }
 

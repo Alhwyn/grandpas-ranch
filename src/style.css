@@ -69,6 +69,10 @@ body:has(.flying) #toasts { opacity: 0; }
 #seeds.many { gap: 4px; } #seeds.many button { width: 48px; height: 60px; border-radius: 12px; } #seeds.many img { width: 38px; height: 38px; }
 #seeds .poor small { color: #ffab8f; }
 #crosshair { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 2px #3d273466; transition: transform .12s; }
+#ring { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; margin: -29px; transform: rotate(-90deg) scale(.7); opacity: 0; transition: transform .16s, opacity .16s; }
+#ring.on { opacity: 1; transform: rotate(-90deg); }
+#ring circle { fill: none; stroke: #3d273488; stroke-width: 4.4; }
+#ring circle + circle { stroke: var(--gold); stroke-width: 3.2; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; }
 #crosshair.on { transform: scale(1.9); background: var(--gold); }
 #prompt { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(108px + env(safe-area-inset-bottom)); padding: 9px 18px; border-radius: 99px; background: var(--shade); max-width: 92vw; text-align: center; }
 #prompt:empty { display: none; }
@@ -131,7 +135,7 @@ input[type=range] { width: 52%; accent-color: var(--red); touch-action: none; }
 #menu.title .controls { max-width: 420px; text-shadow: 0 1px 4px #3d2734; }
 
 /* The catalogue */
-.book { width: min(960px, 96vw); padding: 20px 26px 26px; border-radius: 26px; background: var(--paper); box-shadow: 0 9px 0 var(--red-dark), 0 28px 70px #3d273477; display: grid; gap: 12px; }
+.book { width: min(960px, 96vw); padding: 20px 26px 26px; border-radius: 26px; background: var(--paper); box-shadow: 0 9px 0 var(--red-dark), 0 28px 70px #3d273477; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .book header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 #tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
 #tabs button { position: relative; justify-content: center; font: 800 17px/1 var(--display); font-variation-settings: 'SOFT' 100; }
@@ -179,6 +183,7 @@ input[type=range] { width: 52%; accent-color: var(--red); touch-action: none; }
   #prompt { bottom: 88px; font-size: 14px; } #toasts { top: 84px; }
 }
 @media (max-width: 560px) {
+  .book h1 { font-size: 23px; } .book header { gap: 6px; } .book .pill b { font-size: 16px; } #tabs { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; } #tabs button { font-size: 13px; min-width: 0; }
   #touch:not([hidden]) button.corner { top: 244px; }
   #known { display: none; }
   #goal { left: auto; right: 10px; transform: none; max-width: 56vw; } #toasts { top: 84px; } #known, #can { max-width: 40vw; border-radius: 14px; } #seeds { left: 10px; transform: none; max-width: 62vw; flex-wrap: wrap-reverse; } #prompt { bottom: 158px; }

@@ -33,9 +33,13 @@ A first-person browser game: inherit a ranch, grow and sell crops, open a stand,
 
 - "Oculus Audio Pack 01" by Oculus VR, LLC (https://developers.meta.com/vr/downloads/package/oculus-audio-pack-1/), licensed under CC BY 4.0. Trimmed, filtered and mixed: leaves, footsteps, water, wind and birds, rain, some coins, animals, chimes and guitar flourishes. The credit in the settings menu has to stay.
 - Nylon guitar notes from Meta Open Sound (https://github.com/facebookincubator/meta-open-sound), CC0.
+- Some sounds made with ElevenLabs Sound Effects v3: pull, tug, pluck, basket, golden, giant, strike, star, frost, cow and snow. They are not made by `art/sounds.py`.
 - Mud, coins, books, bells and thunder from CC0 packs, some by Kenney, gathered in https://github.com/robj1925/free-sfx-library.
-- The cow is a sheep played slowly, since no free cow turned up.
 
 ## The first field
 
 It opens one bed at a time: `BEDS` and `BED_PRICES` in `src/economy.js`. `turnedUp` there says when each page of the catalogue appears, and `FIRST` in `src/story.js` holds the first goals.
+
+## Working by hand, and what takes over
+
+Every job is done by holding the button until the ring is full: `WORK` in `src/economy.js` has the seconds, `TOOLS` the three steps for picking, planting and watering (faster, then wider, then by itself). `work()` and `labor()` in `src/main.js` run it, and each bed's `hole`, `pull` and `damp` in `src/garden.js` show how far it has got, for you, the helpers and the robots alike. The tools, the sprout and the soil are modeled by `art/tools.py`, the gloves by `art/hands.py`.

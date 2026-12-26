@@ -2,7 +2,7 @@
 import { settings } from './settings.js';
 
 const files = import.meta.glob('./sound/*.mp3', { query: '?url', import: 'default', eager: true });
-const LOOPS = ['day', 'rain'];
+const LOOPS = ['day', 'rain', 'snow'];
 const EDGE = 0.1; // seconds at each end of a loop that are only there to spare its seam
 const any = (list) => list[Math.floor(Math.random() * list.length)];
 
@@ -72,22 +72,25 @@ export class Sound {
 
   plant() { this.play('plant', { volume: 0.8 }); }
   dig() { this.play('plant', { volume: 1.3, rate: 0.85 }); this.play('tear', { volume: 0.7, rate: 0.75, delay: 0.12 }); }
+  scoop() { this.play('plant', { volume: 0.55, rate: 0.95, vary: 0.12 }); }
+  seed() { this.play('pop', { volume: 0.35, rate: 1.5 }); }
+  pat() { this.play('step', { volume: 0.45, rate: 1.25, vary: 0.12 }); }
+  knock() { this.play('thump', { volume: 0.6, rate: 1.5, vary: 0.15 }); this.play('drop', { volume: 0.7, rate: 0.8 }); }
   water() { this.play('splash', { volume: 0.8 }); }
   // A hand closes round the leaves and pulls.
+  strain() { this.play('tug', { volume: 0.8 }); }
   grab() { this.play('grab', { volume: 0.7 }); }
   // It comes away: out of the earth with its roots, or off the stem. A bigger one sounds deeper.
   pick(root, grown = 0) {
     const rate = 1.08 - grown * 0.22;
-    if (root) this.play('tear', { volume: 1 + grown * 0.3, rate });
-    else this.play('grab', { volume: 1.2, rate });
-    this.play('pop', { volume: root ? 0.7 : 0.9, rate, delay: root ? 0.05 : 0.02 });
+    this.play(root ? 'pull' : 'pluck', { volume: 1.1 + grown * 0.2, rate });
   }
   // It lands in the basket.
-  drop(grown = 0) { if (this.#allow()) this.play('drop', { volume: 0.75, rate: 1.1 - grown * 0.25, vary: 0.1 }); }
+  drop(grown = 0) { if (this.#allow()) this.play('basket', { volume: 0.8, rate: 1.1 - grown * 0.25, vary: 0.1 }); }
   ripe() { this.play('grab', { volume: 0.5, rate: 1.25 }); this.play('chime', { volume: 0.22, rate: 1.3 }); }
-  tug() { this.grab(); this.play('tear', { volume: 0.7, rate: 0.7, delay: 0.05 }); }
-  giant() { this.play('tear', { volume: 1.4, rate: 0.55 }); this.play('thump', { volume: 0.9, rate: 0.8, delay: 0.1 }); this.lucky(2); }
-  lucky(level) { this.play('chime', { volume: 0.45 + level * 0.2, rate: 1 + level * 0.06, vary: 0.02 }); }
+  tug() { this.play('tug', { volume: 1.1, rate: 0.85 }); }
+  giant() { this.play('giant', { volume: 1.2, vary: 0.03 }); }
+  lucky(level) { this.play('golden', { volume: 0.5 + level * 0.2, rate: 1 + level * 0.04, vary: 0.02 }); }
   glint(step) { this.play('chime', { volume: 0.16, rate: 0.9 + (step % 8) * 0.07 }); }
   // Quiets the guitar while something loud goes on.
   hush(quiet) { this.tunes?.gain.setTargetAtTime(quiet ? 0 : settings.music, this.context.currentTime, 0.35); }
@@ -100,10 +103,12 @@ export class Sound {
     this.rain.gain.setTargetAtTime(amount * 0.9, this.context.currentTime, 0.8);
     this.day?.gain.setTargetAtTime(0.5 * (1 - Math.min(1, amount) * 0.7), this.context.currentTime, 2);
   }
+  snowing(amount) { this.snow?.gain.setTargetAtTime(amount * 0.8, this.context.currentTime, 1.5); }
   // Louder and sooner the closer it hit.
-  thunder(far) { this.play('thunder', { volume: Math.max(0.2, 1.2 - far / 70), rate: far < 22 ? 1.1 : 0.85, delay: Math.min(1.4, far / 60) }); }
-  star() { this.play('chime', { volume: 0.7, rate: 0.8 }); }
-  ice() { this.play('chime', { volume: 0.4, rate: 1.5 }); }
+  thunder(far) { this.play(far < 22 ? 'strike' : 'thunder', { volume: Math.max(0.2, 1.2 - far / 70), rate: far < 22 ? 1 : 0.85, delay: Math.min(1.4, far / 60) }); }
+  // It starts as the star sets off, and is loudest as it lands.
+  star() { this.play('star', { vary: 0 }); }
+  ice() { if (this.#allow()) this.play('frost', { volume: 0.7 }); }
   bird() { this.play('bird', { volume: 0.5 + Math.random() * 0.5, vary: 0.08 }); }
 
   // ---- Everything else ----

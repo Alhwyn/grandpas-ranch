@@ -125,7 +125,9 @@ export function cropMaterial(sway) {
         float bright = dot(diffuseColor.rgb, vec3(0.35, 0.5, 0.15));
         vec3 gold = mix(vec3(0.62, 0.24, 0.01), vec3(0.95, 0.5, 0.03), smoothstep(0.02, 0.6, bright));
         vec3 bow = 0.52 + 0.48 * cos(6.283 * (vSpot.y * 1.6 + vSpot.x * 0.9 + uTime * 0.35 + vec3(0.0, 0.33, 0.67)));
-        float code = floor(vLuck + 0.5);
+        float code = floor(max(vLuck, 0.0) + 0.5);
+        float green = clamp(-vLuck, 0.0, 1.0); // not ripe yet
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.16, 0.30, 0.04), vec3(0.50, 0.68, 0.22), smoothstep(0.02, 0.6, bright)), green * 0.85);
         float luckOf = mod(code, 4.0);
         float marks = floor(code / 4.0);
         float wetOf = mod(marks, 2.0), chillOf = mod(floor(marks / 2.0), 2.0), iceOf = mod(floor(marks / 4.0), 2.0), shockOf = mod(floor(marks / 8.0), 2.0), starOf = floor(marks / 16.0);

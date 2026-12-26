@@ -58,6 +58,13 @@ export function takePictures(renderer) {
   for (const step of [...shop.userData.fixed.children]) if (!step.visible) step.removeFromParent();
   all.stand = { model: shop, from: [0.4, 0.25, 1], near: 3 };
   all.field = { model: mesh(weed), from: [0.4, 0.4, 1] };
+  // The tools for your own hands, held up at a slant.
+  const slant = (name, x, z) => { const m = sculpture(art[name]); m.rotation.set(x, 0, z); return group(m); };
+  Object.assign(all, {
+    glove1: { model: slant('arm-glove', 0.5, -0.5), from: [0.5, 0.35, -1], near: 2.1 }, glove2: { model: slant('arm-magic', 0.5, -0.5), from: [0.5, 0.35, -1], near: 2.1 }, glove3: { model: group(sculpture(art.whistle)), from: [0.5, 0.5, 1], near: 2.7 },
+    sow1: { model: slant('held-stick', 0, 2.5), from: [0.2, 0.2, 1], near: 2.7 }, sow2: { model: slant('held-drill', 0, 2.7), from: [0.3, 0.3, 1], near: 2.7 }, sow3: { model: group(sculpture(art.pouch)), from: [0.35, 0.45, 1], near: 2.8 },
+    pour1: { model: slant('held-hose', 0.2, 0), from: [1, 0.25, 0.1], near: 2.2 }, pour2: { model: slant('held-hose', 0.2, 0), from: [0.7, 0.3, -1], near: 1.6, up: 0.4 }, pour3: { model: group(sculpture(art.jar)), from: [0.3, 0.5, 1], near: 2.7 },
+  });
   all.boots = { model: mesh(bootShape), from: [0.5, 0.35, 1] };
   all.reach = { model: mesh(can()), from: [1, 0.35, -0.2] };
   all.soil = { model: mesh(satchel), from: [0.4, 0.35, 1] };

@@ -152,8 +152,6 @@ def makes():
     sounds['pig-2'] = lambda: cut(OCULUS + 'ANMLFarm_PigSqueal_OS_02.ogg', loud=0.12, low=5000, speed=0.8)
     sounds['sheep-1'] = lambda: cut(OCULUS + 'ANMLFarm_Sheep_OS_01.ogg', loud=0.17)
     sounds['sheep-2'] = lambda: cut(OCULUS + 'ANMLFarm_Sheep_OS_02.ogg', loud=0.17)
-    # Nobody gives away a good cow, so she is a sheep played slowly.
-    sounds['cow-1'] = lambda: cut(OCULUS + 'ANMLFarm_Sheep_OS_01.ogg', loud=0.22, speed=0.46, low=1300, fade=0.3)
     for i, n in enumerate((1, 2, 3), 1):
         sounds[f'bird-{i}'] = lambda n=n: cut(OCULUS + f'AMBForst_ForestBirds_OS_0{n}.ogg', loud=0.06, high=900, fade=0.6)
     return sounds

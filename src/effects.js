@@ -48,6 +48,32 @@ export class Bits {
     this.mesh.instanceColor.needsUpdate = true;
   }
 
+  // One drop poured from a can, thrown a little along (dx, dz).
+  fall(x, y, z, dx, dz, color = WATER) {
+    const slot = this.#next++ % this.bits.length;
+    const bit = this.bits[slot];
+    bit.span = bit.life = 0.42;
+    bit.size = 0.012 + Math.random() * 0.010;
+    bit.float = 0;
+    bit.position.set(x + (Math.random() - 0.5) * 0.07, y, z + (Math.random() - 0.5) * 0.07);
+    bit.velocity.set(dx + (Math.random() - 0.5) * 0.7, 0.4 + Math.random() * 0.5, dz + (Math.random() - 0.5) * 0.7);
+    this.mesh.setColorAt(slot, color);
+    this.mesh.instanceColor.needsUpdate = true;
+  }
+
+  // One drop from `from` that lands on (x, y, z) after `time` seconds.
+  pour(from, x, y, z, time) {
+    const slot = this.#next++ % this.bits.length;
+    const bit = this.bits[slot];
+    bit.span = bit.life = time * 1.02;
+    bit.size = 0.006 + Math.random() * 0.007;
+    bit.float = 0;
+    bit.position.copy(from).x += (Math.random() - 0.5) * 0.06;
+    bit.velocity.set((x - from.x) / time, (y - from.y) / time + 8 * time, (z - from.z) / time);
+    this.mesh.setColorAt(slot, WATER);
+    this.mesh.instanceColor.needsUpdate = true;
+  }
+
   update(dt) {
     this.bits.forEach((bit, i) => {
       bit.life = Math.max(0, bit.life - dt);

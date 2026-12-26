@@ -150,6 +150,7 @@ export class Weather {
     meteor.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), meteor.from.clone().sub(meteor.to).normalize());
     meteor.plot = i;
     meteor.time = 0;
+    this.on.falling(meteor.to.x, meteor.to.z);
   }
 
   #show(dt) {
