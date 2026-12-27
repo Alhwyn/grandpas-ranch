@@ -5,6 +5,7 @@ import { barn, cottage, fence } from './ranch.js';
 import { part, join, box, puff, each, sign, trees } from './models.js';
 import { plants, cropMaterial, cropMesh } from './produce.js';
 import { LOOK } from './look.js';
+import { gpu } from './gpu.js';
 
 const PAINT = ['#f6d7c8', '#ffe9a8', '#cfe3e6', '#e7efc9', '#ecd9f0'];
 const COLUMNS = 7;
@@ -39,14 +40,14 @@ export class Valley {
       const ground = (x, z) => height(farm.x + x, farm.z + z) - y;
       const amount = { value: 0 };
       // One material to a farm, so that each can come back to life on its own.
-      const material = new THREE.MeshLambertMaterial({ vertexColors: true });
-      material.onBeforeCompile = (shader) => {
+      const material = gpu?.farmMaterial(amount) ?? new THREE.MeshLambertMaterial({ vertexColors: true });
+      if (!gpu) material.onBeforeCompile = (shader) => {
         shader.uniforms.uFree = amount;
         shader.fragmentShader = shader.fragmentShader
           .replace('#include <common>', '#include <common>\nuniform float uFree;')
           .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.3, 0.5, 0.2))) * vec3(0.5, 0.48, 0.56), diffuseColor.rgb, uFree);');
       };
-      material.customProgramCacheKey = () => 'farm';
+      if (!gpu) material.customProgramCacheKey = () => 'farm';
       const home = cottage.clone().scale(1.15, 1.15, 1.15).translate(3.5, ground(3.5, -9.5) - 0.3, -9.5);
       const tree = (x, z, s, turn) => { const g = trees.round.mid.clone().scale(s, s, s).rotateY(turn).translate(x, ground(x, z) - 0.1, z); const { color, leaf } = g.attributes; const tint = new THREE.Color('#b4c25a'); for (let k = 0; k < color.count; k++) if (leaf.getX(k) > 0.5) color.setXYZ(k, color.getX(k) * tint.r, color.getY(k) * tint.g, color.getZ(k) * tint.b); return g; };
       const building = new THREE.Mesh(join(

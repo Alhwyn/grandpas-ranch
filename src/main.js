@@ -36,6 +36,8 @@ import { Bits, Pickups } from './effects.js';
 import { Sound, Music, wordTimes } from './sound.js';
 import { Heaven, BASE, atHome, cups } from './heaven.js';
 import { World } from './world.js';
+import { gpu, gpuRenderer, able, BROKEN } from './gpu.js';
+import { PumpkinRain } from './pumpkins.js';
 import { takePictures } from './pictures.js';
 import { LOOK } from './look.js';
 import { tune, TuningPanel } from './tuning.js';
@@ -57,8 +59,11 @@ const canvas = $('#view');
 const quality = () => window.patch?.quality ?? (matchMedia('(pointer: coarse)').matches ? 'medium' : 'high');
 await Promise.all(['700', '900'].map((w) => document.fonts.load(`${w} 40px "Fraunces Variable"`))).catch(() => {});
 
-const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: quality() !== 'low', powerPreference: 'high-performance' });
-renderer.toneMapping = THREE.NeutralToneMapping;
+const antialias = quality() !== 'low';
+const renderer = gpu ? await gpuRenderer({ canvas, antialias }, () => save()) : new THREE.WebGLRenderer({ canvas, alpha: true, antialias, powerPreference: 'high-performance' });
+if (!gpu) renderer.toneMapping = THREE.NeutralToneMapping; // the materials do it themselves in WebGPU
+// Has the shadows drawn again with the next picture.
+const freshShadows = () => { if (gpu) renderer.shadowsDue = true; else renderer.shadowMap.needsUpdate = true; };
 const pictures = takePictures(renderer);
 renderer.setClearColor('#d3e6ef', 1);
 // What people hold up to say something is the same paper as the menus.
@@ -92,6 +97,7 @@ const COIN = CROPS.length;
 const drops = new Bits(scene, 420, new THREE.IcosahedronGeometry(1, 1).scale(1, 1.5, 1));
 const pickups = new Pickups(scene, [...CROPS.map(({ id }) => light[id][0]), coin], new THREE.MeshLambertMaterial({ vertexColors: true }));
 const garden = new Garden(scene, game);
+const pumpkins = new PumpkinRain(scene, renderer);
 
 const number = (n) => Math.floor(n).toLocaleString('en-US');
 const colors = Object.fromEntries(Object.entries({ soil: LOOK.soil[1], water: '#bfe6f0', leaf: LOOK.leaf[1], gold: '#ffd76a', dust: '#e6c999', smoke: '#f3e6da', bow: '#f7a8d0', spark: '#fff2a0', star: '#d59bff', heart: '#ff6f7d' }).map(([k, c]) => [k, new THREE.Color(c)]));
@@ -1450,7 +1456,7 @@ function endStory() {
     leaving = false;
     story.stop();
     sound.read(null);
-    renderer.shadowMap.needsUpdate = true;
+    freshShadows();
     $('#story').hidden = true;
     $('#vignette').hidden = false;
     $('#wash').classList.remove('on');
@@ -1890,6 +1896,8 @@ function showMenu() {
   $('#play').textContent = started ? 'Resume' : fresh() ? 'Open the book' : 'Back to the ranch';
   $('#restart').hidden = fresh();
   $('#tell').hidden = fresh();
+  $('#pumpkins').hidden = !started && fresh();
+  $('#pumpkins').textContent = pumpkins.on ? 'Stop the pumpkin rain' : 'Make it rain pumpkins';
   $('#options').hidden = false;
   menu.show();
 }
@@ -1965,6 +1973,10 @@ $('#open-tips').addEventListener('click', () => { sound.page(); showTips($('#tip
 $('#open-story').addEventListener('click', () => tellStory(openBook));
 $('#tell').addEventListener('click', () => tellStory(showMenu));
 $('#ending').addEventListener('click', () => ascend(true));
+$('#pumpkins').addEventListener('click', () => {
+  if (pumpkins.on) pumpkins.stop(); else pumpkins.start(player.position, player.obstacles, settings.looks === 'ultra' ? 0 : smoothness.step);
+  play();
+});
 
 // Everything you carry: your tools, what is in the basket, the seeds at hand, and the box with the rest of them.
 const satchel = new Menu($('#bag'));
@@ -2225,6 +2237,8 @@ function restart() {
 const LOOKS = { auto: 'Picture: adjusts itself', low: 'Picture: low', medium: 'Picture: medium', high: 'Picture: high', ultra: 'Picture: ultra' };
 function showLooks() {
   $('#looks').textContent = LOOKS[settings.looks];
+  $('#engine').textContent = !able ? 'Drawn with: WebGL' : settings.engine === 'auto' ? `Drawn with: ${gpu ? 'WebGPU' : 'WebGL'}, chosen for you` : `Drawn with: ${settings.engine === 'webgpu' ? 'WebGPU' : 'WebGL'}`;
+  $('#engine').disabled = !able;
   $('#show-speed').textContent = settings.speed ? 'Hide frames per second' : 'Show frames per second';
   $('#speed').hidden = !settings.speed;
 }
@@ -2234,6 +2248,14 @@ $('#looks').addEventListener('click', () => {
   showLooks();
   smoothness.start();
   saveSettings();
+});
+// The other way of drawing needs a fresh start, which goes back to where you were.
+$('#engine').addEventListener('click', () => {
+  settings.engine = gpu ? 'webgl' : 'webgpu';
+  saveSettings();
+  if (started) save();
+  try { sessionStorage.removeItem(BROKEN); } catch { /* storage can be blocked */ }
+  location.reload();
 });
 $('#show-speed').addEventListener('click', () => { settings.speed = !settings.speed; showLooks(); saveSettings(); });
 showLooks();
@@ -2535,7 +2557,10 @@ const smoothness = new Pace((step) => {
   garden.near = step.near;
   fur.reach = step.near / 9;
   resize();
-}, { low: 4, medium: 3 }[quality()] ?? 1);
+}, { low: 4, medium: 3 }[quality()] ?? 1, () => {
+  // Too slow even with the lightest picture: from the next visit on, this computer gets the older way of drawing.
+  if (gpu && settings.engine === 'auto') { settings.engine = 'webgl'; saveSettings(); }
+});
 renderer.shadowMap.enabled = world.sun.castShadow = true;
 renderer.shadowMap.autoUpdate = false; // see draw()
 function resize() {
@@ -2547,11 +2572,11 @@ addEventListener('resize', resize);
 
 let frames = 0;
 function draw() {
-  if (story.playing) { renderer.shadowMap.needsUpdate = true; paintWake(renderer, story.wake); renderer.render(story.scene, story.camera); return; }
+  if (story.playing) { freshShadows(); paintWake(renderer, story.wake); renderer.render(story.scene, story.camera); return; }
   wake.vale = world.free.value;
   paintWake(renderer);
   // Shadows move slowly enough to serve for two or three frames.
-  if (frames++ % smoothness.now.every === 0) renderer.shadowMap.needsUpdate = true;
+  if (frames++ % smoothness.now.every === 0) freshShadows();
   renderer.render(scene, camera);
 }
 
@@ -2889,6 +2914,8 @@ function tick(dt) {
     drops.update(dt);
     pickups.update(dt);
     world.update(dt, camera, at);
+    pumpkins.update(playing ? dt : 0, player.position, camera);
+    smoothness.brief = pumpkins.on;
     nextSmoke -= dt;
     if (nextSmoke < 0) {
       nextSmoke = 0.25;
@@ -2992,10 +3019,10 @@ if (import.meta.env.DEV) {
     get flight() { return flight; },
     worth, cart, tractor, sprinklers, climb, hop,
     get shot() { return shot; },
-    weather,
+    weather, pumpkins,
     hold: () => { running = false; },
     get task() { return task; }, span, skill, alone, get aimed() { return aimed; }, get prize() { return prize; }, sound, music, turnedUp, bedPrice,
-    draw: () => { if (story.playing) { draw(); return; } wake.vale = world.free.value; paintWake(renderer); renderer.shadowMap.needsUpdate = true; world.look(camera); for (const x of world.scatters) x.update(world.frustum, camera.position); garden.draw(0, camera.position, world.frustum); renderer.render(scene, camera); },
+    draw: () => { if (story.playing) { draw(); return; } wake.vale = world.free.value; paintWake(renderer); freshShadows(); world.look(camera); for (const x of world.scatters) x.update(world.frustum, camera.position); garden.draw(0, camera.position, world.frustum); renderer.render(scene, camera); },
     smoothness, Robot, robots, neighbors, heaven, ascend, pieceCount: PARTS.length, get inflated() { return inflated; }, render: draw,
   };
 }

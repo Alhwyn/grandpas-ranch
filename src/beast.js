@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { art } from './art.js';
 import { skinMaterial } from './models.js';
+import { gpu } from './gpu.js';
 
 const LAYERS = [16, 7]; // near, and a few steps away
 const NEAR = 3.6, AFAR = 9.5; // metres
@@ -18,6 +19,7 @@ function furMaterial(longest, { hairs = 470, cover = 1 }) {
   const key = `fur ${longest.toFixed(4)} ${hairs} ${cover}`;
   if (!furs.has(key)) furs.set(key, skinMaterial({
     key,
+    kind: { fur: { longest, hairs, cover } },
     patch(shader) {
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nattribute float fur;\nattribute vec3 comb;\nattribute float layer;\nvarying float vHigh;\nvarying float vFur;')
@@ -63,6 +65,11 @@ function coat(geometry, count) {
     layered.instanceCount = count;
     layered.setIndex(new THREE.BufferAttribute(geometry.index.array.subarray(0, geometry.userData.furry), 1));
     for (const name of ['position', 'normal', 'color', 'skin', 'fur', 'comb', 'skinIndex', 'skinWeight']) layered.setAttribute(name, geometry.attributes[name]);
+    if (gpu) { // it takes eight lists at most, so two of them become one
+      const { fur: long, comb } = geometry.attributes;
+      layered.deleteAttribute('fur');
+      layered.setAttribute('comb', new THREE.BufferAttribute(Int16Array.from({ length: long.count * 4 }, (_, i) => Math.round((i % 4 < 3 ? comb.getComponent(i >> 2, i % 4) : long.getX(i >> 2)) * 32767)), 4, true));
+    }
     layered.setAttribute('layer', new THREE.InstancedBufferAttribute(Float32Array.from({ length: count }, (_, i) => (i + 1) / count), 1));
     coats.set(key, layered);
   }
@@ -99,6 +106,7 @@ function contact(geometry) {
 // Scales, each a small raised plate with a paler edge. They end where the grain does.
 const scales = () => skinMaterial({
   key: 'scales',
+  kind: { scales: true },
   patch(shader) {
     shader.fragmentShader = shader.fragmentShader.replace(/float grainAt\(vec3 p\) \{[^}]*\}/, `float grainAt(vec3 p) {
       p *= 58.0;
