@@ -37,6 +37,7 @@ import { Sound, Music, wordTimes } from './sound.js';
 import { Heaven, BASE, atHome, cups } from './heaven.js';
 import { World } from './world.js';
 import { gpu, gpuRenderer, able, BROKEN } from './gpu.js';
+import { warm } from './warm.js';
 import { takePictures } from './pictures.js';
 import { LOOK } from './look.js';
 import { tune, TuningPanel } from './tuning.js';
@@ -2238,6 +2239,7 @@ marker.castShadow = false;
 scene.add(marker);
 const plan = sculpture(art.plan);
 const price = { canvas: Object.assign(document.createElement('canvas'), { width: 256, height: 160 }), shown: '' };
+price.canvas.getContext('2d');
 price.map = new THREE.CanvasTexture(price.canvas);
 price.map.colorSpace = THREE.SRGBColorSpace;
 price.board = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.2625), new THREE.MeshLambertMaterial({ map: price.map, transparent: true }));
@@ -2428,8 +2430,11 @@ const smoothness = new Pace((step) => {
   renderer.setPixelRatio(Math.min(devicePixelRatio, step.pixels));
   if (sun.shadow.mapSize.x !== step.shadow) {
     sun.shadow.mapSize.setScalar(step.shadow);
-    sun.shadow.map?.dispose();
-    sun.shadow.map = null;
+    if (gpu) freshShadows();
+    else {
+      sun.shadow.map?.dispose();
+      sun.shadow.map = null;
+    }
   }
   world.detail(step.grass);
   garden.near = step.near;
@@ -2851,6 +2856,8 @@ showStand();
 drawLoad();
 smoothness.start();
 retune();
+warm(scene, () => { freshShadows(); renderer.render(scene, camera); });
+draw();
 showMenu();
 
 let last = performance.now();
