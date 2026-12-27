@@ -1,21 +1,17 @@
-// The collection book: every crop in every special version, and every dish. Each stamp makes all you sell worth a little more.
 import * as THREE from 'three';
 import { ANIMALS, CROPS, DISHES, STAMPS, look, stamps, count, fame, isFruit, short } from './economy.js';
 import { shoot } from './pictures.js';
 import { cropMesh, cropMaterial, items } from './produce.js';
 
-// How each version is shown, and how near the camera goes.
 const SHOWN = { grown: [{}, 3.5], full: [{}, 2.75], golden: [{ luck: 1 }, 3.2], rainbow: [{ luck: 2 }, 3.2], wet: [{ marks: 1 }, 3.2], chilled: [{ marks: 2 }, 3.2], frozen: [{ marks: 4 }, 3.2], shocked: [{ marks: 8 }, 3.2], starlit: [{ marks: 16 }, 3.2], giant: [{ luck: 1 }, 2.45] };
 const el = (tag, more, ...inside) => { const e = Object.assign(document.createElement(tag), more); e.append(...inside); return e; };
 
 export class Book {
-  open = 0; // the page: a crop, or CROPS.length and up for the dishes
+  open = 0;
   #cache = new Map();
 
-  // `redo` puts the view back after the pictures are taken.
   constructor(root, game, renderer, pictureURL, redo) { Object.assign(this, { root, game, renderer, pictureURL, redo }); }
 
-  // A picture of one crop in every version.
   #versions(crop) {
     if (!this.#cache.has(crop)) {
       this.material ??= cropMaterial(false);

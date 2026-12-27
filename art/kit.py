@@ -106,7 +106,6 @@ def shade(things, reach=0.25, floor=None, strength=1.0):
         ao = thing.data.color_attributes['AO']
         for a, c in zip(ao.data, base.data):
             k = 1 - strength * (1 - max(0.0, min(1.0, a.color[0])) ** 0.8)
-            # Shadows keep the colour of what they fall on, a little deeper and warmer.
             c.color = (c.color[0] * (0.30 + 0.70 * k), c.color[1] * (0.20 + 0.80 * k), c.color[2] * (0.24 + 0.76 * k), 1)
         thing.data.color_attributes.remove(thing.data.color_attributes['AO'])
         thing.data.color_attributes.active_color = thing.data.color_attributes['Color']
@@ -145,7 +144,7 @@ def save(folder, name, mesh):
     index = np.empty(len(mesh.loop_triangles) * 3, np.int32)
     mesh.loop_triangles.foreach_get('vertices', index)
     assert count < 65536
-    scale = float(np.abs(position).max())  # everything fits in a box this far each way
+    scale = float(np.abs(position).max())
     byte = lambda v: np.round(np.clip(v.reshape(-1, 4)[:, :3], 0, 1) * 255).astype(np.uint8).tobytes()
     with open(f'{folder}/{name}.bin', 'wb') as f:
         f.write(np.array([count, len(index)], np.uint32).tobytes())
@@ -157,8 +156,6 @@ def save(folder, name, mesh):
         f.write(byte(skin))
     print(name, count, 'points', len(index) // 3, 'triangles')
 
-
-# ---- Strokes in a distance field ----
 
 def egg(at, r):
     at, r = np.array(at, float), np.array(r, float)
@@ -216,8 +213,6 @@ def surface(name, field, low, high, cell, faces):
         modify(thing, 'DECIMATE', ratio=faces / len(tris))
     return thing
 
-
-# ---- Pieces ----
 
 both = lambda make_one: [make_one(-1), make_one(1)]
 

@@ -21,7 +21,7 @@ class Beast:
 
     def __init__(self, name, bones):
         self.name, self.bones, self.order = name, bones, list(bones)
-        self.things = []  # (object, weights, fur, comb)
+        self.things = []
 
     def body(self, limbs, low, high, cell, faces, color, fur, comb, blend=0.02, bend=0.012, carve=(), gloss=0.12, grain=0.4, thin=0.12, lumps=None, skin=None):
         """The skin. `fur` gives metres for each bone, or a function of (point, normal, that length)."""
@@ -78,7 +78,7 @@ class Beast:
         for thing in things:
             at, normal = self.points(thing)
             weights = np.zeros((len(at), len(self.order)))
-            if bone is None:  # rides on the body beneath it
+            if bone is None:
                 body = self.things[0]
                 under, _ = self.points(body[0])
                 weights = np.array([body[1][np.argmin(((under - p) ** 2).sum(1))] for p in at])
@@ -110,7 +110,6 @@ class Beast:
         """A dark glossy eye set in its lids. The upper lid has its own bone, `lidL` or `lidR`."""
         at, look = np.array(at, float), np.array(look, float) / np.linalg.norm(look)
         turn = Vector((0, 0, 1)).rotation_difference(Vector(look)).to_matrix().to_4x4()
-        # Rings run round the look, close together where the colours change.
         edges = [0.03, 0.18, 0.34, pupil - 0.03, pupil + 0.01, pupil + 0.16, 1.02, 1.12, 1.20, 1.35, 1.55]
         rings = [[(math.cos(k / 26 * TAU) * math.sin(a) * r, math.sin(k / 26 * TAU) * math.sin(a) * r, math.cos(a) * r) for k in range(26)] for a in edges]
         globe = make('eye', *loft(rings))
@@ -120,8 +119,8 @@ class Beast:
             q = p / r
             a = math.acos(max(-1, min(1, q[2])))
             if slot is None: black = a < pupil - 0.01
-            elif slot > 0: black = abs(q[0]) < slot * (1 - (q[1] / 0.72) ** 2)  # a cat's
-            else: black = abs(q[1]) < -slot and abs(q[0]) < 0.60 and q[2] > 0  # a goat's lies flat
+            elif slot > 0: black = abs(q[0]) < slot * (1 - (q[1] / 0.72) ** 2)
+            else: black = abs(q[1]) < -slot and abs(q[0]) < 0.60 and q[2] > 0
             if black: return linear('#070506')
             if a < 1.07:
                 glow = step(0.5, -0.7, q[1]) * 0.9 + 0.22
@@ -131,7 +130,6 @@ class Beast:
             return linear('#1a1210')
         finish(globe, color, 1.0)
         shine = [ball((0.36 * r, 0.44 * r, 0.80 * r), r * 0.155, '#ffffff', 1.0, 10, (1, 1, 0.5)), ball((-0.34 * r, -0.42 * r, 0.83 * r), r * 0.07, '#b9c4d6', 1.0, 8, (1, 1, 0.4))]
-        # The game turns the upper lid about this line to close it.
         name = 'lidR' if side < 0 else 'lidL'
         self.bones[name] = (self.bones[name][0], tuple(at))
         across = np.cross((0, 1, 0), look)
@@ -141,7 +139,6 @@ class Beast:
             bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=16, radius=r * 1.09)
             cap = bpy.context.object
             cap.data.transform(Matrix.Rotation(-math.pi / 2, 4, 'X'))
-            # The upper lid is half a ball tipped back, so it has something to close with.
             tip = math.asin(min(0.98, cut)) if top else 0
             facing = Vector((side * slant, math.cos(tip), -math.sin(tip))).normalized() if top else Vector((-side * slant * 0.5, -1, 0.16)).normalized()
             start = r * (0 if top else cut)
@@ -168,14 +165,12 @@ class Beast:
             for p in thing.data.polygons:
                 p.use_smooth = True
         shade(things, reach, floor, strength)
-        # Furry pieces first, so the game can draw fur on those alone.
         self.things.sort(key=lambda t: t[2].max() <= 0)
         self.write(folder, self.name)
         for t in self.things:
             thing, weights, long, comb = t
             faces = len(thing.data.polygons)
             ratio = far / sum(len(x[0].data.polygons) for x in self.things) if thing is not self.things[0][0] else 0
-            # From afar the fur is only a slightly fuller body.
             at, normal = self.points(thing)
             full = at + (normal * 0.55 + comb * 0.3) * long[:, None]
             thing.data.vertices.foreach_set('co', full.reshape(-1))

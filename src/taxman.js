@@ -1,5 +1,3 @@
-// Mr. Pinch of the Tax Department, his desk on your lawn, and what grandpa owed: one bill, paid once.
-// Nothing you grow or own is ever taken, and he never hurries you.
 import { GATE, ROAD, FARMS, height } from './place.js';
 import { BILL, freed } from './economy.js';
 import { Person } from './ranch.js';
@@ -7,10 +5,9 @@ import { sculpture } from './models.js';
 import { art } from './art.js';
 import { walk } from './people.js';
 
-const SEAT = 1.12; // his belly needs the room
+const SEAT = 1.12;
 const money = (n) => `$${Math.floor(n).toLocaleString('en-US')}`;
 
-// What he says: once as he arrives, once after each farm wakes up, and once when he has been paid. `answer` is yours.
 export const VISITS = [
   { title: 'Mr. Pinch, Tax Department', text: () => `You signed. Good. We already took everything that was not nailed down: the tractor, the stand, the pumpkins, the good chairs. It came to nothing. It always does.
 
@@ -42,7 +39,6 @@ I saw the color go over the hills just now. I will not be writing that down.
 I also saw what is up on the hill. I have never taken a day off, you know. I would not know where to go.`, answer: 'Thank you, Mr. Pinch' },
 ];
 
-// What people say as a farm wakes up.
 export const HOME = [
   'Nora\'s farm is awake. The first light in that window in nine years.',
   'Kofi\'s farm is awake. He says the corn can hear you if you sing.',
@@ -54,25 +50,23 @@ export const HOME = [
 export const started = (game) => game.debt.heard > 0;
 
 export class TaxMan {
-  // `on` hears of: sat().
   constructor(scene, game, on) {
     Object.assign(this, { game, on });
     this.person = new Person(1, 'taxman');
     this.desk = sculpture(art.desk, art['desk-far']);
     this.desk.position.set(GATE.x, height(GATE.x, GATE.z), GATE.z);
-    this.block = { x: GATE.x, z: GATE.z, r: 0 }; // stands in the way only while he is here
+    this.block = { x: GATE.x, z: GATE.z, r: 0 };
     scene.add(this.person, this.desk);
     this.clear();
   }
 
   clear() {
-    this.state = 'away'; // coming, here, or leaving
+    this.state = 'away';
     this.wait = 1.5;
     this.person.visible = this.desk.visible = false;
     this.block.r = 0;
   }
 
-  // Straight to his chair, as after loading.
   settle() {
     this.clear();
     const { debt, flown } = this.game;
@@ -89,7 +83,6 @@ export class TaxMan {
     this.block.r = 1.05;
   }
 
-  // He has something to say.
   get waiting() { return this.state === 'here' && this.game.debt.heard <= this.game.debt.won; }
   get visit() { return VISITS[this.game.debt.heard]; }
 
@@ -99,7 +92,6 @@ export class TaxMan {
     if (debt.heard > FARMS.length) { this.state = 'leaving'; this.desk.visible = false; this.block.r = 0; }
   }
 
-  // Takes the whole billion. Whatever else he meant to say no longer matters.
   pay() {
     const { game } = this;
     if (this.state !== 'here' || freed(game) || !game.debt.heard || game.money < BILL) return false;
@@ -114,7 +106,6 @@ export class TaxMan {
     const { person, game } = this;
     const { debt } = game;
     if (this.state === 'away') {
-      // Not before there is a stand and something new to grow: one thing at a time.
       if (game.flown || debt.heard || !game.stand || (game.seeds < 2 && game.earned < 1000) || (this.wait -= dt) > 0) return;
       this.state = 'coming';
       person.position.set(ROAD, 0, 30);

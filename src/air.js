@@ -1,5 +1,3 @@
-// The air round the storybook: a sky behind the table, beams of light, mist, fireflies, petals and dust.
-// Each scene has a mood of its own, and one melts into the next as the page turns.
 import * as THREE from 'three';
 import { glow } from './tree.js';
 import { gpu } from './gpu.js';
@@ -7,7 +5,6 @@ import { gpu } from './gpu.js';
 const { PI, sin, cos, min, max, abs } = Math;
 const smooth = (a, b, v) => { const t = min(1, max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-// Sky: high and low. Then how much there is of each thing, from 0 to 1.
 const MOODS = {
   gold: { high: '#1d0d22', low: '#7d4326', stars: 0.25, beam: 0.55, light: '#ffc869', mist: 0, flies: 0, petals: 0, wind: 0, birds: 1 },
   bloom: { high: '#2c1636', low: '#955445', stars: 0.2, beam: 0.85, light: '#ffd9a0', mist: 0, flies: 0, petals: 1, wind: 0, birds: 0 },
@@ -31,7 +28,6 @@ function sky() {
       float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
       float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
       float cloud(vec2 p) { return noise(p) * 0.5 + noise(p * 2.1) * 0.28 + noise(p * 4.3) * 0.15 + noise(p * 9.0) * 0.07; }
-      // One star in some of the cells, never cut off at an edge.
       float field(vec2 p, float share) {
         vec2 i = floor(p), f = fract(p);
         float one = hash(i);
@@ -44,7 +40,6 @@ function sky() {
       void main() {
         vec2 p = (at - vec2(0.5, 0.0)) * vec2(2.6, 1.0);
         vec3 color = mix(low, high, smoothstep(0.11, 0.30, at.y + 0.05 * (cloud(p * 3.0 + time * 0.01) - 0.5)));
-        // The Milky Way leans across it.
         float across = p.y - 0.235 - p.x * 0.10;
         float band = exp(-across * across * 420.0);
         float milk = band * (0.25 + 0.95 * cloud(p * 5.0 + 4.0));
@@ -62,7 +57,6 @@ function sky() {
   return plane;
 }
 
-// A shaft of light, soft at every edge.
 function shaft(wide, long) {
   const uniforms = { color: { value: new THREE.Color('#ffffff') }, much: { value: 0 }, time: { value: 0 }, seed: { value: wide * 7 } };
   const material = gpu?.beamMaterial(uniforms) ?? new THREE.ShaderMaterial({
@@ -100,7 +94,6 @@ export class Air extends THREE.Group {
     this.petals = many(petal, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: false }), 54);
     for (let i = 0; i < 54; i++) this.petals.setColorAt(i, new THREE.Color(['#ffc4d4', '#fff0e0', '#ffd98a'][i % 3]));
     this.grit = many(new THREE.PlaneGeometry(0.34, 0.022), new THREE.MeshBasicMaterial({ color: '#f0bd84', transparent: true, opacity: 0.5, side: THREE.DoubleSide, fog: false, depthWrite: false }), 90);
-    // A few birds, a long way off.
     const wing = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.07, 0, 0, -0.07, 0.42, 0.10, -0.05], 3));
     this.birds = Array.from({ length: 7 }, (_, i) => { const g = new THREE.Group(); const ink = new THREE.MeshBasicMaterial({ color: '#3a1822', side: THREE.DoubleSide, fog: false, transparent: true }); const l = new THREE.Mesh(wing, ink), r = new THREE.Mesh(wing, ink); r.scale.x = -1; g.add(l, r); g.userData = { l, r, ink, i }; return g; });
     this.add(this.sky, ...this.shafts, ...this.mists, ...this.flies, this.streak, this.petals, this.grit, ...this.birds);
@@ -131,10 +124,8 @@ export class Air extends THREE.Group {
       const t = time * 0.16 + a;
       g.visible = i / 26 < now.flies;
       g.position.set(cos(t + sin(t * 1.7)) * r * 1.15, y + 0.45 * sin(time * 0.6 + a * 3), sin(t * 1.3) * r * 0.42 - 0.2);
-      // On for a moment, then dark, each in its own time.
       g.material.opacity = smooth(0.1, 0.85, sin(time * 1.1 + a * 5));
     });
-    // Every eight seconds or so a star falls.
     const run = (time % 8.5) / 0.9;
     this.streak.visible = now.stars > 0.6 && run < 1;
     if (this.streak.visible) {

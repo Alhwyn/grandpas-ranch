@@ -34,7 +34,7 @@ def rabbit():
     def color(p, n):
         x, y, z = abs(p[0]), p[1], p[2]
         c = mix(FLANK, BACK, step(0.11, 0.21, y) * (1 if z < 0.08 else 0.6))
-        if z > 0.085 and y > 0.19:  # the head
+        if z > 0.085 and y > 0.19:
             c = mix(linear('#a87246'), WARM, step(0.15, 0.19, z))
             pale = max(spot((x, y, z), (0.052, 0.264, 0.154), (0.031, 0.030, 0.034)) * 0.95, spot((x, y, z), (0.014, 0.222, 0.204), (0.024, 0.018, 0.026)), step(0.222, 0.200, y) * step(0.098, 0.125, z) * 0.95)
             c = mix(c, PALE, min(1, pale * 1.15))
@@ -54,7 +54,6 @@ def rabbit():
            {'length': {'*': 0.015, 'head': 0.0085, 'armL': 0.007, 'armR': 0.007, 'footL': 0.0065, 'footR': 0.0065, 'tail': 0.022, 'neck': 0.016}, 'at': length},
            {'*': (0, -0.35, -1), 'head': (0, 0.10, -1), 'armL': (0, -1, 0.1), 'armR': (0, -1, 0.1), 'footL': (0, -0.1, 1), 'footR': (0, -0.1, 1), 'tail': (0, 0.6, -1)}, 0.016, 0.010, socket)
     for s in (-1, 1):
-        # Ears: a deep cup, pink inside, with fur along the back.
         outer, inner, n = [], [], 18
         for t in np.linspace(0, 1, 13):
             w = 0.0245 * math.sin((0.13 + 0.85 * t) * math.pi) ** 0.62 + 0.0015
@@ -83,7 +82,6 @@ def rabbit():
         for k in range(4):
             b.add('foot' + LR[s], ball((s * 0.077 + (k - 1.5) * 0.0085, 0.010, 0.0405 - 0.002 * abs(k - 1.5)), 0.0035, '#4a342b', 0.6, 8, (0.8, 0.8, 1.6)))
             b.add('arm' + LR[s], ball((s * 0.037 + (k - 1.5) * 0.0066, 0.008, 0.1155 - 0.002 * abs(k - 1.5)), 0.0028, '#4a342b', 0.6, 8, (0.8, 0.8, 1.6)))
-    # A soft split nose and the line under it.
     pink = lambda p, n: linear('#d97f78') * (0.9 + 0.2 * wobble(p, 90, 1))
     b.add('head', finish(make('nose', *loft([[(math.cos(k / 16 * TAU) * w * (1 + 0.25 * math.sin(k / 16 * TAU)), 0.2405 + math.sin(k / 16 * TAU) * h, z) for k in range(16)] for z, w, h in ((0.208, 0.0110, 0.0080), (0.2165, 0.0100, 0.0072), (0.2205, 0.0070, 0.0050), (0.2215, 0.0020, 0.0014))])), pink, 0.7, 0.3, 0.3))
     b.add('head', wire([(0, 0.236, 0.2185), (0, 0.228, 0.2165), (0, 0.222, 0.2130)], [0.0012, 0.0015, 0.0012], '#5a2a28', 0.4, 6))
@@ -158,7 +156,7 @@ def cow():
         x, y, z = abs(p[0]), p[1], p[2]
         edge = 0.034 * wobble(p, 9, 3) + 0.010 * wobble(p, 30, 6)
         face = min(z - 0.445 - 0.10 * max(0, y - 0.80), 1) - max(0, x - 0.075) * 1.6
-        patch = 0.052 - math.hypot((x - 0.100) * 0.9, (y - 0.800) * 1.0, (z - 0.520) * 0.9)  # brown round the eyes
+        patch = 0.052 - math.hypot((x - 0.100) * 0.9, (y - 0.800) * 1.0, (z - 0.520) * 0.9)
         chest = min(z - 0.255 - x * 0.7 - max(0, y - 0.52) * 0.55, 0.65 - y, y - 0.42) if z < 0.47 else -1
         belly = 0.385 - y - abs(z + 0.05) * 0.10 if x < 0.13 and -0.36 < z < 0.26 and y > 0.24 else -1
         socks = 0.190 - y if z < 0.32 else -1
@@ -186,7 +184,6 @@ def cow():
            {'*': (0, -0.7, -1), 'neck': (0, -0.6, -1), 'head': (0, -1, 0.7), 'tail': (0, -1, 0), **{k + s: (0, -1, -0.1) for k in ('leg', 'shin', 'foot', 'arm', 'fore', 'hand') for s in 'LR'}}, 0.030, 0.018, carve, 0.22, 0.4, 0.10)
     for s in (-1, 1):
         b.eye(s, (s * 0.0815, 0.790, 0.525), 0.0300, (s * 0.84, 0.03, 0.54), '#6a3a1d', '#8c3d1c', pupil=0.72, open_top=0.80, open_low=0.88, wide=1.1, lid_fur=0.005)
-        # Long pale lashes.
         for k in range(6):
             a = (k - 2.5) * 0.24
             out = np.array((s * 0.84, 0, 0.54)) + np.array((s * -0.54, 0, 0.84)) * math.sin(a) * 1.2
@@ -200,7 +197,6 @@ def cow():
         for bone, z in (('foot', -0.385), ('hand', 0.230)):
             hoof(b, bone + LR[s], (s * (0.118 if bone == 'foot' else 0.105), 0, z), 0.037, 0.050, '#4a3a33')
     b.add('head', wire([(-0.052, 0.672, 0.700), (-0.030, 0.660, 0.716), (0, 0.657, 0.722), (0.030, 0.660, 0.716), (0.052, 0.672, 0.700)], [0.0012, 0.003, 0.0034, 0.003, 0.0012], '#7a3b38', 0.4, 6))
-    # A leather collar with a brass bell.
     ring = b.around((0, 0.640, 0.300), (0, 0.45, 0.89), 0.007)
     b.add(None, wire(ring, 0.0125, lambda p, n: linear('#b3242a') * (0.9 + 0.2 * wobble(p, 60, 1)), 0.45, 10, True))
     low = min(ring, key=lambda q: q[1])
@@ -281,7 +277,6 @@ def pig():
         x, y, z = abs(p[0]), p[1], p[2]
         c = mix(PALE, PINK, step(0.16, 0.42, y) * 0.75 + 0.15 * wobble(p, 8, 1))
         c = mix(c, ROSE, 0.55 * max(spot((x, y, z), (0.068, 0.355, 0.400), (0.040, 0.035, 0.045)), spot((x, y, z), (0, 0.360, 0.480), (0.07, 0.06, 0.05)), step(0.13, 0.04, y) * 0.6))
-        # Mud from the last good wallow.
         mud = step(0.0, 0.05, 0.085 - y + 0.06 * wobble(p, 16, 4)) * 0.75 + step(0.02, 0.06, 0.05 - math.hypot(z + 0.17, y - 0.42) * 0.9 + 0.05 * wobble(p, 18, 8)) * (p[0] > 0.02) * 0.6
         return mix(c, linear('#7a4b30'), min(0.8, mud)) * (0.95 + 0.10 * wobble(p, 26, 2))
 
@@ -292,7 +287,6 @@ def pig():
         return (l + 0.008 * step(0.035, 0.01, x) * step(0.44, 0.48, y)) * (0.3 if y < 0.03 else 1)
     b.body(limbs, (-0.24, 0.012, -0.44), (0.24, 0.56, 0.54), 0.0090, 8500, color, {'length': {'*': 0.0062, 'head': 0.0050}, 'at': length},
            {'*': (0, -0.6, -1), 'head': (0, 0.2, -1), **{k + s: (0, -1, -0.1) for k in ('leg', 'shin', 'foot', 'arm', 'fore', 'hand') for s in 'LR'}}, 0.030, 0.016, carve, 0.42, 0.45, 0.4)
-    # The snout: a soft round plate with two deep nostrils.
     plate = [[(math.cos(a) * w * (1 + 0.06 * math.cos(2 * a)), 0.343 + math.sin(a) * w * 0.86 - dz * 0.35, 0.462 + dz) for a in np.linspace(0, TAU, 29)[:-1]] for w, dz in ((0.040, -0.02), (0.050, 0.000), (0.0565, 0.012), (0.0575, 0.024), (0.0530, 0.0325), (0.0460, 0.0340), (0.030, 0.0315), (0.012, 0.0310), (0.001, 0.0310))]
     b.add('head', finish(make('snout', *loft(plate)), lambda p, n: mix(ROSE, PINK, 0.35 + 0.3 * wobble(p, 30, 1)) * (0.95 + 0.1 * wobble(p, 90, 2)), 0.6, 0.5, 0.35))
     for s in (-1, 1):
@@ -302,7 +296,6 @@ def pig():
             root = np.array((s * (0.079 + 0.004 * k), 0.4485, 0.4040 - 0.004 * k))
             out = np.array((s * 0.75, 0.2, 0.65))
             b.add('lid' + LR[s], wire([tuple(root), tuple(root + out * 0.010 + (0, 0.002, 0))], [0.0010, 0.0004], '#fbe6d6', 0.3, 4))
-        # Big ears that flop forward over the brow.
         leaf_ear(b, s, (0.062, 0.478, 0.318), (0.158, 0.548, 0.420), 0.060, (0.10, -0.75, 0.75), '#f09c8c', '#e58377', 0.004, 0.40, 0.050)
         for bone, z in (('foot', -0.236), ('hand', 0.153)):
             hoof(b, bone + LR[s], (s * (0.108 if bone == 'foot' else 0.099), 0, z), 0.033, 0.040, '#6d4a40')
@@ -311,8 +304,6 @@ def pig():
     b.add('tail', wire(tail, [0.0135 * (1 - 0.6 * t) for t in np.linspace(0, 1, 34)], lambda p, n: PINK * 0.97, 0.4, 9))
     return b
 
-
-# ---- Birds ----
 
 def feather(at, out, back, long, wide, color, lace=None, curl=0.10, cup=0.16):
     """One thin feather lying along `back`, its face towards `out`, with a quill and a paler or darker edge."""
@@ -412,7 +403,6 @@ def hen():
             (8, -0.062, 0.050, 0.246, 0.228, 0.064, 0.034, (0, -0.16, -1), '#c4642a', '#7a3214'),
             (7, -0.036, 0.062, 0.266, 0.250, 0.048, 0.030, (0, -0.20, -1), '#d47a36', '#8f4119')])
         bird_foot(b, s, 0.052, 0.100, 0.0, 0.0078, 0.056, '#eaa93a')
-        # The bare red face, eye, ear and wattle.
         red = lambda p, n: linear('#cf2a24') * (0.88 + 0.22 * wobble(p, 120, 1))
         b.add('head', ball((s * 0.0265, 0.407, 0.158), 0.0190, red, 0.45, 16, (0.55, 0.95, 1.05)))
         b.add('head', ball((s * 0.0125, 0.366, 0.172), 0.0125, red, 0.55, 14, (0.55, 1.75, 0.95)))
@@ -424,13 +414,11 @@ def hen():
     for low, rows in ((False, ((0.172, 0.0135, 0.0135, 0.403), (0.186, 0.0115, 0.0115, 0.402), (0.200, 0.0075, 0.0080, 0.399), (0.211, 0.0030, 0.0040, 0.395), (0.2135, 0.0006, 0.0008, 0.393))), (True, ((0.172, 0.0110, 0.0080, 0.401), (0.190, 0.0080, 0.0060, 0.400), (0.204, 0.0015, 0.0015, 0.398)))):
         rings = [[(math.cos(a) * w, y + (min(0.0004, math.sin(a)) if low else max(-0.0004, math.sin(a))) * h, z) for a in np.linspace(0, TAU, 17)[:-1]] for z, w, h, y in rows]
         b.add('head', finish(make('beak', *loft(rings)), horn, 0.7, 0.3))
-    # The tail: two tents of feathers leaning together.
     for layer, (count, long, c, e) in enumerate(((6, 0.128, '#4a1d10', '#26110c'), (6, 0.112, '#7a2f10', '#3c1a10'), (5, 0.090, '#a8481a', '#5e2410'))):
         for s in (-1, 1):
             for k in range(count):
                 t = k / (count - 1)
                 b.add('tail', feather((s * (0.006 + 0.026 * t + layer * 0.004), 0.312 - 0.040 * t - layer * 0.004, -0.165 + 0.020 * t + layer * 0.018), (s * 1, 0.35 + 0.2 * t, 0.10), (s * 0.12, 0.95 - 0.75 * t, -0.75 - 0.35 * t), long * (1 - 0.15 * t), 0.036, c, e, 0.16))
-    # Back feathers over the roots of the wings.
     for row in range(5):
         for k in range(5):
             a = (k - 2 + 0.5 * (row % 2)) * 0.30
@@ -466,7 +454,6 @@ def duck():
         bird_foot(b, s, 0.050, 0.075, -0.014, 0.0088, 0.066, '#f28a1c', True)
         b.eye(s, (s * 0.0295, 0.3935, 0.1545), 0.0158, (s * 0.84, 0.05, 0.54), '#3f6d9a', '#fffaf0', rim='#5b4a3c', pupil=0.72, open_top=0.92, open_low=0.95, lid_fur=0.002)
         b.add('head', ball((s * 0.0095, 0.3835, 0.2050), 0.0026, '#8a4510', 0.4, 8, (0.8, 0.7, 1.8)))
-    # The bill: high at the face, wide and flat at the tip, with a small nail and a smile.
     orange = lambda p, n: mix(linear('#f59a20'), linear('#e0701a'), step(0.372, 0.360, p[1])) * (0.94 + 0.10 * wobble(p, 60, 2))
     for low, rows in ((False, ((0.160, 0.0265, 0.0270, 0.3660), (0.178, 0.0245, 0.0215, 0.3655), (0.200, 0.0235, 0.0140, 0.3640), (0.222, 0.0270, 0.0090, 0.3640), (0.238, 0.0250, 0.0070, 0.3655), (0.247, 0.0165, 0.0050, 0.3665), (0.2505, 0.0040, 0.0020, 0.3665))),
                       (True, ((0.160, 0.0235, 0.0130, 0.3640), (0.200, 0.0205, 0.0085, 0.3620), (0.225, 0.0225, 0.0060, 0.3625), (0.240, 0.0140, 0.0040, 0.3640), (0.244, 0.0030, 0.0015, 0.3645)))):
@@ -477,13 +464,11 @@ def duck():
         for k in range(count):
             t = (k / (count - 1) - 0.5) * 2
             b.add('tail', feather((t * 0.030, 0.232 + layer * 0.005 - abs(t) * 0.010, -0.190 + layer * 0.024), (t * 0.5, 1, 0.35), (t * 0.45, 0.42, -1), long, 0.032, c, '#cdd5d9'))
-    for s in (-0.6, 0.6):  # the curl every duck is proud of
+    for s in (-0.6, 0.6):
         b.add('tail', wire([(s * 0.012, 0.236, -0.215), (s * 0.014, 0.268, -0.246), (s * 0.016, 0.292, -0.232), (s * 0.017, 0.288, -0.210), (s * 0.017, 0.274, -0.208)], [0.0075, 0.0080, 0.0065, 0.0045, 0.0015], '#ffffff', 0.3, 9))
-    # A blue knitted scarf, wound twice and tied to one side.
     blue = lambda p, n: linear('#2b7fa3') * (0.86 + 0.2 * wobble(p, 130, 1))
     for y, tight, r in ((0.254, 0.0015, 0.0115), (0.272, 0.0005, 0.0105)):
         line = b.around((0, y, 0.110), (0, 0.92, 0.30), tight, 60)
-        # The yarn runs round in ribs.
         n, rings = 12, []
         for k, q in enumerate(line):
             along = line[(k + 1) % 60] - line[k - 1]
@@ -544,10 +529,8 @@ def dragon():
     ivory = lambda p, n: linear('#fbeecb') * (0.92 + 0.1 * wobble(p, 60, 1))
     for s in (-1, 1):
         b.eye(s, (s * 0.0600, 0.4610, 0.1290), 0.0305, (s * 0.60, 0.06, 0.80), '#f0a21c', '#1a8a78', rim='#0c4248', pupil=0.60, open_top=0.84, open_low=0.90, lid_fur=0)
-        # Horns that sweep back, ringed near the head.
         horn = [(s * (0.044 + 0.040 * t + 0.012 * math.sin(t * 3)), 0.525 + 0.105 * math.sin(t * 1.35), 0.040 - 0.115 * t ** 1.3) for t in np.linspace(0, 1, 14)]
         b.add('head', wire(horn, [0.0200 * (1 - t) ** 0.8 * (1 + 0.06 * (-1) ** k * (t < 0.6)) + 0.0012 for k, t in enumerate(np.linspace(0, 1, 14))], lambda p, n: mix(linear('#c98a3c'), linear('#fdf0cc'), step(0.53, 0.60, p[1])), 0.6, 12))
-        # Fringed ears: a web between three spines.
         root = np.array((s * 0.088, 0.462, 0.050))
         ends = [np.array(q) * (s, 1, 1) for q in ((0.165, 0.535, 0.010), (0.182, 0.482, -0.004), (0.152, 0.432, 0.004))]
         rim = [ends[0], (ends[0] + ends[1]) / 2 * 0.90 + root * 0.10, ends[1], (ends[1] + ends[2]) / 2 * 0.90 + root * 0.10, ends[2]]
@@ -559,7 +542,6 @@ def dragon():
             b.add('foot' + LR[s], wire([(s * 0.097 + (k - 1) * 0.023, 0.020, 0.088 - 0.006 * abs(k - 1)), (s * 0.097 + (k - 1) * 0.025, 0.019, 0.102 - 0.006 * abs(k - 1)), (s * 0.097 + (k - 1) * 0.026, 0.008, 0.112 - 0.006 * abs(k - 1))], [0.0095, 0.0075, 0.001], ivory, 0.7, 9))
             b.add('fore' + LR[s], wire([(s * 0.092 + (k - 1) * 0.011, 0.156, 0.134), (s * 0.092 + (k - 1) * 0.012, 0.149, 0.146), (s * 0.092 + (k - 1) * 0.012, 0.141, 0.149)], [0.0052, 0.0040, 0.0006], ivory, 0.7, 8))
         b.add('head', wire([(s * 0.034, 0.404, 0.200), (s * 0.035, 0.392, 0.204), (s * 0.034, 0.380, 0.202)], [0.0068, 0.0050, 0.0006], ivory, 0.8, 8))
-        # Wings: an arm, three long fingers, and thin skin that lets the sun through.
         shoulder, wrist = np.array((s * 0.045, 0.300, -0.055)), np.array((s * 0.150, 0.400, -0.110))
         fingers = [np.array(q) * (s, 1, 1) for q in ((0.330, 0.450, -0.170), (0.312, 0.325, -0.190), (0.232, 0.232, -0.180))]
         inner = np.array((s * 0.060, 0.225, -0.110))
@@ -583,9 +565,7 @@ def dragon():
         for q in fingers:
             b.add(share, wire([tuple(wrist), tuple(mix(wrist, q, 0.5) + (0, 0.004, -0.004)), tuple(q)], [0.0095, 0.0068, 0.0020], bone, 0.5, 8))
         b.add(share, wire([tuple(wrist), tuple(wrist + (s * 0.004, 0.022, 0.006)), tuple(wrist + (s * -0.004, 0.036, 0.014))], [0.0085, 0.0055, 0.0005], ivory, 0.7, 8))
-    # The mouth, a small smile.
     b.add('head', wire([(-0.064, 0.418, 0.140), (-0.052, 0.402, 0.182), (-0.026, 0.400, 0.2215), (0, 0.402, 0.2310), (0.026, 0.400, 0.2215), (0.052, 0.402, 0.182), (0.064, 0.418, 0.140)], [0.0010, 0.0026, 0.0028, 0.0028, 0.0028, 0.0026, 0.0010], '#0c3f40', 0.4, 6))
-    # Plates down the back, tall between the shoulders and small at the tail.
     spine = [(0.538, 0.030, 0.026), (0.520, -0.020, 0.034), (0.462, -0.040, 0.030), (0.398, -0.024, 0.030), (0.340, -0.056, 0.036), (0.278, -0.090, 0.040), (0.214, -0.124, 0.038), (0.150, -0.158, 0.034), (0.108, -0.202, 0.029), (0.080, -0.246, 0.024), (0.064, -0.290, 0.019), (0.060, -0.330, 0.015)]
     names = ['head', 'head', 'head', 'neck', 'chest', 'chest', 'root', 'tail', 'tail', 'tail', 'tip', 'tip']
     for i, ((y, z, h), name) in enumerate(zip(spine, names)):

@@ -11,9 +11,9 @@ from kit import TAU, ball, finish, lathe, linear, loft, make, mix, modify, slab,
 from machines import CREAM, DARK, GOLD, RED, STEEL, TEAL, WOOD, basket, grained, place, tractor, words, worn, wheel
 from robot import bolt, gear, hose, old_arm, old_body, rounds, rusty
 
-WIDE, DEEP = 3.6, 4.5  # half the width and the depth
+WIDE, DEEP = 3.6, 4.5
 SIDE = 3.2
-ROOF = [(3.92, 2.78), (2.52, 5.28), (0.0, 6.50)]  # the outside of the roof, from the eaves to the ridge
+ROOF = [(3.92, 2.78), (2.52, 5.28), (0.0, 6.50)]
 TIN = '#9fb0b4'
 rng = np.random.default_rng(4)
 
@@ -97,7 +97,6 @@ def barn():
         walls += [((0.07, SIDE - 0.22, 0.292), (s * (WIDE - 0.03), (SIDE + 0.22) / 2, z), RED) for s in (-1, 1)]
     things = [boards(walls, 0.35, 0.6, 0.26)]
     things.append(boards([((0.03, SIDE - 0.25, 0.05), (s * (WIDE + 0.018), (SIDE + 0.25) / 2, -4.2 + i * 0.6), '#a82817') for s in (-1, 1) for i in range(15)], 0.35, 0.5))
-    # Fieldstones along the foot of the walls.
     stones = []
     for s in (-1, 1):
         stones += [((s * (WIDE + 0.01)), -4.3 + i * 0.46) for i in range(20)]
@@ -105,11 +104,10 @@ def barn():
     for i, (x, z) in enumerate(stones):
         r = 0.23 + 0.05 * math.sin(i * 2.7)
         things.append(ball((x, 0.12, z), r, lambda p, n, i=i: linear(('#a39a8c', '#8d8a86', '#b5a78f', '#7f7d7e')[i % 4]) * (0.85 + 0.3 * wobble(p, 7, i)), 0.15, 8, (1, 0.72 + 0.1 * math.sin(i * 1.9), 1)))
-    # The roof: rows of shingles over plain decks.
     shingles, tones = [], ['#6d5a55', '#7a635b', '#63524f', '#84695c']
     for (a, b), rows in ((ROOF[:2], 9), (ROOF[1:], 9)):
         length, at = slope(a, b, 0)
-        angle = math.atan2(a[1] - b[1], a[0] - b[0])  # going down
+        angle = math.atan2(a[1] - b[1], a[0] - b[0])
         for s in (-1, 1):
             turn = Matrix.Rotation(s * angle if s > 0 else math.pi - angle, 4, 'Z')
             shingles.append(((length, 0.05, 9.7), (*at(s, length / 2, -0.03)[:2], 0), '#4a3d3a', turn))
@@ -124,9 +122,8 @@ def barn():
                     shingles.append(((length / rows * 1.36, 0.045, w - 0.018), (x, y, z + w / 2), tones[int(rng.integers(4))], lift @ turn))
                     z += w
     things.append(boards(shingles, 0.18, 0.7, 0.22))
-    for z in np.linspace(-4.7, 4.7, 12):  # the ridge
+    for z in np.linspace(-4.7, 4.7, 12):
         things.append(boards([((0.34, 0.05, 0.82), (s * 0.13, ROOF[2][1] + 0.045, z), '#5d4c49', Matrix.Rotation(-s * 0.45, 4, 'Z')) for s in (-1, 1)], 0.2, 0.6))
-    # White trim: corners, rakes, the frame of the door and the round window.
     trim = [((0.20, SIDE - 0.1, 0.20), (s * WIDE, SIDE / 2 + 0.1, z), CREAM) for s in (-1, 1) for z in (-DEEP, DEEP)]
     for z in (DEEP + 0.42, -DEEP - 0.42):
         for a, b in (ROOF[:2], ROOF[1:]):
@@ -139,13 +136,11 @@ def barn():
     things.append(wire(ring, 0.085, worn(CREAM, 2), 0.45, 9, True))
     things += place([lathe([(0.001, 0), (0.53, 0), (0.53, 0.02), (0.001, 0.03)], 30, lambda p, n: mix(linear('#ffd98a'), linear('#f0a94a'), 0.5 + 0.8 * wobble(p, 2.2, 1)), 0.95)], (0, 4.72, DEEP + 0.03), (math.pi / 2, 0, 0))
     things.append(boards([((0.07, 1.06, 0.06), (0, 4.72, DEEP + 0.08), CREAM), ((1.06, 0.07, 0.06), (0, 4.72, DEEP + 0.08), CREAM)], 0.45, 0.3, 0.05))
-    # A window on each long side.
     for s in (-1, 1):
         for z in (-2.4, 1.9):
             if s > 0:
                 continue
             things.append(boards([((0.05, 0.9, 1.0), (s * (WIDE + 0.03), 1.9, z), '#ffcf7d')] + [((0.09, 1.1, 0.11), (s * (WIDE + 0.05), 1.9, z + d), CREAM) for d in (-0.53, 0, 0.53)] + [((0.09, 0.11, 1.16), (s * (WIDE + 0.05), 1.9 + d, z), CREAM) for d in (-0.5, 0.5)], 0.6, 0.2, 0.05))
-    # A cupola with slats, and a carrot for a weathervane.
     top = ROOF[2][1]
     slats = [((0.10, 0.95, 0.10), (x * 0.45, top + 0.35, z * 0.45), CREAM) for x in (-1, 1) for z in (-1, 1)]
     for k in range(6):
@@ -162,13 +157,11 @@ def barn():
     things.append(wire([(0, top + 1.80, -0.30), (0, top + 1.80, 0.30)], 0.014, DARK, 0.6, 6))
     things += place([lathe([(0.001, -0.48), (0.02, -0.44), (0.055, -0.20), (0.085, 0.08), (0.092, 0.18), (0.07, 0.24), (0.001, 0.25)], 16, lambda p, n: linear('#f07f22') * (0.9 + 0.2 * wobble((0, p[1], 0), 20, 1)), 0.6)], (0.02, top + 2.13, 0), (0, 0, math.pi / 2 + 0.05))
     things += [wire([(-0.22, top + 2.13, 0), (-0.38, top + 2.16 + a, b), (-0.50, top + 2.20 + a * 2.2, b * 2)], [0.022, 0.026, 0.008], '#5f9a35', 0.4, 7) for a, b in ((0, 0), (0.07, 0.05), (-0.06, -0.05), (0.03, -0.08))]
-    # A horseshoe over the door for luck, and lamps on goosenecks.
     shoe = [(math.sin(a) * 0.13, 3.52 - math.cos(a) * 0.16, DEEP + 0.05) for a in np.linspace(-2.5, 2.5, 18)]
     things.append(wire(shoe, 0.026, '#6a625c', 0.7, 7))
     for s in (-1, 1):
         things.append(wire([(s * 2.35, 3.35, DEEP + 0.02), (s * 2.35, 3.62, DEEP + 0.16), (s * 2.35, 3.62, DEEP + 0.42), (s * 2.35, 3.44, DEEP + 0.50)], 0.022, DARK, 0.6, 7))
         things.append(lathe([(0.001, 3.46), (0.05, 3.45), (0.09, 3.40), (0.20, 3.31), (0.21, 3.29), (0.17, 3.30), (0.001, 3.38)], 20, lambda p, n: linear(TEAL) if n[1] > -0.2 else linear('#fff0c0'), 0.7, (s * 2.35, 0, DEEP + 0.50)))
-    # Hay beside the door.
     for x, y, z, a in ((-2.75, 0.36, 5.45, 0.2), (-2.65, 1.06, 5.4, 0.5), (-3.95, 0.36, 5.3, -0.1)):
         things += place(bale(), (x, y, z), (0, a, 0))
     return things
@@ -201,7 +194,7 @@ def leaf(s):
     list_ += [((math.hypot(1.2, 2.56), 0.16, 0.04), (0, 1.56, 0.048 + 0.012 * d), CREAM, Matrix.Rotation(d * a, 4, 'Z')) for d in (-1, 1)]
     things = [boards(list_, 0.4, 0.45, 0.10)]
     things.append(wire([(-s * 0.55, 1.42, 0.09), (-s * 0.55, 1.46, 0.15), (-s * 0.55, 1.74, 0.15), (-s * 0.55, 1.78, 0.09)], 0.018, DARK, 0.7, 7))
-    for d in (-0.45, 0.45):  # the wheels it rolls on
+    for d in (-0.45, 0.45):
         things.append(boards([((0.07, 0.36, 0.025), (d, 3.10, 0.085), '#55504c')], 0.5, 0.2))
         things += place([lathe([(0.001, -0.02), (0.085, -0.02), (0.085, 0.02), (0.001, 0.02)], 16, STEEL, 0.8)], (d, 3.26, 0.09), (math.pi / 2, 0, 0))
     return things
@@ -211,8 +204,6 @@ def doors_shut():
     return place(leaf(-1), (-0.785, 0, DEEP + 0.13)) + place(leaf(1), (0.785, 0, DEEP + 0.13))
 
 
-# ---- The workshop ----
-
 def inside():
     """What the open doors show: a bench, tools, and a robot that is not quite finished."""
     things = place(leaf(-1), (-2.50, 0, DEEP + 0.14)) + place(leaf(1), (2.50, 0, DEEP + 0.14))
@@ -221,12 +212,10 @@ def inside():
     room += [((0.05, 3.2, 0.36), (s * 1.78, 1.6, 1.5 + i * 0.36), '#c78c58') for s in (-1, 1) for i in range(9)]
     room += [((0.34, 0.05, 3.2), (-1.62 + i * 0.36, 0.03, 2.95), '#bd8a5c') for i in range(10)]
     room += [((3.6, 0.05, 3.2), (0, 3.18, 2.95), '#8a5c3c')]
-    # The bench along the back.
     room += [((3.3, 0.09, 0.75), (0, 0.98, 1.78), '#c08a52')] + [((0.10, 0.94, 0.10), (x, 0.47, z), '#8a5a34') for x in (-1.5, 0, 1.5) for z in (1.5, 2.08)] + [((3.1, 0.05, 0.55), (0, 0.35, 1.8), '#8a5a34')]
     room += [((2.9, 0.06, 0.28), (0.1, 2.28, 1.52), '#b57f48')]
     things.append(boards(room, 0.2, 0.7, 0.2))
-    # Tools on the wall, each on its nail.
-    for i, x in enumerate((-1.3, -1.05, -0.80)):  # spanners
+    for i, x in enumerate((-1.3, -1.05, -0.80)):
         h = 0.34 - i * 0.05
         things.append(wire([(x, 1.45, 1.40), (x, 1.45 + h, 1.40)], 0.020, STEEL, 0.85, 7))
         for y, sweep in ((1.45 + h, 1), (1.45, -1)):
@@ -237,20 +226,16 @@ def inside():
     things.append(slab((0.16, 0.20, 0.04), (0.60, 1.72, 1.41), worn(GOLD, 3), 0.5, 0.02))
     for i, (x, r, tone) in enumerate(((0.0, 0.20, GOLD), (0.30, 0.12, '#b9763a'))):
         things += place([gear(r, 0.05, 12 - i * 3, worn(tone, i), 0.8)], (x, 1.70 + i * 0.15, 1.42))
-    # On the shelf: tins of paint and jars of screws.
     for i, tone in enumerate((RED, TEAL, GOLD, '#7fae4c', CREAM, '#d98a2b', '#8a5fa0')):
         things.append(lathe([(0.001, 2.31), (0.085, 2.31), (0.088, 2.50), (0.094, 2.505), (0.094, 2.52), (0.08, 2.525), (0.001, 2.52)], 14, lambda p, n, tone=tone: linear(tone) if p[1] < 2.503 else linear(STEEL), 0.7, (-1.15 + i * 0.40, 0, 1.52)))
-    # On the bench: a vise, a lamp, a second churn with one arm in, and an arm still to go.
     things += [slab((0.16, 0.16, 0.24), (-1.25, 1.12, 1.95), worn(RED, 4), 0.7, 0.02), slab((0.22, 0.13, 0.05), (-1.25, 1.24, 2.05), STEEL, 0.8, 0.012), slab((0.22, 0.13, 0.05), (-1.25, 1.24, 2.16), STEEL, 0.8, 0.012), wire([(-1.25, 1.14, 2.0), (-1.25, 1.14, 2.30)], 0.02, STEEL, 0.8), wire([(-1.36, 1.14, 2.29), (-1.14, 1.14, 2.29)], 0.012, STEEL, 0.8)]
     half = [t for t in old_body()]
     things += place(half, (0.15, 0.48, 1.78), (0, 0.35, 0))
     things += place(old_arm(), (0.95, 1.10, 1.95), (0, 0.4, math.pi / 2))
     things.append(slab((0.42, 0.20, 0.22), (1.32, 1.12, 1.66), worn(RED, 6), 0.8, 0.02))
     things.append(wire([(1.18, 1.21, 1.66), (1.18, 1.30, 1.66), (1.46, 1.30, 1.66), (1.46, 1.21, 1.66)], 0.013, DARK, 0.6, 6))
-    # A lamp on a cord. Its bulb is lit by the game.
     things.append(wire([(0, 3.15, 3.0), (0, 2.75, 3.0)], 0.010, DARK, 0.4, 5))
     things.append(lathe([(0.001, 2.78), (0.05, 2.77), (0.09, 2.70), (0.26, 2.58), (0.27, 2.56), (0.22, 2.57), (0.001, 2.68)], 22, lambda p, n: linear(TEAL) if n[1] > -0.2 else linear('#fff0c0'), 0.7, (0, 0, 3.0)))
-    # Crates and a wheel by the wall.
     things += place([slab((0.55, 0.5, 0.55), (0, 0.27, 0), grained('#c08a52', 2), 0.25, 0.02, cuts=(3, 3, 3), grain=0.6)], (1.35, 0, 3.3), (0, 0.3, 0))
     return things
 
@@ -275,11 +260,9 @@ def patched():
         things.append(wire([(-1.6 + math.cos(k / 20 * TAU) * 0.175, y, 2.6 + math.sin(k / 20 * TAU) * 0.175) for k in range(20)], 0.018, STEEL, 0.7, 6, True))
     things.append(lathe([(0.001, 7.60), (0.10, 7.52), (0.32, 7.38), (0.33, 7.36), (0.001, 7.42)], 20, pipe, 0.55, (-1.6, 0, 2.6)))
     things += [wire([(-1.6 + math.cos(a) * 0.16, 7.1, 2.6 + math.sin(a) * 0.16), (-1.6 + math.cos(a) * 0.2, 7.42, 2.6 + math.sin(a) * 0.2)], 0.012, STEEL, 0.6, 5) for a in (0.5, 2.6, 4.7)]
-    # A dish made from a colander, turned to the sky.
     dish = [lathe([(0.001, 0), (0.12, 0.02), (0.26, 0.09), (0.36, 0.20), (0.375, 0.20), (0.27, 0.07), (0.12, -0.005), (0.001, -0.02)], 26, worn(CREAM, 2), 0.7), wire([(0, 0, 0), (0, 0.32, 0)], 0.012, DARK, 0.5, 6), ball((0, 0.34, 0), 0.04, RED, 0.8, 12)]
     things += place(dish, (1.75, 6.30, 3.7), (0.75, 0.4, 0))
     things.append(wire([(1.75, 5.75, 3.6), (1.75, 6.28, 3.66)], 0.03, DARK, 0.5, 8))
-    # Bulbs on a string over the door; see the game for their light.
     things.append(wire([(-1.9 + 3.8 * t, 3.60 - 0.22 * math.sin(t * math.pi * 2 % math.pi), DEEP + 0.30) for t in np.linspace(0, 1, 21)], 0.009, DARK, 0.3, 5))
     return things
 
@@ -303,7 +286,6 @@ def workshop():
     for i, tone in enumerate((TIN, '#b7855a', TIN)):
         m = Matrix.Translation(((x0 + x1) / 2 + 0.12, 2.78 + 0.015 * (i % 2), z0 + 0.68 + i * 1.42)) @ Matrix.Rotation(-drop, 4, 'Z') @ Matrix.Rotation(math.pi / 2, 4, 'Y')
         things.append(sheet(1.52, x1 - x0 + 0.55, m, rusty(tone, 2.3, 2.5, i), 8))
-    # Under it: drums, crates, old tractor wheels, pipes and a barrow of gears.
     things += [drum((4.05, 0, 3.05), '#3f8a86', 1), drum((4.72, 0, 3.25), '#c98a3c', 2), drum((4.35, 0.845, 3.12), '#b9402c', 3)]
     things += place(wheel(0.74, 0.36, 18, GOLD), (3.92, 0.72, 1.6), (0, 0, 0.16))
     things += place(wheel(0.42, 0.22, 14, RED), (4.35, 0.40, 1.75), (0, 0.15, 0.32))
@@ -317,8 +299,6 @@ def workshop():
     return things
 
 
-# ---- The factory ----
-
 COPPER = '#c9743a'
 
 
@@ -329,7 +309,6 @@ def factory():
     middle = (x0 + x1) / 2
     panel = lambda p, n: linear('#4f9a98') * (0.92 + 0.12 * wobble(p, 2.5, 3) + 0.05 * wobble(p, 18, 1))
     upright = Matrix.Rotation(math.pi / 2, 4, 'X')
-    # Walls of ribbed panels: the long side, the back, and the front with a wide door.
     things.append(sheet(z1 - z0, high - 0.4, Matrix.Translation((x1, high / 2 + 0.2, (z0 + z1) / 2)) @ Matrix.Rotation(math.pi / 2, 4, 'Y') @ upright, panel, 28, 0.03, 5))
     things.append(sheet(x1 - x0, high - 0.4, Matrix.Translation((middle, high / 2 + 0.2, z0)) @ upright, panel, 22, 0.03, 5))
     for a, b in ((x0, 4.35), (7.15, x1)):
@@ -337,9 +316,7 @@ def factory():
     things.append(sheet(2.8, high - 2.5, Matrix.Translation((5.75, (high + 2.5) / 2, z1)) @ upright, panel, 11, 0.03, 2))
     frame = [((x1 - x0 + 0.2, 0.40, 0.16), (middle, 0.2, z), '#b9aa95') for z in (z0, )] + [((0.16, 0.40, z1 - z0), (x1, 0.2, (z0 + z1) / 2), '#b9aa95')] + [((b - a, 0.40, 0.16), ((a + b) / 2, 0.2, z1), '#b9aa95') for a, b in ((x0, 4.35), (7.15, x1 + 0.08))]
     frame += [((0.20, high + 0.1, 0.20), (x, high / 2, z), CREAM) for x, z in ((x1, z1), (x1, z0), (4.35, z1), (7.15, z1))] + [((3.0, 0.20, 0.20), (5.75, 2.52, z1), CREAM), ((x1 - x0 + 0.2, 0.20, 0.22), (middle, high, z1 + 0.02), CREAM), ((0.22, 0.20, z1 - z0 + 0.2), (x1 + 0.02, high, (z0 + z1) / 2), CREAM)]
-    # Inside the wide door: a dark room with a lit back wall.
     frame += [((0.5, 2.5, 0.06), (4.6 + i * 0.5, 1.25, 0.9), '#6a5a4c') for i in range(5)] + [((2.9, 0.05, 2.6), (5.75, 0.03, 2.1), '#8d8276')] + [((0.06, 2.5, 2.5), (x, 1.25, 2.1), '#57493e') for x in (4.36, 7.14)] + [((2.9, 0.06, 2.6), (5.75, 2.5, 2.1), '#3c322b')]
-    # The roof: three teeth, glass to the front.
     step_ = (z1 - z0) / 3
     for k in range(3):
         back, front = z0 + k * step_, z0 + (k + 1) * step_
@@ -355,7 +332,6 @@ def factory():
             modify(side, 'EDGE_SPLIT', split_angle=0.7)
             things.append(side)
     things.append(boards(frame, 0.4, 0.25, 0.08))
-    # Two chimneys in stripes, and copper pipes that wander over to the barn.
     for x, z, h, r in ((8.35, -2.9, 9.2, 0.42), (6.95, -3.1, 8.0, 0.36)):
         rows = [(r * 1.12, 3.2), (r * 1.12, 3.7), (r, 3.75)] + [(r * (1 - 0.18 * t), 3.75 + (h - 3.95) * t) for t in np.linspace(0, 1, 25)] + [(r * 0.98, h - 0.18), (r * 0.98, h), (r * 0.74, h), (r * 0.70, h - 0.5), (0.001, h - 0.5)]
         things.append(lathe(rows, 28, lambda p, n, h=h: linear('#3b332f') if p[1] < h - 0.3 and n[1] > 0.5 else linear(CREAM if int((h - p[1]) / 0.72) % 2 else RED) * (0.93 + 0.12 * wobble(p, 3, 1)) if p[1] > h - 2.95 else linear('#b8674a') * (0.86 + 0.2 * wobble((p[0], p[1] * 5, p[2]), 3, 2)), 0.5, (x, 0, z)))
@@ -368,7 +344,6 @@ def factory():
             if np.linalg.norm(d) > 0.9:
                 d /= np.linalg.norm(d)
                 things.append(wire([m - d * 0.05, m + d * 0.05], r * 1.35, worn(GOLD, 3), 0.85, 16))
-    # The juice tank on the other side of the barn: glass, with gold bands.
     tx, tz = -4.75, 2.2
     things.append(lathe([(0.001, 0.62), (0.78, 0.62), (0.80, 0.70), (0.80, 1.1), (0.80, 2.4), (0.80, 2.55), (0.79, 2.56), (0.001, 2.56)], 36, lambda p, n: mix(linear('#e8641c'), linear('#ffb53a'), step(0.6, 2.6, p[1] + 0.15 * wobble(p, 3, 1))), 1.0, (tx, 0, tz)))
     things.append(lathe([(0.79, 2.56), (0.80, 2.60), (0.80, 3.05), (0.74, 3.30), (0.55, 3.50), (0.20, 3.60), (0.18, 3.74), (0.001, 3.75)], 36, lambda p, n: linear('#d9f0ee') if p[1] < 3.06 else worn(GOLD, 1)(p, n), 1.0, (tx, 0, tz)))
@@ -377,7 +352,6 @@ def factory():
     things += [wire([(tx + math.cos(a) * 0.62, 0.65, tz + math.sin(a) * 0.62), (tx + math.cos(a) * 0.72, 0, tz + math.sin(a) * 0.72)], 0.065, worn('#55504c', 1), 0.5, 10) for a in (0.8, 2.36, 3.93, 5.5)]
     things.append(wire([(tx, 3.70, tz), (tx, 4.05, tz), (tx + 0.15, 4.2, tz), (tx + 0.5, 4.22, tz), (tx + 1.6, 4.22, tz)], 0.10, copper, 0.85, 14))
     things.append(wire([(tx, 0.95, tz + 0.78), (tx, 0.95, tz + 1.02), (tx, 0.84, tz + 1.08)], [0.05, 0.05, 0.04], worn(GOLD, 5), 0.9, 10))
-    # The belt, on rollers and legs. The game sets things moving on it.
     bx, front = 5.75, 7.0
     belt = []
     path = [(0.92, 1.2), (0.92, front - 0.15), (0.89, front), (0.81, front + 0.06), (0.73, front), (0.70, front - 0.15), (0.70, 1.2)]
@@ -389,7 +363,6 @@ def factory():
     things.append(boards(rail, 0.7, 0.1, 0.06))
     for z in np.linspace(3.6, front - 0.1, 7):
         things += [bolt((bx + s * 0.60, 0.83, z), 0.040, (s, 0, 0)) for s in (-1, 1)]
-    # Crates waiting at the end of it.
     for x, y, z, a in ((4.55, 0.24, 6.6, 0.15), (4.45, 0.24, 5.9, -0.1), (4.5, 0.74, 6.3, 0.3)):
         things += place([slab((0.62, 0.46, 0.55), (0, 0, 0), grained('#c08a52', int(x * 9)), 0.25, 0.02, cuts=(3, 3, 3), grain=0.6), slab((0.66, 0.08, 0.59), (0, 0.12, 0), grained('#94602f', 2), 0.25, 0.012, cuts=(3, 1, 3)), slab((0.66, 0.08, 0.59), (0, -0.12, 0), grained('#94602f', 3), 0.25, 0.012, cuts=(3, 1, 3))], (x, y, z), (0, a, 0))
     return things

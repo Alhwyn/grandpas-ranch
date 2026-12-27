@@ -1,7 +1,7 @@
 const KEY = 'ranch';
 
 export function save(data) {
-  try { localStorage.setItem(KEY, JSON.stringify({ version: 1, at: Date.now(), ...data })); } catch { /* storage can be blocked; the game goes on without a save */ }
+  try { localStorage.setItem(KEY, JSON.stringify({ version: 1, at: Date.now(), ...data })); } catch { }
 }
 
 export function load() {
@@ -12,5 +12,5 @@ export function load() {
 }
 
 export function erase() {
-  try { localStorage.removeItem(KEY); } catch { /* nothing saved */ }
+  try { localStorage.removeItem(KEY); } catch { }
 }

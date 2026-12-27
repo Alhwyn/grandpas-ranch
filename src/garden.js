@@ -1,4 +1,3 @@
-// The fields: what is planted where, how far along it is, and drawing it all.
 import * as THREE from 'three';
 import { PLOTS, FIELDS, LANDS, CLUMPS, FIELD, ROWS, plotX, plotY, plotZ, plotField, clumpAt, random } from './place.js';
 import { BEDS, CROPS, SPRINKLED, WATERED, jarred, bears, roll, rollSize, swellTime, touch, bedPrice, addMark, weathered, look, RARE_MARKS } from './economy.js';
@@ -10,42 +9,37 @@ import { tune } from './tuning.js';
 export const EMPTY = 'empty';
 export const GROWING = 'growing';
 export const RIPE = 'ripe';
-const WEEDS = 26; // to a wild field
-const TUFTS = 6; // to a clump at a neighbor's
-const SPECIAL_WAIT = 75; // seconds a picker leaves a special one for you
-const TUGS = 3; // to pull up a giant
-// How a giant stands: its size and how deep it sits.
+const WEEDS = 26;
+const TUFTS = 6;
+const SPECIAL_WAIT = 75;
+const TUGS = 3;
 const GIANTS = { carrot: [4.6, -0.75], strawberry: [7.5, -0.15], corn: [4, -0.1], tomato: [7, -0.12], pumpkin: [3.1, -0.05], sunflower: [3.6, 0.25], watermelon: [3.2, -0.05], cloudberry: [7.5, -0.2],
   blueberry: [7.5, -0.05], lemon: [6.4, -0.1], apple: [7, -0.1], banana: [5.6, -0.05], pineapple: [4.6, -0.05], grapes: [5.4, -0.05], mango: [6, -0.1], dragonfruit: [5.6, -0.1], starfruit: [5.8, -0.1],
   raspberry: [7.5, -0.05], orange: [7.5, -0.1], pear: [5.8, -0.1], cherry: [5.6, -0.05], peach: [7.2, -0.1], kiwi: [6.8, -0.05], coconut: [5.8, -0.1], papaya: [4.8, -0.1], pomegranate: [6.6, -0.1] };
-const LEVEL = ['grapes', 'kiwi']; // stand in line with the rows
+const LEVEL = ['grapes', 'kiwi'];
 const SPHERE = new THREE.Sphere();
 const SPARE = Array.from({ length: PLOTS * 2 }, () => new THREE.Matrix4());
 const DRY = new THREE.Color('#ffffff');
 const WET = new THREE.Color('#8d7468');
-const DROP = [0.42, 0.6]; // when the seed falls, out of the whole of planting it
+const DROP = [0.42, 0.6];
 const TINT = new THREE.Color();
-const STAGES = 5; // from a sprout to a full plant
-// Plants grow in spurts: a rest, then a stretch. Goes from 0 to 1 as `v` does.
+const STAGES = 5;
 const spurts = (v) => { const at = Math.min(STAGES - 0.001, Math.max(0, v) * STAGES); const f = at % 1; return (Math.floor(at) + ease(0.55, 1, f)) / STAGES; };
 const stretch = (v) => { const f = (Math.max(0, v) * STAGES) % 1; return v > 0 && v < 1 && f > 0.55 ? Math.sin((f - 0.55) / 0.45 * Math.PI) : 0; };
 const ease = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 export class Garden {
-  // Each plot: crop (-1 for none), age from 0 to 1, water, luck, size, times left to pick.
-  // Once ripe, `over` runs from 0 to 1 as it grows on to full size, and `wait` counts the seconds after that.
-  // `part` is the first plot of the giant it has joined, or -1.
   plots = Array.from({ length: PLOTS }, () => ({ crop: -1, age: 0, wet: false, luck: 0, marks: 0, size: 1, left: 1, over: 0, wait: 0, part: -1, tug: 0, pop: 0, busy: null, pull: 0, hole: 0, damp: 0 }));
   raining = false;
   rainbow = false;
-  touching = 0; // the mark that the weather is leaving now
-  digging = { i: -1, far: 0 }; // the bed you are digging now
-  staked = -1; // the bed marked out to be dug next
-  near = 9; // metres from the eye within which plants are drawn in full
-  shown = 1; // fields cleared, sliding up to the real number as weeds go
-  landShown = LANDS.map(() => 0); // the same for each neighbor's field, from 0 to 1
-  clumps = []; // weeds there that still stand, and how far each is out of the ground: [clump, far]
-  dug = BEDS.map(() => 0); // how far each bed of the first field has come out of the grass
+  touching = 0;
+  digging = { i: -1, far: 0 };
+  staked = -1;
+  near = 9;
+  shown = 1;
+  landShown = LANDS.map(() => 0);
+  clumps = [];
+  dug = BEDS.map(() => 0);
   #dummy = new THREE.Object3D();
   #time = 0;
 
@@ -55,7 +49,7 @@ export class Garden {
     const firm = cropMaterial(false);
     this.kinds = CROPS.map(({ id }) => {
       const kind = { plant: plants[id].plant.map((g) => cropMesh(g, PLOTS, leafy)), giant: cropMesh(items[id], PLOTS / 4, firm), fruit: plants[id].fruit.map((g) => cropMesh(g, PLOTS, id === 'pumpkin' || id === 'watermelon' ? firm : leafy)) };
-      kind.plant[0].castShadow = kind.fruit[0].castShadow = false; // the light ones cast every shadow
+      kind.plant[0].castShadow = kind.fruit[0].castShadow = false;
       scene.add(...kind.plant, ...kind.fruit, kind.giant);
       return kind;
     });
@@ -68,7 +62,6 @@ export class Garden {
       return mesh;
     });
     this.weeds = cropMesh(weed, WEEDS * FIELDS.length + LANDS.length * CLUMPS.length * TUFTS, leafy);
-    // What comes before there is a plant to see: a hole, a seed on its way into it, the soil patted down, and a sprout.
     this.young = Object.fromEntries([['hole', firm], ['seed', firm], ['mound', firm], ['sprout', leafy], ['jar', firm]].map(([name, material]) => {
       const mesh = cropMesh(art[name], PLOTS, material);
       mesh.castShadow = name === 'sprout' || name === 'jar';
@@ -77,11 +70,9 @@ export class Garden {
     scene.add(...this.beds, this.weeds, ...Object.values(this.young));
   }
 
-  // The first field opens bed by bed, the others all at once.
   opened(i) { return i >= BEDS.length || this.game.fields > 1 || BEDS.indexOf(i) < this.game.beds; }
   get next() { return bedPrice(this.game) === null ? -1 : BEDS[this.game.beds]; }
 
-  // Every plot there is, on the ranch or, with `land`, in that neighbor's field. Null gives them all.
   #lists = {};
   in(land) {
     const { fields, lands } = this.game;
@@ -99,7 +90,6 @@ export class Garden {
     return plot.crop < 0 ? EMPTY : plot.age >= 1 ? RIPE : GROWING;
   }
 
-  // The cleared plot closest to a point, or -1.
   at(x, z, reach) {
     let best = -1;
     let near = reach;
@@ -118,7 +108,6 @@ export class Garden {
     return list;
   }
 
-  // The closest plot a worker could deal with, that nobody else is heading for. Your own people stay on the ranch.
   find(x, z, wanted, land) {
     let best = -1;
     let near = Infinity;
@@ -130,7 +119,6 @@ export class Garden {
     return best;
   }
 
-  // The other corners of every square of four that holds this plot, inside its own field.
   #squares(i) {
     const column = i % ROWS;
     const row = Math.floor(i / ROWS) % ROWS;
@@ -143,14 +131,12 @@ export class Garden {
     return list;
   }
 
-  // The four plots that could still become a giant with this one, or null.
   hope(i) {
     const { crop } = this.plots[i];
     if (crop < 0 || this.plots[i].part >= 0) return null;
     return this.#squares(i).find((four) => four.every((k) => this.plots[k].crop === crop && this.plots[k].part < 0) && four.some((k) => this.plots[k].luck)) ?? null;
   }
 
-  // Seconds until it is ripe, `pace` times as fast as usual.
   left(i, pace) {
     const { crop, age, wet } = this.plots[i];
     const sprinkled = plotField(i) < this.game.machines.sprinkler ? SPRINKLED : 1;
@@ -173,21 +159,17 @@ export class Garden {
     return true;
   }
 
-  // What a picker may take: plain ones once full grown, special ones only after you had your chance.
-  // Robots do not wait long, and clear everything.
   spare(i, waits = SPECIAL_WAIT) {
     const plot = this.plots[i];
     if (plot.crop < 0 || plot.over < 1) return false;
     return plot.wait > (plot.luck || plot.marks & RARE_MARKS || plot.part >= 0 || this.hope(i) ? waits : 3);
   }
 
-  // Ripe, for a while already, and nothing special.
   plain(i) {
     const plot = this.plots[i];
     return plot.crop >= 0 && plot.age >= 1 && plot.over > 0.4 && !plot.luck && !(plot.marks & RARE_MARKS) && plot.part < 0 && !this.hope(i);
   }
 
-  // One pull at a giant. True once it lets go.
   tug(i) {
     const plot = this.plots[this.plots[i].part];
     plot.pop = 1;
@@ -200,13 +182,11 @@ export class Garden {
 
   water(i) { this.plots[i].wet = true; this.plots[i].pop = Math.max(this.plots[i].pop, 0.25); }
 
-  // What picking it now would give.
   item(i) {
     const { crop, luck, marks, size, over, part } = this.plots[i];
     return part < 0 ? { crop, luck, marks, size, grown: over } : { crop, luck, marks, size: 1.1, grown: 1, giant: true };
   }
 
-  // Takes what is ripe and returns it. A giant leaves all four of its plots.
   pick(i) {
     const item = this.item(i);
     const { part } = this.plots[i];
@@ -221,7 +201,6 @@ export class Garden {
     return item;
   }
 
-  // Lets time pass while nobody is looking. Returns how many ripened.
   skip(seconds) {
     let ripened = 0;
     for (const plot of this.plots) {
@@ -240,7 +219,6 @@ export class Garden {
     return ripened;
   }
 
-  // The weather leaves its mark on a crop, on all four plots of a giant. One still growing is ripe at once. True if it is new to it.
   mark(i, bit) {
     const { part, crop, age, marks } = this.plots[i];
     const next = addMark(marks, bit);
@@ -250,7 +228,6 @@ export class Garden {
     return true;
   }
 
-  // `on` hears of what happens: ripe(i), lucky(i, plot), marked(i, plot), full(i), giant(i, plot).
   grow(dt, on) {
     for (const i of this.in(null)) {
       const plot = this.plots[i];
@@ -280,7 +257,6 @@ export class Garden {
     }
   }
 
-  // `eye` is where it is looked at from, and `frustum` what can be seen from there.
   draw(dt, eye, frustum) {
     this.#time += dt;
     this.shown += Math.max(-0.5, Math.min(dt * 0.7, this.game.fields - this.shown));
@@ -320,7 +296,6 @@ export class Garden {
       }
       plot.damp += ((plot.wet && plot.crop >= 0 ? 1 : 0) - plot.damp) * Math.min(1, dt * 2.5);
       if (seen) {
-        // Up to the moment it is planted `hole` says how far that has got, then the plant's own age takes over.
         const { hole } = plot;
         const sown = plot.crop >= 0 && (plot.left === bears(plot.crop) || plot.age < 0.1);
         if (plot.crop < 0 && hole > 0.03) {
@@ -355,11 +330,10 @@ export class Garden {
         continue;
       }
       const big = (1 + (plot.size - 1) * 0.55) * (1 + 0.62 * plot.over);
-      const grown = plot.left < bears(plot.crop) ? 1 : (plot.age - 0.26) / 0.56; // one that bears again keeps its leaves
+      const grown = plot.left < bears(plot.crop) ? 1 : (plot.age - 0.26) / 0.56;
       const leap = stretch(grown) * tune.bounce;
       const body = (0.24 + 0.76 * spurts(grown)) * ease(0.24, 0.34, plot.age) * (0.92 + random(i, 5) * 0.16) * (1 + 0.16 * plot.over);
       const facing = CROPS[plot.crop].id === 'sunflower' ? (random(i, 3) - 0.5) * 0.7 : LEVEL.includes(CROPS[plot.crop].id) ? (i % 2) * Math.PI : turn;
-      // A hand is at it: it shakes, and gives a little.
       const heave = plot.pull * plot.pull;
       const shiver = Math.sin(this.#time * 38) * Math.sin(this.#time * 9) * plot.pull * 0.10;
       plot.pull = Math.max(0, plot.pull - dt * 3.5);
@@ -373,7 +347,6 @@ export class Garden {
         kind.plant[far].setLuck(n.plant[far], 0);
         kind.plant[far].setMatrixAt(n.plant[far]++, d.matrix);
       }
-      // Near ones, and ones out of sight but not far off, still cast a shadow.
       const shade = (seen && far) || off > 45 ? null : { plant: SPARE[i * 2].copy(d.matrix), fruit: null };
       if (shade) n.rest.push(shade);
       const fruit = ease(0.62, 0.94, plot.age);
@@ -437,7 +410,6 @@ export class Garden {
     this.weeds.done(wild);
   }
 
-  // How far the nearest bed of the first field is dug.
   #dugAt(x, z) {
     let best = 0;
     let near = Infinity;

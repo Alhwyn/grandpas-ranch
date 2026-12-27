@@ -1,4 +1,3 @@
-// Everyone on the ranch: neighbours who come to buy, and the people you hire.
 import * as THREE from 'three';
 import { STAND, ROAD, HILL, plotX, plotZ, height, random } from './place.js';
 import { JOBS, known, VALLEY, FOND, worth, arrivalGap, orderSize, tills, bustle, charm, STAND as MARKUP } from './economy.js';
@@ -6,27 +5,20 @@ import { Person, satchel } from './ranch.js';
 import { mesh } from './models.js';
 import { GROWING } from './garden.js';
 
-// Even places wear dresses and buns, odd ones beards; see `parts` in ranch.js.
 const NAMES = 'Rosie,Theo,Mabel,Gus,Nora,Felix,Dot,Amir,Clara,Hugo,Wren,Silas,Priya,Ned,Opal,Jonah,Tilly,Marco,Edith,Kofi,Hazel,Bo,Lena,Arlo,Mina,Roy,Pearl,Idris,Flora,Dale,Suki,Emmett,Bea,Rafa,Ginny,Omar,Nell,Cyrus,Ada,Linus,Goldie,Tomas,Birdie,Ezra,Lupe,Vern,Inez,Moss,Dora,Kit'.split(',');
 export const nameOf = (n) => NAMES[n % NAMES.length];
 
-// Everyone has one crop they like best, out of those you have grown.
 export const favorite = (game, n) => known(game).reduce((best, i) => (random(n, 80 + i) > random(n, 80 + best) ? i : best), 0);
 
-const COUNTER = { x: STAND.x + 2.4, z: STAND.z - 2.1 }; // by the till
+const COUNTER = { x: STAND.x + 2.4, z: STAND.z - 2.1 };
 const LINE = 9;
 const CROWD_LINE = 12;
-// Where people stand at each till. The keeper is a step behind it, at its place in WAY.
 export const TILLS = [2.3, -2.3, -5.6, 5.6].map((x, i) => ({ x: STAND.x + 2.4, z: i ? STAND.z - x : COUNTER.z }));
-// The way along behind the counter, from one end of the stand to the other: between the counter and the shelves, and
-// round the back of the fruit tables and their posts. Each is [along, how far back]; WAY_TO is where each till is on it.
 const WAY = [[-5.6, -0.25], [-5.5, -1.1], [-3.35, -1.1], [-2.85, -0.55], [-2.3, -0.34], [2.3, -0.34], [2.85, -0.55], [3.35, -1.1], [5.5, -1.1], [5.6, -0.25]].map(([x, z]) => ({ x: STAND.x + z, z: STAND.z - x }));
 const WAY_TO = [5, 4, 0, 9];
-// With more than one till the rest wait in a winding line a few steps back.
 const queueSpot = (j) => { const row = Math.floor(j / 7); const k = j % 7; return { x: STAND.x + 4.1 + row * 1.25, z: COUNTER.z - 0.4 + (row % 2 ? 6 - k : k) * 1.05 }; };
 const lineSpot = (i) => (i < 6 ? { x: COUNTER.x + (i ? 0.35 : 0), z: COUNTER.z + i * 1.05 } : { x: COUNTER.x + 1.7, z: COUNTER.z + (11 - i) * 1.05 });
 const PATIENCE = 30;
-// What was bought goes home in a little sack.
 const sack = () => { const one = mesh(satchel); one.scale.setScalar(0.62); one.position.set(0, -0.56, 0.03); one.castShadow = false; return one; };
 
 export function walk(person, x, z, speed, dt) {
@@ -48,11 +40,10 @@ export class Visitors {
   line = [];
   #leaving = [];
   #wait = 1.5;
-  #due = []; // friends on their way
-  #crowd = 0; // still to come from a crowd
+  #due = [];
+  #crowd = 0;
   #spare = new Map();
 
-  // `on.want(person, text)` draws the bubble; `on.served(sale)` and `on.invited(from, to)` tell the game.
   constructor(scene, game, stock, on) { Object.assign(this, { scene, game, stock, on }); }
 
   arrive(n) {
@@ -75,7 +66,6 @@ export class Visitors {
     this.line.push(person);
   }
 
-  // Brings `n` people down the road at once.
   crowd(n) { this.#crowd = n; this.#wait = 0; }
 
   get here() { return new Set([...this.line, ...this.#leaving].map((p) => p.number)); }
@@ -125,11 +115,9 @@ export class Visitors {
     });
   }
 
-  // Settles on something there is, or keeps waiting.
   #choose(person) {
     if (person.dish) return true;
     if (person.crop === null || !this.stock[person.crop].length) {
-      // Something cooked is hard to walk past.
       const dish = Math.random() < 0.7 && this.game.dishes.find((d) => !this.line.some((p) => p.dish === d));
       if (dish) { person.dish = dish; person.many = 1; person.fond = false; return true; }
     }
@@ -149,7 +137,6 @@ export class Visitors {
     return person.crop !== null;
   }
 
-  // Whoever has stood ready at a till, first come first served.
   get ready() { return this.line.filter((p) => p.ready && (p.dish || p.crop !== null)); }
   get waiting() { return this.ready[0] ?? null; }
 
@@ -164,7 +151,6 @@ export class Visitors {
       return true;
     }
     const list = this.stock[person.crop];
-    // The special ones go first: everyone wants those.
     list.sort((a, b) => worth(b) - worth(a));
     const items = list.splice(0, person.many);
     const lucky = items.some((item) => item.luck);
@@ -198,7 +184,6 @@ export class Visitors {
   }
 }
 
-// Seconds a helper needs for one bed.
 export const TASK = { planter: 1.9, picker: 1.35, waterer: 1.3 };
 export const DEED = { waterer: 'water', picker: 'pick', planter: 'plant' };
 const HOME = { waterer: [2, 3], picker: [12, 2] };
@@ -207,10 +192,8 @@ const LOAD = 14;
 export class Crew {
   workers = [];
 
-  // `on` carries out the work: serve, water, pick, unload.
   constructor(scene, game, garden, on) { Object.assign(this, { scene, game, garden, on }); }
 
-  // Brings in anyone newly hired.
   sync(quiet) {
     JOBS.forEach(({ id, who, look }) => {
       while (this.workers.filter((w) => w.job === id).length < this.game.jobs[id]) {
@@ -218,12 +201,11 @@ export class Crew {
         const person = new Person(look[n], id);
         Object.assign(person, { job: id, name: who[n], load: [], target: -1, rest: 0.5 + n * 0.4, n });
         let x, z;
-        if (id === 'keeper') { person.at = person.from = WAY_TO[n]; ({ x, z } = WAY[person.at]); } // behind the counter from the start
+        if (id === 'keeper') { person.at = person.from = WAY_TO[n]; ({ x, z } = WAY[person.at]); }
         else { x = HOME[id][0] + n * 0.9; z = HOME[id][1] + n * 1.4; }
         person.position.set(x, height(x, z), z);
         this.scene.add(person);
         this.workers.push(person);
-        // Glad to be here.
         if (!quiet) { person.cheer = 1.6; person.hello = 3.4; person.rest = 3; person.face(1, 1, 1); this.on.joined?.(person); }
       }
     });
@@ -244,12 +226,10 @@ export class Crew {
   }
 
   #keep(w, dt) {
-    // Each keeper looks after one buyer at a time, whichever till they are at.
     if (!this.on.buyers().includes(w.buyer)) w.buyer = this.on.buyers().find((p) => !p.keeper?.buyer || p.keeper.buyer !== p || p.keeper === w) ?? null;
     if (w.buyer) w.buyer.keeper = w;
     if (w.buyer) w.post = WAY_TO[w.buyer.till];
     const post = w.post ?? WAY_TO[w.n];
-    // From one point of the way to the next, turning back at once if the next buyer is behind them.
     if (w.at !== w.from && Math.sign(post - w.at) === Math.sign(w.from - w.at)) [w.at, w.from] = [w.from, w.at];
     const there = walk(w, WAY[w.at].x, WAY[w.at].z, 2.6 * bustle(this.game), dt);
     if (there) { w.from = w.at; w.at += Math.sign(post - w.at); }
@@ -258,7 +238,6 @@ export class Crew {
     if (w.rest <= 0 && w.buyer && this.on.serve(w.buyer)) { w.rest = 1.5 / bustle(this.game); w.reach = 1; w.buyer = null; }
   }
 
-  // Waters and picks. Each has a favorite of the two, and does the other when there is none of that to do. Planting is yours.
   tend(w, dt, home) {
     const { garden } = this;
     const wants = {
@@ -267,7 +246,6 @@ export class Crew {
     };
     if (w.target >= 0 && !wants[w.task](w.target, garden.plots[w.target])) this.#drop(w);
     if (w.target < 0) {
-      // With an armful it is more to pick, or off to the stand.
       const { length } = w.load;
       for (const task of length >= LOAD ? [] : length ? ['picker'] : w.job === 'picker' ? ['picker', 'waterer'] : ['waterer', 'picker']) {
         w.target = garden.find(w.position.x, w.position.z, wants[task]);
@@ -290,7 +268,6 @@ export class Crew {
     if (d > 0.78) { w.doing = null; walk(w, x + dx / d * 0.68, z + dz / d * 0.68, 3.2, dt); return; }
     w.face(-dx, -dz, dt);
     w.position.y = height(w.position.x, w.position.z);
-    // Down to the bed, the work itself, and up again.
     const i = w.target;
     if (!w.doing) { w.doing = w.task; w.done = 0; this.on.starts?.(w); }
     const before = w.done;
@@ -311,7 +288,6 @@ export class Crew {
   }
 }
 
-// Everyone gathers on the hill to wave goodbye.
 export class Crowd {
   people = [];
 

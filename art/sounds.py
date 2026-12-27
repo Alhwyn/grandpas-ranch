@@ -119,7 +119,6 @@ def makes():
     if not only or any(name.startswith(tuple('grab tear plant step path splash drop page'.split())) for name in only):
         bush = [OCULUS + f'VEGELeaf_MovementThroughBushes_OS_0{i}.ogg' for i in (1, 2, 3)]
         takes('grab', [s for p in bush for s in louder_parts(p, 0.30, 2, loud=0.16, high=500, fade=0.12)])
-        # Roots letting go of wet earth.
         takes('tear', [cut(f'{MUD}{n}.ogg', loud=0.24, low=6500) for n in ('02', '12', '20', '06', '13')])
         dirt = [OCULUS + f'FEETHmn_ShoeDirtWalk_OS_0{i}.ogg' for i in range(1, 6)]
         takes('plant', [layer((0, cut(dirt[i], loud=0.18, speed=0.72, low=3800)), (0.10, cut(f'{MUD}{n}.ogg', loud=0.10, low=3000))) for i, n in ((0, '25'), (2, '08'), (4, '10'))])
@@ -157,8 +156,6 @@ def makes():
     return sounds
 
 
-# ---- Guitar ----
-
 NAMES = 'C Cs D Ds E F Fs G Gs A As B'.split()
 STRINGS = {'LowE': 40, 'A': 45, 'D': 50, 'G': 55, 'B': 59, 'HighE': 64}
 known = {}
@@ -171,14 +168,12 @@ def note(midi):
         for off in (0, -1, 1, -2, 2, -3, 3):
             name = f'{NAMES[(midi + off) % 12]}{(midi + off) // 12 - 1}'
             found = sorted(glob.glob(f'{NYLON}*Vel01Finger_{name}_01.ogg'))
-            # An open or low position rings longest: that is the highest string that has the note.
             found.sort(key=lambda p: -max((v for k, v in STRINGS.items() if f'String{k}_' in p), default=0))
             if found:
                 sound = read(found[0])
                 sound = sound[max(0, np.argmax(np.abs(sound) > 0.02) - 60):]
                 best = slower(sound, 2 ** (-off / 12)) if off else sound
                 break
-        # Strings drift, so each note is measured and bent true.
         ring = best[3000:3000 + RATE]
         power = np.abs(np.fft.rfft(ring * np.hanning(len(ring)), 1 << 18))
         pitch = np.fft.rfftfreq(1 << 18, 1 / RATE)
@@ -189,7 +184,7 @@ def note(midi):
     return known[midi]
 
 
-CHORDS = {  # bass, then the three the fingers roll over
+CHORDS = {
     'C': (48, 55, 60, 64), 'G': (43, 55, 59, 62), 'Am': (45, 57, 60, 64), 'F': (41, 57, 60, 65), 'Em': (40, 55, 59, 64),
     'D': (50, 57, 62, 66), 'Dm': (50, 57, 62, 65), 'C/E': (40, 55, 60, 64), 'G/B': (47, 55, 59, 62), 'Bm': (47, 54, 59, 62), 'A': (45, 57, 61, 64), 'D/Fs': (42, 57, 62, 66),
 }
@@ -216,7 +211,6 @@ def perform(beat, bars, seed, meter, tail=5.0):
     for b, (chord, melody) in enumerate(bars):
         start = b * meter * beat
         tones = CHORDS[chord]
-        # Slows a touch into the last two bars.
         late = max(0, b - len(bars) + 2) * 0.12
         busy = {round(at * 2) for at, *_ in melody}
         if b == len(bars) - 1:
@@ -229,7 +223,6 @@ def perform(beat, bars, seed, meter, tail=5.0):
                 pluck(start + late + k * beat / 2, tones[tone], 0.19 if k == 0 else 0.10 if tone == 0 else 0.075, meter * beat - k * beat / 2 + 0.2, -0.25 + tone * 0.1)
         for at, midi, held in melody:
             pluck(start + late + at * beat, midi, 0.23, held * beat + 0.5, 0.2)
-    # A small wooden room.
     n = int(1.3 * RATE)
     decay = np.exp(-np.arange(n) / RATE * 4.6)
     room = [filtered(rng.normal(size=n) * decay, 'lowpass', 3800) for _ in range(2)]

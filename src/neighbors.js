@@ -1,5 +1,3 @@
-// The five neighbors at home. Once grandpa's magic has woken a farm you can help out there: bring what they ask for,
-// clear the weeds together, and the field is yours to plant too. From then on they look after it.
 import { FARMS, LANDS, FIELD, CLUMPS, clumpAt, plotX, plotZ, height } from './place.js';
 import { CROPS, favorOf } from './economy.js';
 import { Person, basketShape } from './ranch.js';
@@ -8,19 +6,17 @@ import { walk, TASK, DEED } from './people.js';
 import { GROWING, RIPE } from './garden.js';
 import { TALES, GIFT, said, taleLines } from './tales.js';
 
-const FULL = 10; // crops they carry at once
-const WAIT = 14; // seconds they leave a full-grown crop for you
-const PULL = 2.6; // seconds they need for one clump
+const FULL = 10;
+const WAIT = 14;
+const PULL = 2.6;
 
 export class Neighbors {
   all = [];
   crates = [];
-  tugs = Array(FARMS.length * CLUMPS.length).fill(0); // how far each clump of weeds is out of the ground
+  tugs = Array(FARMS.length * CLUMPS.length).fill(0);
 
-  // `on` carries out the farm work, like that of a helper, and hears: speak(person, text), say(person, lines), pulled(clump), opened(land).
   constructor(scene, game, garden, on) { Object.assign(this, { scene, game, garden, on }); }
 
-  // Everyone whose farm is awake.
   sync() {
     for (let i = 0; i < this.game.debt.won; i++) {
       if (this.all[i]) continue;
@@ -32,7 +28,6 @@ export class Neighbors {
       person.position.set(person.home[0], height(...person.home), person.home[1]);
       person.rotation.y = Math.atan2(3 - lx, -5 - lz);
       this.all[i] = person;
-      // Where the crops for your stand are put down.
       const crate = mesh(join(basketShape().scale(1.7, 1.7, 1.7).translate(0, 0.17, 0), basketShape().scale(1.45, 1.45, 1.45).translate(0.72, 0.145, 0.3)));
       const [cx, cz] = [lx + toward * (FIELD + 1.3), lz + 1.4];
       crate.position.set(cx, height(cx, cz), cz);
@@ -48,14 +43,10 @@ export class Neighbors {
   }
 
   near({ x, z }) { return this.all.find((p) => Math.hypot(p.position.x - x, p.position.z - z) < 2.6); }
-  // The basket by a field you share, if you stand at it.
   crate({ x, z }) { const i = this.crates.findIndex((c, k) => this.game.lands[k].open && Math.hypot(c.position.x - x, c.position.z - z) < 2.3); return i < 0 ? null : this.all[i]; }
 
-  // Weeds still standing at farm `i`.
   left(i) { return CLUMPS.map((_, k) => i * CLUMPS.length + k).filter((n) => !(this.game.lands[i].pulled >> (n % CLUMPS.length) & 1)); }
-  // Whether you two are at the weeds.
   weeding(i) { const land = this.game.lands[i]; return Boolean(this.all[i]) && land.met && land.gave && !land.open; }
-  // The clump closest to a point, or -1.
   clump(x, z, reach) {
     let best = -1;
     let near = reach;
@@ -81,12 +72,10 @@ export class Neighbors {
   }
 
   favor(person) { return favorOf(this.game, person.land); }
-  // What they are waiting for before the next thing they remember: [so far, all of it, 'grow' or 'bring'], or null once both are told.
   waiting(i) {
     const land = this.game.lands[i];
     return !land.open || land.told > 1 ? null : land.told ? [land.brought, GIFT, 'bring'] : [land.grown, TALES[i].grow, 'grow'];
   }
-  // Says hello, takes what was asked for, remembers something, or passes the time. `take(crop, many)` hands over what you have of it and says how many that was.
   talk(person, take) {
     const i = person.land;
     const land = this.game.lands[i];
@@ -134,7 +123,6 @@ export class Neighbors {
     }
   }
 
-  // Goes from clump to clump, and leaves yours to you.
   #weed(p, dt, held) {
     if (p.target < 0 || p.target === held || !this.left(p.land).includes(p.target)) {
       if (p.target >= 0) this.tugs[p.target] = p.target === held ? this.tugs[p.target] : 0;
@@ -159,7 +147,6 @@ export class Neighbors {
     this.pull(n);
   }
 
-  // Up to arm's length of a spot. True once there.
   #reach(p, x, z, dt) {
     const dx = p.position.x - x || 0.01;
     const dz = p.position.z - z;
@@ -170,7 +157,6 @@ export class Neighbors {
     return true;
   }
 
-  // Waters at once, and picks whatever you leave. Planting is yours.
   #tend(p, dt) {
     const { garden } = this;
     const job = (i, plot) => {

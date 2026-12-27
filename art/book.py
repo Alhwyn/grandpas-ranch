@@ -17,7 +17,7 @@ BRASS = '#f2b63c'
 GOLD, GOLD_DARK = linear(BRASS), linear('#a8661a')
 PAPER, PAPER_OLD, INK = linear('#fbeccb'), linear('#d9b57c'), linear('#7a4f34')
 LEATHER, LEATHER_DARK = linear('#8c2f2a'), linear('#4a1720')
-WIDE, DEEP = 7.2, 4.8  # one page: from the spine out, and half of it from top to bottom
+WIDE, DEEP = 7.2, 4.8
 
 
 def lie(u):
@@ -30,7 +30,6 @@ def page(side):
     top = [[(side * (0.02 + WIDE * i / nx), lie(i / nx), -DEEP + 2 * DEEP * k / nz) for k in range(nz + 1)] for i in range(nx + 1)]
     verts = [p for row in top for p in row]
     faces = [(i * (nz + 1) + k, i * (nz + 1) + k + 1, (i + 1) * (nz + 1) + k + 1, (i + 1) * (nz + 1) + k) for i in range(nx) for k in range(nz)]
-    # The block of pages below, layer upon layer at the edge.
     rim = [i * (nz + 1) for i in range(nx + 1)] + [nx * (nz + 1) + k for k in range(1, nz + 1)] + [i * (nz + 1) + nz for i in range(nx - 1, -1, -1)]
     layers = 7
     last = rim
@@ -49,7 +48,6 @@ def page(side):
         c = mix(PAPER, PAPER_OLD, 0.22 * (0.5 + 0.5 * wobble(p, 0.7, 3)) + 0.6 * step(0.86, 1.02, max(x / WIDE, abs(z) / DEEP)) + 0.35 * step(0.10, 0.0, x / WIDE))
         if abs(n[1]) < 0.5:
             return mix(PAPER_OLD, PAPER, 0.5 + 0.5 * math.sin(y * 190))
-        # A gold frame, and lines of an old hand at the foot of the page.
         edge = min(x - 0.62, WIDE - 0.42 - x, DEEP - 0.42 - abs(z))
         c = mix(c, GOLD_DARK, 0.75 * step(0.075, 0.03, abs(edge)))
         return c
@@ -66,7 +64,7 @@ def tome():
         return mix(LEATHER_DARK, LEATHER, 0.35 + 0.65 * grain) * (1 + 0.55 * worn)
     for s in (-1, 1):
         things.append(slab((WIDE + 0.42, 0.16, DEEP * 2 + 0.75), (s * (WIDE + 0.42) / 2, 0.08, 0), hide, 0.45, 0.06, cuts=(14, 1, 18), grain=0.5))
-        for z in (-1, 1):  # gold corners
+        for z in (-1, 1):
             x0, z0 = s * (WIDE + 0.46), z * (DEEP + 0.42)
             steps = 10
             rows = [[(x0 - s * 1.15 * i / steps, 0.175 + 0.03 * math.sin(math.pi * k / steps), z0 - z * 1.15 * k / steps * (1 - i / steps)) for k in range(steps + 1)] for i in range(steps)]
@@ -76,7 +74,6 @@ def tome():
             modify(corner, 'SOLIDIFY', thickness=0.05)
             things.append(finish(corner, lambda p, n: mix(GOLD_DARK, GOLD, 0.6 + 0.4 * wobble(p, 3, 2)), 0.9))
             things.append(ball((x0 - s * 0.36, 0.215, z0 - z * 0.36), 0.085, BRASS, 0.95, 14, (1, 0.6, 1)))
-    # A ribbon out of the spine, over the front edge.
     line = [(0.05, 0.40, -DEEP + 0.4), (0.10, 0.31, 0), (0.12, 0.34, DEEP - 0.5), (0.22, 0.42, DEEP + 0.05), (0.42, 0.24, DEEP + 0.5), (0.55, 0.03, DEEP + 0.95), (0.42, 0.025, DEEP + 1.8)]
     rings = []
     pts = []

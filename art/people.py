@@ -22,8 +22,6 @@ GOLD = '#e8a62a'
 EYES = [(s * 0.088, 1.462, 0.196) for s in (-1, 1)]
 
 
-# ---- Faces ----
-
 def front(field, x, y, start=0.42):
     """How far forward a shape reaches at a height."""
     z = np.arange(start, 0.0, -0.002)
@@ -47,7 +45,6 @@ def face(kind):
     shape = blend(0.02, shape, stroke([n[0] for n in nose], [n[1] for n in nose]), *both(lambda s: egg((s * wide, tip[1] - 0.008, tip[2] - 0.026), (0.021, 0.018, 0.024))))
     ear = lambda s: carve(0.012, egg((s * 0.246, 1.438, -0.015), (0.032, 0.066, 0.046)), egg((s * 0.276, 1.443, 0.006), (0.020, 0.042, 0.027)))
     shape = blend(0.015, shape, *both(ear), stroke([(0, 1.10, -0.01), (0, 1.25, 0)], 0.066))
-    # A smile pressed in, with a lip under it.
     low, half, up = {'round': (1.326, 0.066, 0.026), 'long': (1.306, 0.058, 0.020), 'broad': (1.318, 0.076, 0.024)}[kind]
     line = [(half * t, low + up * abs(t) ** 1.8) for t in np.linspace(-1, 1, 13)]
     mouth = [(x, y, front(shape, x, y)) for x, y in line]
@@ -63,7 +60,6 @@ def face(kind):
         lip = np.min(np.linalg.norm(np.array([(x * 0.7, y - 0.017, z) for x, y, z in mouth]) - p, axis=1))
         return mix(c, np.array((0.92, 0.42, 0.38)), step(0.022, 0.006, lip) * 0.45)
     things = [finish(surface('head', shape, (-0.31, 1.08, -0.27), (0.31, 1.74, 0.36), 0.0078, 3700), color, 0.42, 0.18, 0.25)]
-    # The smile itself, laid into the groove as its own clean shape.
     rings = []
     for t in np.linspace(-1, 1, 25):
         x, y = half * 0.96 * t, low + up * abs(t) ** 1.8
@@ -71,7 +67,7 @@ def face(kind):
         z = front(shape, x, y)
         rings.append([(x, y + math.cos(a) * tall - 0.35 * tall, z + 0.0012 + 0.0022 * math.sin(a)) for a in (k / 8 * TAU for k in range(8))])
     things.append(finish(make('smile', *loft(rings)), lambda p, n: np.array((0.20, 0.030, 0.035)), 0.25))
-    for s, (x, y, z) in zip((-1, 1), EYES):  # a cheek pushed up under each eye
+    for s, (x, y, z) in zip((-1, 1), EYES):
         bpy.ops.mesh.primitive_uv_sphere_add(segments=20, ring_count=12, radius=0.0565)
         under = bpy.context.object
         slope = Vector((s * 0.10, -1, -0.16)).normalized()
@@ -82,7 +78,7 @@ def face(kind):
         modify(under, 'SOLIDIFY', thickness=0.0055, offset=-1)
         under.data.transform(Matrix.Translation((x, y, z)))
         things.append(finish(under, lambda p, n: mix(PALE, np.array((0.95, 0.6, 0.52)), 0.3), 0.4, 0.1, 0.2))
-    for s, (x, y, z) in zip((-1, 1), EYES):  # soft lids
+    for s, (x, y, z) in zip((-1, 1), EYES):
         bpy.ops.mesh.primitive_uv_sphere_add(segments=22, ring_count=12, radius=0.0570)
         lid = bpy.context.object
         lid.data.transform(Matrix.Rotation(-math.pi / 2, 4, 'X'))
@@ -128,15 +124,13 @@ def brows():
     return things
 
 
-# ---- Hair ----
-
 def scalp(grow=0.022, brow=1.592, temple=1.50, nape=1.27, combed='back'):
     """Hair close to the head, down to a hairline, with the marks of a comb."""
     skull = egg((0, 1.475, -0.014), (0.234 + grow, 0.228 + grow, 0.234 + grow))
 
     def d(p):
         x, y, z = p[..., 0], p[..., 1], p[..., 2]
-        a = np.arctan2(np.abs(x), z)  # 0 in front, pi behind
+        a = np.arctan2(np.abs(x), z)
         line = np.where(a < 0.9, brow - (brow - temple) * (a / 0.9) ** 3, np.where(a < 1.75, temple + (1.40 - temple) * np.clip((a - 0.9) / 0.4, 0, 1), 1.40 + (nape - 1.40) * np.clip((a - 1.75) / 0.6, 0, 1)))
         if combed == 'back':
             comb = np.sin(np.arctan2(x, y - 1.40) * 30)
@@ -156,7 +150,7 @@ def hair(style):
     low, high, faces, cell = (-0.36, 1.16, -0.38), (0.36, 1.80, 0.32), 3000, 0.0085
     if style == 'short':
         locks = []
-        for i in range(9):  # brushed up and over
+        for i in range(9):
             x = -0.13 + i * 0.030
             locks.append(strands([(x, 1.62, 0.175 - abs(x) * 0.25), (x + 0.025, 1.70 + 0.012 * math.sin(i * 2), 0.150 - abs(x) * 0.2), (x + 0.070, 1.722 - 0.01 * i / 9, 0.06), (x + 0.10, 1.70 - 0.004 * i, -0.04)], [0.022, 0.033, 0.030, 0.008]))
         shape = blend(0.009, scalp(combed='side'), *locks, *both(lambda s: strands([(s * 0.236, 1.52, 0.03), (s * 0.236, 1.40, 0.045)], [0.02, 0.009])))
@@ -216,7 +210,7 @@ def hair(style):
         fringe = [strands([(-0.11 + i * 0.037, 1.70, 0.09), (-0.125 + i * 0.041, 1.645, 0.195 - abs(i - 3) * 0.012), (-0.118 + i * 0.041, 1.578 + 0.004 * (i % 2), 0.222 - abs(i - 3) * 0.018)], [0.03, 0.028, 0.009]) for i in range(7)]
         shape = blend(0.008, scalp(), *locks, *fringe)
         faces = 4200
-    else:  # 'ring': what is left around a bald head
+    else:
         locks = []
         for i in range(17):
             a = mix(1.35, TAU - 1.35, i / 16)
@@ -250,8 +244,6 @@ def glasses():
     things.append(wire([(-0.024, 1.462, 0.263), (0, 1.470, 0.270), (0.024, 1.462, 0.263)], 0.006, '#3a2028', 0.9, 6))
     return things
 
-
-# ---- Clothes ----
 
 BODY = blend(0.06, egg((0, 1.06, 0), (0.180, 0.125, 0.135)), egg((0, 0.90, 0.012), (0.196, 0.19, 0.160)), egg((0, 0.75, 0.0), (0.192, 0.12, 0.158)))
 SHOULDERS = blend(0.05, BODY, *both(lambda s: egg((s * 0.180, 1.108, -0.005), (0.074, 0.060, 0.074))))
@@ -309,7 +301,6 @@ def overalls():
     grow = lambda p: SHOULDERS(p) - 0.026
     def cloth(p):
         x, y, z = p[..., 0], p[..., 1], p[..., 2]
-        # Low at the back, high in front, scooped under the arms.
         top = np.where(z > 0, 1.045, 0.93) - np.clip(np.abs(x) - 0.095, 0, 1) * 2.4
         top = np.maximum(top, 0.80)
         shell = -soft(-grow(p), top - y, 0.010)
@@ -344,7 +335,6 @@ def dress():
         waist = 0.010 * np.exp(-((y - 0.815) / 0.02) ** 2)
         return soft(top, skirt, 0.02) + waist
     def hem(p, n):
-        # A pale band round the hem.
         return np.array((1.5, 1.45, 1.35)) if 0.425 < p[1] < 0.462 else PALE * (0.86 + 0.1 * wobble(p, 9, 2))
     things = [finish(surface('dress', cloth, (-0.40, 0.38, -0.36), (0.40, 1.23, 0.36), 0.0095, 4000), hem, 0.2, 0.4)]
     collar = [(0.115 * math.cos(a), 1.178 - 0.028 * max(0, math.sin(a)), 0.012 + 0.112 * math.sin(a)) for a in np.linspace(0, TAU, 26, endpoint=False)]
@@ -370,8 +360,6 @@ def apron():
     things.append(finish(surface('pocket', lambda p: np.maximum(np.abs(np.sqrt(p[..., 0] ** 2 + (p[..., 2] / 0.92) ** 2) - 0.226) - 0.007, np.maximum(np.abs(p[..., 0]) - 0.085, np.maximum(np.abs(p[..., 1] - 0.70) - 0.055, -p[..., 2]))), (-0.11, 0.62, 0.1), (0.11, 0.78, 0.26), 0.0065, 420), lambda p, n: PALE * 1.08, 0.2, 0.4))
     return things
 
-
-# ---- Limbs: arms hang from the shoulder, legs from the hip ----
 
 def sleeve():
     cloth = lambda p: -soft(-stroke([(0, 0.0, 0), (0.004, -0.13, -0.004), (0.004, -0.235, 0.0)], [0.068, 0.060, 0.064])(p), p[..., 1] + 0.222, 0.010)
@@ -418,8 +406,6 @@ def shoe():
     return things
 
 
-# ---- Hats ----
-
 def straw_hat():
     def weave(p, n):
         r = math.hypot(p[0], p[2] + 0.01)
@@ -439,7 +425,7 @@ def straw_hat():
         return np.array((p[0], p[1] - dent, p[2] * 1.04 - 0.01))
     rim = [(0.245, 1.600), (0.30, 1.604), (0.35, 1.603), (0.40, 1.602), (0.440, 1.603), (0.456, 1.609), (0.463, 1.600), (0.456, 1.591), (0.42, 1.590), (0.36, 1.590), (0.30, 1.590), (0.24, 1.588)]
     things = [lathe(crown, 40, weave, 0.3, grain=0.6, bend=pinch), lathe(rim, 52, weave, 0.3, grain=0.6, bend=brim)]
-    for i in range(7):  # loose straws
+    for i in range(7):
         a = i * 2.4
         at = brim(np.array((math.cos(a) * 0.455, 1.602, math.sin(a) * 0.455)))
         things.append(wire([at, at + (math.cos(a + 0.4) * 0.03, 0.006, math.sin(a + 0.4) * 0.03), at + (math.cos(a + 0.7) * 0.055, -0.004, math.sin(a + 0.7) * 0.055)], 0.0028, '#e9c266', 0.2, 4))
@@ -452,8 +438,6 @@ def hat_band():
     things.append(finish(surface('knot', blend(0.006, egg((0.262, 1.643, 0.05), (0.016, 0.02, 0.02)), stroke([(0.266, 1.64, 0.05), (0.292, 1.615, 0.085)], [0.012, 0.016]), stroke([(0.266, 1.64, 0.05), (0.296, 1.625, 0.028)], [0.012, 0.016])), (0.22, 1.58, 0.0), (0.33, 1.69, 0.12), 0.006, 300), PALE_COLOR, 0.3, 0.3))
     return things
 
-
-# ---- The special helpers: a coat to tint, hats, goggles and what they hold ----
 
 def coat():
     """A long coat, open below the belt, with two rows of buttons."""
@@ -523,7 +507,7 @@ def rain_hat():
     rows = [(0.255, 1.585), (0.262, 1.62), (0.258, 1.69), (0.235, 1.755), (0.180, 1.808), (0.100, 1.838), (0.02, 1.845)]
     rim = [(0.245, 1.600), (0.32, 1.596), (0.39, 1.588), (0.402, 1.580), (0.39, 1.574), (0.32, 1.582), (0.245, 1.586)]
     things = [lathe(rows, 40, yellow, 0.85, bend=lambda p: np.array((p[0], p[1], p[2] * 1.03 - 0.012))), lathe(rim, 48, yellow, 0.85, bend=brim)]
-    for k in range(4):  # the seams
+    for k in range(4):
         a = k * math.pi / 4
         things.append(wire([(math.cos(a) * r * 1.01, y + 0.003, math.sin(a) * r * 1.04 - 0.012) for r, y in rows] + [(-math.cos(a) * r * 1.01, y + 0.003, -math.sin(a) * r * 1.04 - 0.012) for r, y in reversed(rows)], 0.006, '#c98a10', 0.6, 5))
     return things
@@ -543,7 +527,7 @@ def tricorn():
     navy = lambda p, n: linear('#2c3f6e') * (0.92 + 0.16 * wobble(p, 7, 2))
 
     def fold(p):
-        a = math.atan2(p[2], p[0]) - math.pi / 2  # 0 in front, where a corner is
+        a = math.atan2(p[2], p[0]) - math.pi / 2
         t = step(0.25, 0.44, math.hypot(p[0], p[2]))
         up = (1 - math.cos(a * 3)) / 2
         k = 1 - 0.30 * t * up
@@ -552,7 +536,6 @@ def tricorn():
     rim = [(0.245, 1.602), (0.33, 1.600), (0.42, 1.600), (0.452, 1.602), (0.452, 1.590), (0.42, 1.588), (0.33, 1.588), (0.245, 1.590)]
     edge = [fold(np.array((math.cos(a) * 0.455, 1.597, math.sin(a) * 0.455))) for a in np.linspace(0, TAU, 72, endpoint=False)]
     things = [lathe(rows, 40, navy, 0.35, grain=0.4, bend=lambda p: np.array((p[0], p[1], p[2] * 1.02 - 0.01))), lathe(rim, 72, navy, 0.35, grain=0.4, bend=fold), wire(edge, 0.011, GOLD, 0.85, 7, True)]
-    # A red feather at the side.
     for t in np.linspace(0, 1, 13):
         at = np.array((0.225 + 0.05 * math.sin(t * 3), 1.68 + 0.27 * t, 0.06 - 0.16 * t))
         w = 0.055 * math.sin(math.pi * min(1, 0.15 + t * 0.85)) + 0.006

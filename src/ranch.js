@@ -1,4 +1,3 @@
-// The buildings, the truck, the balloon and the people, built from the same soft shapes.
 import * as THREE from 'three';
 import { LOOK } from './look.js';
 import { part, sculpt, join, cylinder, ball, box, pill, ring, each, puff, mesh, foliage, sculpture, skinMaterial } from './models.js';
@@ -26,7 +25,6 @@ export function barn() {
     part(cylinder(0.62, 0.62, 0.14, 24), WHITE, { at: [0, 4.7, front], turn: [PI / 2, 0, 0] }),
     part(cylinder(0.48, 0.48, 0.18, 24), LOOK.glow, { at: [0, 4.7, front], turn: [PI / 2, 0, 0] }),
     part(box(0.08, 1, 0.2, 0.02), WHITE, { at: [0, 4.7, front] }), part(box(1, 0.08, 0.2, 0.02), WHITE, { at: [0, 4.7, front] }),
-    // Hay by the door.
     ...[[-2.6, 0.45, 5.6, 0.2], [-2.5, 1.25, 5.6, 0.5], [-3.7, 0.45, 5.5, -0.1]].map(([x, y, z, a]) => part(box(1.25, 0.8, 0.85, 0.12), ['#c89a3c', '#f0d078'], { at: [x, y, z], turn: [0, a, 0] })),
   ));
 }
@@ -50,7 +48,6 @@ export function windmill() {
   return group;
 }
 
-// Grandpa's pickup, see art/truck.py. Its nose points to +z; userData.wheels turn about x.
 export function truck() {
   const group = new THREE.Group();
   group.add(sculpture(art.truck, art['truck-far'], 16));
@@ -72,13 +69,10 @@ export const mailbox = () => mesh(join(
   part(box(0.04, 0.34, 0.05, 0.01), LOOK.gold, { at: [0.23, 1.36, 0.1] }), part(box(0.04, 0.13, 0.18, 0.01), LOOK.gold, { at: [0.23, 1.48, 0.16] }),
 ));
 
-// The roadside stand. People come to its front, +z, and whoever serves stands behind it.
 export const CRATES = Array.from({ length: 8 }, (_, i) => [-1.96 + i * 0.56, 1.05, 0.62]);
-// A fruit table stands at each end of the stand, three steps of three baskets; see art/machines.py.
 export const TABLES = [-3.95, 3.95];
 const DEEP = 0.42;
 for (const at of TABLES) for (const [y, z] of [[0.62, 0.5], [0.9, 0.1], [1.18, -0.3]]) for (const x of [-0.6, 0, 0.6]) CRATES.push([at + x, y + 0.02, DEEP + z]);
-// Loose leaves come out pale, to be tinted by the trees. Here they get their green directly.
 function green(leaves) {
   const tint = new THREE.Color(LOOK.leaf[1]);
   const { color } = leaves.attributes;
@@ -89,7 +83,6 @@ function green(leaves) {
 export function stand() {
   const fixed = new THREE.Group();
   fixed.add(sculpture(art.stand, art['stand-far'], 16));
-  // What each step of SHOPS adds, and where its till stands.
   const steps = [
     [['stand-till', [2.28, 1.035, 0.34]]],
     [['stand-sides', [0, 0, 0]], ['stand-till', [-2.28, 1.035, 0.34]]],
@@ -108,7 +101,6 @@ export function stand() {
   ));
   const group = new THREE.Group();
   group.add(fixed, broken);
-  // Shows it as it is after `level` steps.
   const show = (level) => steps.forEach((step, i) => { step.visible = i <= level; });
   show(0);
   group.userData = { fixed, broken, tables, show };
@@ -127,9 +119,7 @@ export const cottage = join(
   ...[-1.7, 1.7].map((x) => part(box(1, 1, 0.1, 0.03), LOOK.glow, { at: [x, 1.7, 2.5] })), part(box(1, 2, 0.1, 0.03), LOOK.red, { at: [0, 1, 2.5] }),
 );
 
-// ---- The balloon ----
-
-export const RIM = 1.12; // height of the basket
+export const RIM = 1.12;
 export function balloon() {
   const group = new THREE.Group();
   const weave = (h, r, color) => sculpt(new THREE.CylinderGeometry(r, r * 0.9, h, 48, 10, true), (p) => {
@@ -162,7 +152,6 @@ export function balloon() {
   flame.position.y = 3.35;
   flame.visible = false;
 
-  // Pumpkin-lobed cloth in bold stripes, with a zigzag band.
   const profile = [[1.75, 5.8], [2.5, 6.9], [3.9, 8.7], [5.3, 10.7], [6.3, 12.9], [6.7, 15], [6.4, 17.1], [5.4, 19], [3.9, 20.4], [2.1, 21.2], [0.02, 21.5]].map(([x, y]) => new THREE.Vector2(x, y));
   const GORES = 24;
   const cloth = new THREE.LatheGeometry(new THREE.SplineCurve(profile).getPoints(40), GORES * 6).toNonIndexed();
@@ -190,7 +179,6 @@ export function balloon() {
   const envelope = new THREE.Mesh(cloth, new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.8, emissive: '#ff9d45', emissiveIntensity: 0 }));
   envelope.castShadow = true;
 
-  // What grandpa left: a platform, a hoop and three ropes.
   const start = mesh(join(
     part(cylinder(2.7, 2.8, 0.22, 40), LOOK.wood, { at: [0, 0, 0] }),
     ...each(8, (i, a) => part(cylinder(0.1, 0.12, 0.8, 10), LOOK.wood, { at: [cos(a) * 2.5, 0.35, sin(a) * 2.5] })),
@@ -208,21 +196,17 @@ export function balloon() {
   return group;
 }
 
-// ---- People ----
-
 const SKINS = ['#eda878', '#c07c4a', '#8f5633', '#f2b98d', '#744529', '#d6935f'];
 const HAIRS = ['#3a2219', '#6b3c20', '#a8622a', '#e2ae4e', '#b9b3ae', '#8f3520', '#221c22'];
 const TOPS = ['#d2452f', '#2f8f9c', '#f0a52a', '#6fa63a', '#8f5fa8', '#f0dcae', '#e0708a', '#3a72b8', '#d9743a'];
 const LEGS = ['#3f6396', '#7a5638', '#4a4460', '#8f7a4c'];
 const CREW = { keeper: '#f3e2b8', waterer: '#2f8f9c', picker: '#d2452f', planter: '#f0a52a' };
 const at = (list, n) => list[Math.floor(n) % list.length];
-// Two of the five neighbors look the way they talk, whatever their number would give them.
 const NEIGHBORS = { 19: { skin: '#744529', eyes: 'brown', hair: '#221c22' }, 18: { skin: '#f2b98d', eyes: 'blue', old: true } };
-const LOOKS = 50; // as many as there are names
-const small = (n) => n % LOOKS % 11 === 5; // the children
+const LOOKS = 50;
+const small = (n) => n % LOOKS % 11 === 5;
 const made = new Map();
 
-// A piece from art/people.py in one colour.
 function piece(name, hex, end = '') {
   const g = art[name + end].clone();
   if (!hex) return g;
@@ -232,10 +216,8 @@ function piece(name, hex, end = '') {
   return g;
 }
 
-// Several pieces as one, each [name, tint].
 export const dressed = (list, end = '') => join(list.map(([name, hex]) => piece(name, hex, end)));
 
-// One geometry, or a [near, far] pair that changes with the distance.
 export function figure(geometry, far = 7.5) {
   if (!Array.isArray(geometry)) return sculpture(geometry);
   const lod = new THREE.LOD();
@@ -243,7 +225,6 @@ export function figure(geometry, far = 7.5) {
   return lod;
 }
 
-// The special helpers, each in a coat of their own.
 const SPECIAL = {
   crier: { face: 'broad', skin: '#8f5633', eyes: 'brown', hair: ['short', '#3a2219'], more: [['moustache', '#3a2219'], ['hat-tricorn']], coat: '#d2452f', legs: '#efe3c6', hold: 'bell' },
   bloom: { face: 'long', skin: '#f2b98d', eyes: 'blue', hair: ['wild', '#f3f0f2'], more: [['moustache', '#f3f0f2'], ['goggles']], coat: '#f6f1e6', legs: '#4a4460', hold: 'flask' },
@@ -252,18 +233,15 @@ const SPECIAL = {
   pepper: { face: 'round', skin: '#6f4128', eyes: 'brown', hair: ['curly', '#2a1a16'], more: [['hat-cook'], ['apron', '#fff6e6']], coat: '#3a9a94', wear: 'dress', legs: '#8a4a6a', hold: 'spoon' },
 };
 
-// ---- A person's joints ----
-// Every person is one mesh on a small skeleton, so that knees, elbows and necks can bend.
 const JOINTS = { top: 0, head: 1, arm: [2, 3], elbow: [4, 5], leg: [6, 7], knee: [8, 9] };
 const NECK = 1.22;
 const HIP = 0.62;
-const KNEE = 0.29; // below the hip
-const ELBOW = 0.26; // below the shoulder
+const KNEE = 0.29;
+const ELBOW = 0.26;
 const SHOULDER = 1.12;
 const HEADS = /^(face|eyes|brows|hair|beard|moustache|glasses|goggles|hat)/;
 const soften = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-// Ties each point to one joint or, near a bend, to two. `far(y)` is how much it follows the second.
 function tie(g, near, next, far) {
   const { position } = g.attributes;
   const index = new Uint8Array(position.count * 4);
@@ -285,7 +263,6 @@ function mirrored(g) {
   for (let i = 0; i < g.index.count; i += 3) { const a = g.index.getX(i); g.index.setX(i, g.index.getX(i + 1)); g.index.setX(i + 1, a); }
   return g;
 }
-// Body, two arms and two legs as one geometry, near and far. Each part is a list of [piece, tint].
 function rigged({ body, arm, leg, wide }) {
   const all = ['', '-far'].map((end) => join(
     body.map(([name, hex]) => tie(piece(name, hex, end), JOINTS.top, JOINTS.head, (y) => (!HEADS.test(name) ? 0 : /^face/.test(name) ? soften(1.13, 1.24, y) : /long|braids/.test(name) ? soften(1.02, 1.34, y) : 1))),
@@ -302,15 +279,14 @@ function rigged({ body, arm, leg, wide }) {
 let flesh = null;
 const ROUND = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.5);
 
-// The look of person number `n`. A `job` dresses them for work.
 function parts(n, job) {
   const key = `${n % LOOKS}-${job ?? ''}`;
   if (made.has(key)) return made.get(key);
   let set;
-  if (job === 'taxman' || job === 'paid' || job === 'guest') { // Mr. Pinch, see art/pinch.py. Once he is paid there is somebody in there. A guest has taken his hat off.
+  if (job === 'taxman' || job === 'paid' || job === 'guest') {
     const both = (...names) => ['', '-far'].map((end) => join(names.map((name) => art[name + end])));
     set = { body: { taxman: both('pinch-body', 'pinch-cold', 'pinch-hat'), paid: both('pinch-body', 'pinch-warm', 'pinch-hat'), guest: both('pinch-body', 'pinch-warm') }[job], leg: both('pinch-leg'), arm: both('pinch-arm'), wide: 0.385, splay: 0.62 };
-  } else if (job === 'eater') { // The same Mr. Pinch without a head, for the book: his mouth opens, see `gape` in src/intro.js.
+  } else if (job === 'eater') {
     set = { body: art['pinch-trunk'], leg: art['pinch-leg'], arm: art['pinch-arm'], wide: 0.385, splay: 0.62 };
   } else if (SPECIAL[job]) {
     const { face, skin, eyes, hair: [style, hair], more, coat, legs, wear = 'coat' } = SPECIAL[job];
@@ -321,7 +297,7 @@ function parts(n, job) {
     set.skin = skin;
   } else {
     const k = n % LOOKS;
-    const i = Math.floor(k / 2); // counts within each half of the names
+    const i = Math.floor(k / 2);
     const soft = k % 2 === 0;
     const tone = i * 5 + k % 2 * 2 + i / 6;
     const is = (!job && NEIGHBORS[n]) || {};
@@ -331,7 +307,6 @@ function parts(n, job) {
     const dress = !job && soft && i % 5 < 3;
     const old = is.old ?? i % 8 === 4;
     const straw = job ? job !== 'keeper' : i % 4 === 3;
-    // What fits under a hat, and what does not.
     const style = at(soft ? (straw ? ['braids', 'bob', 'long'] : ['bun', 'curly', 'bob', 'long', 'braids']) : (straw ? ['short', 'ring'] : ['short', 'curly', 'short', 'ring']), i);
     const dark = Math.floor(tone) % SKINS.length;
     const hair = is.hair ?? (old || (style === 'ring' && i % 2) ? '#d5d2d6' : at(dark === 2 || dark === 4 ? ['#221c22', '#3a2219', '#4a2a1c'] : HAIRS, i * 3 + k % 2));
@@ -363,33 +338,32 @@ const carried = {
   picker: () => basketShape().scale(0.95, 0.95, 0.95),
 };
 
-// What people do with their hands when they have nothing to do: seconds each takes.
 const PASTIMES = { hips: 4.5, scratch: 1.8, stretch: 2.6, shade: 2.8, talk: 3.4, wipe: 1.7, tap: 3, swing: 2.4 };
 const IDLE = Object.keys(PASTIMES);
 
 export class Person extends THREE.Group {
-  static eye = null; // where you stand, for heads to turn to
-  static stepped = null; // told whenever somebody puts a foot down
+  static eye = null;
+  static stepped = null;
   phase = Math.random() * 6;
-  swing = 0; // how hard the arms and legs are going
-  reach = 0; // 1 just after doing something with the hands
-  wave = 0; // 1 while waving
-  hello = 0; // seconds of a quick wave left
-  cheer = 0; // seconds of happy hopping left
-  bored = 0; // 1 once they have waited a good while
-  props = {}; // what they have had in hand for each kind of work
-  doing = null; // the job at the bed in front: planter, picker or waterer
-  done = 0; // how far along that is, from 0 to 1
-  calm = false; // stands still, for the story
-  part = null; // what to do in the story, see src/acting.js
-  #down = 0; // how far down on one knee
+  swing = 0;
+  reach = 0;
+  wave = 0;
+  hello = 0;
+  cheer = 0;
+  bored = 0;
+  props = {};
+  doing = null;
+  done = 0;
+  calm = false;
+  part = null;
+  #down = 0;
   #time = Math.random() * 40;
-  #glance = 1 + Math.random() * 3; // seconds until the head turns somewhere else
+  #glance = 1 + Math.random() * 3;
   #aim = [0, 0];
-  #free = 2 + Math.random() * 6; // seconds until the next pastime
+  #free = 2 + Math.random() * 6;
   #act = null;
   #since = 0;
-  #shift = Math.random() < 0.5 ? 1 : -1; // the hip they lean on
+  #shift = Math.random() < 0.5 ? 1 : -1;
   #lean = 0;
   #up = 0;
 
@@ -397,11 +371,11 @@ export class Person extends THREE.Group {
     super();
     const { rig, body, leg, arm, wide, skin, splay = 0.12 } = parts(n, job);
     this.skin = skin;
-    this.splay = splay; // how far the arms stand off, to get round a belly
-    this.kind = Math.floor(n * 7 + (job?.length ?? 0)) % 5; // everyone moves a little in their own way
+    this.splay = splay;
+    this.kind = Math.floor(n * 7 + (job?.length ?? 0)) % 5;
     this.young = small(n) && !job;
     const joint = (parent, x, y, z = 0) => { const bone = new THREE.Bone(); bone.position.set(x, y, z); parent.add(bone); return bone; };
-    this.rig = new THREE.Group(); // all of them, for hops, crouches and twirls
+    this.rig = new THREE.Group();
     this.add(this.rig);
     this.top = joint(this.rig, 0, 0);
     this.head = joint(this.top, 0, NECK);
@@ -423,7 +397,6 @@ export class Person extends THREE.Group {
       this.body = lod;
       this.add(lod);
     } else {
-      // Mr. Pinch is in stiff pieces.
       this.stiff = true;
       this.body = figure(body);
       this.top.add(this.body);
@@ -435,7 +408,6 @@ export class Person extends THREE.Group {
     this.scale.setScalar((job === 'taxman' || job === 'eater' ? 1.24 : job === 'guest' ? 0.9 : job ? 1.04 : 0.9 + (n * 37 % 20) / 100) * (this.young ? 0.76 : 1));
   }
 
-  // The right thing in hand for the work: a watering can or a basket.
   #take(work) {
     const { props } = this;
     if (!carried[work] || (this.carry && props[work] === this.carry)) return;
@@ -444,7 +416,6 @@ export class Person extends THREE.Group {
     this.carry.visible = true;
   }
 
-  // Mr. Pinch, with the light back on behind his eyes.
   thaw() {
     parts(1, 'paid').body.forEach((g, i) => { this.body.levels[i].object.geometry = g; });
   }
@@ -452,7 +423,6 @@ export class Person extends THREE.Group {
     parts(1, 'taxman').body.forEach((g, i) => { this.body.levels[i].object.geometry = g; });
   }
 
-  // Eyelids, for when a face is seen from close by.
   blinks() {
     const lid = mesh(part(new THREE.SphereGeometry(1, 24, 10, 0, PI * 2, 0, PI / 2), this.skin)).geometry;
     this.lids = [-1, 1].map((s) => {
@@ -474,7 +444,6 @@ export class Person extends THREE.Group {
     this.lids.forEach((lid, i) => { const to = -0.3 + 1.84 * Math.max(shut, i ? 0 : wink); lid.rotation.x += (to - lid.rotation.x) * Math.min(1, dt * 24); });
   }
 
-  // Turns to face a direction, a little at a time.
   face(dx, dz, dt) {
     const aim = Math.atan2(dx, dz);
     const turn = Math.atan2(sin(aim - this.rotation.y), cos(aim - this.rotation.y)) * Math.min(1, dt * 7);
@@ -482,14 +451,12 @@ export class Person extends THREE.Group {
     this.#lean += (Math.max(-0.16, Math.min(0.16, turn / Math.max(dt, 0.004) * 0.035)) - this.#lean) * Math.min(1, dt * 6);
   }
 
-  // Something to carry home, in the free hand. Nothing takes it away again.
   bring(load) {
     this.gift?.removeFromParent();
     this.gift = load ?? null;
     if (load) this.elbows[0].add(load);
   }
 
-  // Where the head turns, as [to the side, down].
   #look(dt, busy) {
     const { eye } = Person;
     if (busy) return [0, 0.25];
@@ -509,7 +476,6 @@ export class Person extends THREE.Group {
     return this.#aim;
   }
 
-  // Bends hips and knees so that the feet stay on the ground while the body sinks by `depth`.
   #crouch(depth) {
     const a = Math.acos(Math.max(0, 1 - depth / HIP));
     this.rig.position.y -= depth;
@@ -521,7 +487,6 @@ export class Person extends THREE.Group {
     const quick = (rate) => Math.min(1, dt * rate);
     this.swing += ((speed > 0.05 ? 1 : 0) - this.swing) * quick(9);
     const { swing } = this;
-    // Longer steps at speed, and as many as it takes for the feet not to slide.
     const stride = Math.min(0.78, 0.34 + speed * 0.12) * (stiff ? 0.7 : 1);
     const before = Math.floor(this.phase / PI + 0.5);
     this.phase += dt * (speed > 0.05 ? speed / (4 * HIP * this.scale.x * sin(stride)) * 2 * PI : 0);
@@ -538,7 +503,6 @@ export class Person extends THREE.Group {
     rig.position.set(0, 0, 0);
     rig.rotation.y = 0;
 
-    // Legs. The knee folds while a foot swings forward, and gives a little as it lands.
     legs.forEach((leg, i) => {
       const s = i ? -1 : 1;
       const step = gait * s;
@@ -548,9 +512,8 @@ export class Person extends THREE.Group {
     });
     rig.position.y = -HIP * (1 - cos(stride * gait)) * 0.8 * swing + Math.abs(cos(this.phase)) * 0.03 * pep * swing;
 
-    // What to do with idle hands.
     const idle = still > 0.9 && !doing && !cheer && !this.wave && !this.hello && !this.reach && !this.calm && !stiff;
-    if (idle && this.chatting) { // telling you something: the hands go along for as long as it takes
+    if (idle && this.chatting) {
       if (this.#act !== 'talk') { this.#act = 'talk'; this.#since = 0; }
       this.#since = this.#since > 2.9 ? 0.4 : this.#since + dt;
     } else if (!idle) { this.#act = null; this.#free = Math.max(this.#free, 1 + Math.random() * 2); } else if (this.#act) {
@@ -566,7 +529,6 @@ export class Person extends THREE.Group {
     const since = this.#since;
     const how = act ? soften(0, 0.35, since) * (1 - soften(PASTIMES[act] - 0.4, PASTIMES[act], since)) : 0;
 
-    // Down on one knee by the bed, up again as the work ends.
     const low = part ? part.knee ?? 0 : doing === 'waterer' ? 0.18 : doing ? 1 : 0;
     this.#down += ((done > 0.86 ? 0.35 : 1) * low - this.#down) * quick(9);
     const knee = this.#down;
@@ -574,13 +536,11 @@ export class Person extends THREE.Group {
     rig.position.y -= sink;
     [[0.12, 1.5], [-1.48, 1.46]].forEach(([hip, fold], i) => { legs[i].rotation.x += hip * knee; knees[i].rotation.x += fold * knee; });
 
-    // The back: bent over work or a counter, leaning into a walk, and always breathing.
     const bend = sin(Math.min(1, this.reach) * PI);
     let lean = bend * 0.22 + knee * (part ? 0 : 0.95) + swing * Math.min(0.2, speed * 0.045) + sin(time * 1.7) * 0.012;
     let twist = gait * -0.13 * pep * swing;
     let tilt = cos(this.phase) * -0.045 * pep * swing - this.#lean * swing + sin(time * 0.45 + kind) * 0.015 * still;
     let [look, nod] = this.#look(dt, Boolean(doing));
-    // Standing on one hip, the other knee loose.
     const loose = still * (1 - Math.min(1, knee * 3)) * (cheer || stiff ? 0 : 1);
     this.#up += (this.#shift * loose - this.#up) * quick(2.2);
     rig.position.x = this.#up * 0.028;
@@ -588,14 +548,13 @@ export class Person extends THREE.Group {
     const slack = this.#up > 0 ? 0 : 1;
     if (!stiff) { legs[slack].rotation.x -= Math.abs(this.#up) * 0.17; knees[slack].rotation.x += Math.abs(this.#up) * 0.3; }
 
-    // Arms, as [forward, out to the side, elbow] for the left and the right. Down and loose to begin with.
     const pose = [0, 1].map((i) => {
       const held = i ? this.carry : this.calm && this.gift;
       const s = i ? 1 : -1;
       return [gait * s * (0.62 + stride * 0.35) * pep * swing * (held ? 0.3 : 1) - (held ? 0.12 : 0.02), this.splay + 0.03 * sin(time * 1.7), -0.12 - swing * (0.35 + 0.22 * speed / 3 - gait * s * 0.25) * (held ? 0.5 : 1)];
     });
     const blend = (i, to, k) => { pose[i] = pose[i].map((v, j) => v + ((to[j] ?? v) - v) * k); };
-    let flap = [0, 0]; // forearms swinging sideways, in a wave
+    let flap = [0, 0];
     if (act === 'hips') {
       for (const i of [0, 1]) blend(i, [0.35, 0.72, -1.35], how); flap = [how * 1.0, how * -1.0]; tilt += 0.03 * how;
     } else if (act === 'scratch') {
@@ -614,22 +573,19 @@ export class Person extends THREE.Group {
       for (const i of [0, 1]) blend(i, [sin(since * 5) * 0.4, null, -0.3], how); twist += sin(since * 5) * 0.12 * how;
     }
 
-    // Handing something over the counter.
     if (bend > 0) { blend(1, [-1.25, 0.05, -0.35], bend); nod += 0.12 * bend; }
 
     if (doing) {
       this.#take(doing);
-      const straight = -knee * 0.62; // arms hang straight down whatever the back does
+      const straight = -knee * 0.62;
       let near = -0.1;
       let side = 0.02;
       let fold = -0.25;
       let other = straight - 0.02;
       if (doing === 'planter') {
-        // Digs with two scoops, drops the seed, and pats the soil down.
         if (done < 0.42) { near = -0.5 + sin(done * 30) * 0.42; side = 0.14 * sin(done * 30 + 1.5); fold = -0.45 - sin(done * 30 + 0.6) * 0.4; lean += sin(done * 30) * 0.05; } else if (done < 0.62) { near = -0.85; fold = -0.5; nod += 0.15; } else { const pat = Math.abs(sin(done * 28)); near = -0.4 - pat * 0.2; fold = -0.3 - pat * 0.5; lean -= pat * 0.03; }
         twist = 0.24 * Math.min(1, knee * 2);
       } else if (doing === 'picker') {
-        // Takes hold, leans back into it with a wriggle, and up it comes.
         const pull = soften(0.25, 0.8, done);
         const out = soften(0.8, 0.95, done);
         near = -0.5 + sin(done * 46) * 0.07 - out * 1.5;
@@ -646,7 +602,6 @@ export class Person extends THREE.Group {
       blend(1, [other, this.splay, doing === 'waterer' ? -0.35 : -0.1], 1);
     }
 
-    // Hello! High and wide, from the elbow, or with both arms.
     const greet = this.wave || this.hello ? 1 : 0;
     if (greet && !doing) {
       const beat = sin(time * 9);
@@ -656,7 +611,6 @@ export class Person extends THREE.Group {
       nod -= 0.08;
     }
 
-    // Hooray: jumps, a fist in the air, or a twirl.
     if (cheer) {
       const beat = sin(cheer * 8);
       const up = Math.abs(beat);
@@ -671,7 +625,6 @@ export class Person extends THREE.Group {
       look *= 0.4;
     }
 
-    // Whatever the story asks for goes over all of that.
     if (part) {
       [part.left, part.right].forEach((to, i) => { if (to) { blend(i, to, 1); flap[i] = to[3] ?? 0; } });
       lean += part.lean ?? 0;
@@ -681,14 +634,13 @@ export class Person extends THREE.Group {
       nod = part.nod ?? nod;
       rig.position.y += (part.hop ?? 0) + (part.bounce ?? 0);
       if (part.crouch) this.#crouch(part.crouch);
-      if (part.sit) { // on a chair as high as the shins are long
+      if (part.sit) {
         rig.position.y -= KNEE;
         legs.forEach((leg, i) => { leg.rotation.x = -1.5; leg.rotation.z = (i ? 1 : -1) * 0.07; knees[i].rotation.x = 1.42 + 0.1 * i; });
       }
     }
     if (this.lids) this.#wink(dt);
 
-    // Ease every joint to where it should be, so that nothing ever snaps.
     const soon = quick(doing ? 20 : part ? 9 : 13);
     pose.forEach(([forward, out, fold], i) => {
       const s = i ? 1 : -1;
@@ -703,7 +655,6 @@ export class Person extends THREE.Group {
     t.x += (lean - t.x) * quick(14);
     t.y += (twist - t.y) * quick(14);
     t.z += (tilt - t.z) * quick(14);
-    // The back bends at the hips, not at the feet.
     top.position.set(HIP * sin(t.z), HIP * (1 - cos(t.x)), -HIP * sin(t.x));
     if (!stiff) {
       const h = head.rotation;
@@ -712,7 +663,6 @@ export class Person extends THREE.Group {
       h.z += (-tilt * 0.8 + sin(time * 0.6 + kind) * 0.03 * still - h.z) * quick(6);
     }
     if (this.carry) {
-      // Things in the hand hang level.
       const pour = 1.0 + 0.75 * Math.min(1, done * 5);
       const level = -(arms[1].rotation.x + elbows[1].rotation.x) - t.x;
       this.carry.rotation.x += ((doing === 'waterer' ? pour : cheer || !carriedLevel(this) ? knee * 0.6 : level) - this.carry.rotation.x) * quick(12);
@@ -720,9 +670,7 @@ export class Person extends THREE.Group {
     if (this.gift) this.gift.rotation.x = -(arms[0].rotation.x + elbows[0].rotation.x) - t.x;
   }
 }
-const carriedLevel = (person) => !person.who || person.doing; // a bell, a flask or a spyglass is held firmly
-
-// ---- Held things ----
+const carriedLevel = (person) => !person.who || person.doing;
 
 export function can() {
   return join(

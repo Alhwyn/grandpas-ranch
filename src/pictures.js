@@ -1,4 +1,3 @@
-// Draws a small picture of everything in the catalogue, from the game's own models.
 import * as THREE from 'three';
 import { ANIMALS, CROPS, DISHES, EGGS, FOLK, JOBS, PARTS, MACHINES } from './economy.js';
 import { LOOK } from './look.js';
@@ -58,7 +57,6 @@ export function takePictures(renderer) {
   for (const step of [...shop.userData.fixed.children]) if (!step.visible) step.removeFromParent();
   all.stand = { model: shop, from: [0.4, 0.25, 1], near: 3 };
   all.field = { model: mesh(weed), from: [0.4, 0.4, 1] };
-  // The tools for your own hands, held up at a slant.
   const slant = (name, x, z) => { const m = sculpture(art[name]); m.rotation.set(x, 0, z); return group(m); };
   Object.assign(all, {
     glove1: { model: slant('arm-glove', 0.5, -0.5), from: [0.5, 0.35, -1], near: 2.1 }, glove2: { model: slant('arm-magic', 0.5, -0.5), from: [0.5, 0.35, -1], near: 2.1 }, glove3: { model: group(sculpture(art.whistle)), from: [0.5, 0.5, 1], near: 2.7 },
@@ -108,7 +106,6 @@ export function takePictures(renderer) {
   return shoot(renderer, all);
 }
 
-// Takes a picture of each { model, from, near, up }. It changes the size of the renderer.
 export function shoot(renderer, all, size = SIZE) {
   const scene = new THREE.Scene();
   const light = new THREE.DirectionalLight('#ffe6c0', 3.2);

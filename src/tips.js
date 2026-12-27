@@ -1,5 +1,3 @@
-// What there is to know about the ranch. Each is told once at most, on a short note, the first time it comes up.
-// The whole of it stays in the book under Tips. `note` is what the short note says; without one it only goes in the book.
 export const TIPS = {
   letter: { name: 'Letters', note: 'There is a letter in the mailbox', text: 'Grandpa left you letters. The mailbox by the gate shows a flag when there is one to read.' },
   book: { name: 'The collection', text: 'Every kind of crop has its own page here. Each new stamp makes all you sell worth 1% more.' },

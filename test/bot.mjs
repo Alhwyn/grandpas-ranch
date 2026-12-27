@@ -1,4 +1,3 @@
-// Plays the real game with synthetic key presses, from the first seed to the ending.
 import { open, shot } from './lib.mjs';
 const { b, p } = await open(640, 360);
 await p.evaluate(async (policy) => {

@@ -23,21 +23,18 @@ def leaf_on(at, length=0.11, width=0.032, heading=0.4, tones=LEAFY, small=False,
     return blade(length, width, at, heading, 0.35, 0.85, 0.3, 4 if small else 10, 2 if small else 6, tones=tones, gloss=0.55, **more)
 
 
-# ---- Trees ----
-
 def tree(seed, length, width, tones=LEAFY, bark=('#5b3d24', '#a07a50'), leaves=300, high=1.18, wide=0.56, deep=0.50, bloom=None):
     """A small orchard tree: a trunk that forks, and leaves all over a round crown."""
     rng = np.random.default_rng(seed)
     fork = (0.02, high - deep - 0.02, 0.01)
     things = [shoot([(0, -0.03, 0), (0.025, 0.25, 0.012), (-0.01, 0.48, -0.01), fork], 0.062, 0.042, bark, 10, 0.12, 1.0)]
-    for i in range(4):  # roots that grip the soil
+    for i in range(4):
         a = i * 1.6 + 0.3
         things.append(shoot([(math.cos(a) * 0.02, 0.10, math.sin(a) * 0.02), (math.cos(a) * 0.09, 0.02, math.sin(a) * 0.09), (math.cos(a) * 0.17, -0.03, math.sin(a) * 0.17)], 0.040, 0.012, bark, 6, 0.12, 1.0))
     for i in range(6):
         a = i * GOLDEN
         r, y = wide * (0.62 if i % 2 else 0.40), high + (0.02 if i % 2 else 0.24)
         things.append(shoot([fork, (math.cos(a) * r * 0.45, (fork[1] + y) / 2 - 0.02, math.sin(a) * r * 0.45), (math.cos(a) * r, y, math.sin(a) * r)], 0.030, 0.010, bark, 6, 0.12, 0.9))
-    # Shade inside the crown, so no light shows through it.
     dark = linear(tones[0]) * 0.55
     things.append(round_thing(9, 16, lambda t, a: np.array((0, high, 0)) + np.array((math.sin(t * math.pi) * math.cos(a) * wide, math.cos(t * math.pi) * deep, math.sin(t * math.pi) * math.sin(a) * wide)) * 0.70
                               * (1 + 0.16 * wobble((math.cos(a) * math.sin(t * math.pi), math.cos(t * math.pi), math.sin(a) * math.sin(t * math.pi)), 2.4, seed)),
@@ -49,7 +46,6 @@ def tree(seed, length, width, tones=LEAFY, bark=('#5b3d24', '#a07a50'), leaves=3
         lump = 0.80 + 0.17 * wobble((math.cos(a) * r, y, math.sin(a) * r), 2.4, seed) + rng.uniform(-0.05, 0.07)
         at = (math.cos(a) * r * wide * lump, high + y * deep * lump, -math.sin(a) * r * wide * lump)
         s = rng.uniform(0.85, 1.25)
-        # Shingled: near the top they reach out, further down they hang along the crown.
         things.append(blade(length * s, width * s, at, a + rng.uniform(-1.0, 1.0), 0.55 * y + 0.12 + rng.uniform(-0.25, 0.25), 0.75, 0.22, 4, 2, 0.45, tones=tones, seed=i, gloss=0.5, grain=0.15, roll=rng.uniform(-0.5, 0.5)))
     for i in range(bloom[1] if bloom else 0):
         y, a = 0.75 - 1.2 * (i + 0.5) / bloom[1], i * GOLDEN + 1.1
@@ -61,14 +57,11 @@ def tree(seed, length, width, tones=LEAFY, bark=('#5b3d24', '#a07a50'), leaves=3
     return things
 
 
-# ---- Lemon ----
-
 def lemon(small):
     def point(t, a):
         q = t * math.pi
         y = math.cos(q)
         r = math.sin(q) ** 0.92 * 0.083 * (1 + 0.02 * math.cos(a * 3 + 1))
-        # A nipple at the far end, a collar round the stem.
         tip = 0.034 * math.exp(-((1 - t) / 0.105) ** 2) - 0.004 * math.exp(-((1 - t) / 0.035) ** 2)
         r += 0.017 * math.exp(-((1 - t - 0.10) / 0.055) ** 2) + 0.006 * math.exp(-((t - 0.09) / 0.05) ** 2)
         r *= min(1, math.sin(q) * 6 + 0.02)
@@ -90,8 +83,6 @@ def lemon(small):
     if not small: things.append(leaf_on((0.004, 0.268, 0), 0.105, 0.030, 2.7, seed=2))
     return things
 
-
-# ---- Apple ----
 
 def apple(small):
     def point(t, a):
@@ -118,8 +109,6 @@ def apple(small):
     return things
 
 
-# ---- Mango ----
-
 def mango(small):
     def point(t, a):
         q = t * math.pi
@@ -142,13 +131,11 @@ def mango(small):
     return things
 
 
-# ---- Star fruit ----
-
 def starfruit(small):
     around = 20 if small else 50
     def point(t, a):
         q = t * math.pi
-        k = abs((a / TAU * 5) % 1 - 0.5) * 2  # 1 on a ridge, 0 in a valley
+        k = abs((a / TAU * 5) % 1 - 0.5) * 2
         body = math.sin(q) ** 0.62
         fin = body * (0.030 + 0.100 * k ** 1.15)
         ridge = 0.006 * math.exp(-((1 - k) / 0.10) ** 2) * body
@@ -167,8 +154,6 @@ def starfruit(small):
     if not small: things.append(leaf_on((0.008, 0.305, 0), 0.10, 0.034, 0.6, seed=4))
     return things
 
-
-# ---- Blueberries ----
 
 def blueberry(small):
     spots = [(0, 0.050, 0.0, 0.052), (0.082, 0.047, 0.022, 0.049), (-0.060, 0.049, 0.062, 0.050), (-0.052, 0.046, -0.066, 0.048), (0.040, 0.046, -0.082, 0.047), (0.032, 0.124, 0.022, 0.050), (-0.046, 0.121, -0.004, 0.047), (0.034, 0.047, 0.092, 0.047)]
@@ -193,7 +178,7 @@ def blueberry(small):
             v = mix(v, bloom, 0.50 * step(-0.9, 0.6, high + 0.5 * wobble(p, 30, i + 3)))
             return mix(v, linear('#141238'), step(0.78, 0.60, high) * 0 + (0.75 if high > 0.55 and np.linalg.norm(np.cross(p - c, up)) < r * 0.24 else 0))
         things.append(round_thing(7 if small else 18, 9 if small else 26, point, color, 0.42, 0.35, 0.1))
-        for k in range(5):  # the little crown
+        for k in range(5):
             a = k / 5 * TAU
             out = u * math.cos(a) + w * math.sin(a)
             side = np.cross(up, out)
@@ -219,8 +204,6 @@ def blueberry_plant():
             things.append(blade(rng.uniform(0.12, 0.16), rng.uniform(0.036, 0.046), line(t), a + k * GOLDEN, 0.5, 0.95, 0.3, 4, 2, 0.5, tones=('#24603a', '#5fa552', '#b6d995') if k < 10 else ('#6a4a3a', '#9fb457', '#dbe79a'), seed=i + k, gloss=0.45))
     return things
 
-
-# ---- Bananas ----
 
 def bananas(small, count=6, rows=1):
     peel, rich, tip = linear('#ffd62e'), linear('#eaa40c'), linear('#5a4322')
@@ -259,20 +242,17 @@ def bananas(small, count=6, rows=1):
 def banana_plant():
     trunk = ('#6e7a34', '#b3bd62')
     things = [shoot([(0, -0.03, 0), (0.02, 0.45, 0), (0.0, 0.95, 0.01), (0.01, 1.32, 0)], 0.088, 0.040, trunk, 14, 0.4, 0.5)]
-    for i in range(5):  # old sheaths peeling off the trunk
+    for i in range(5):
         a = i * GOLDEN
         things.append(blade(0.50, 0.055, (math.cos(a) * 0.060, 0.05 + i * 0.13, -math.sin(a) * 0.060), a, 1.9, 1.7, -0.6, 7, 2, 0.35, veins=1, tones=('#7d6a34', '#b9a65a', '#d9cf94'), seed=i, thin=0.4))
     for i in range(9):
         a = i * GOLDEN + 0.8
         rise = 1.25 - 0.10 * i
         things.append(blade(0.98 - 0.03 * (i % 3), 0.155, (math.cos(a) * 0.02, 1.22 + 0.012 * i, -math.sin(a) * 0.02), a, rise, 1.55, 0.35, 15, 6, 0.46, 0.05, 0.10, 7, ('#2f7a2c', '#7cc04a', '#d5e89a'), i, 0.6, 0.15))
-    # The stalk the bunch hangs from, with its purple bell.
     things.append(shoot([(0.03, 1.28, 0.02), (0.20, 1.36, 0.05), (0.30, 1.20, 0.07), (0.315, 0.80, 0.075), (0.32, 0.52, 0.075)], 0.024, 0.013, ('#6f8a35', '#a5b855'), 7))
     things.append(round_thing(10, 12, lambda t, a: (0.32 + math.sin(t * math.pi) ** 0.8 * 0.052 * math.cos(a), 0.535 - t * 0.185, 0.075 + math.sin(t * math.pi) ** 0.8 * 0.052 * math.sin(a)), lambda p, n: mix(linear('#4a1535'), linear('#9a3a62'), 0.5 + 0.5 * wobble(p, 20, 3)), 0.5, 0.2))
     return things
 
-
-# ---- Pineapple ----
 
 def pineapple(small):
     turns, floors = 8, 9
@@ -302,7 +282,7 @@ def pineapple(small):
         c = mix(brown, c, step(0.02, 0.42, k))
         return mix(c, brown, step(0.80, 0.95, k) * 0.7)
     things = [round_thing(floors * per_y, turns * per_a * 2, point, color, 0.5, 0.35, 0.1)]
-    if not small:  # a dry bract at the heart of each eye
+    if not small:
         for j in range(1, floors):
             for i in range(turns):
                 y = y0 + tall * j / floors
@@ -326,8 +306,6 @@ def pineapple_plant():
         things.append(blade(0.66 - 0.16 * k, 0.034, (math.cos(a) * 0.035, 0.02 + 0.20 * k, -math.sin(a) * 0.035), a, 0.85 + 0.95 * k, 1.25, 0.6, 9, 2, 0.30, 0.035, veins=1, tones=('#2a6650', '#6ba873', '#cfe6b4'), seed=i, gloss=0.5, thin=0.6))
     return things
 
-
-# ---- Grapes ----
 
 def grapes(small):
     things = []
@@ -362,7 +340,7 @@ def tendril(at, heading):
 def grapes_plant():
     wood = ('#7d5a34', '#c39a63')
     things = []
-    for x in (-0.60, 0.60):  # a post at each end, two wires
+    for x in (-0.60, 0.60):
         things.append(shoot([(x, -0.05, 0), (x, 0.7, 0), (x, 1.50, 0)], 0.036, 0.033, wood, 9, 0.2, 0.9))
     for y in (0.92, 1.36):
         things.append(shoot([(-0.62, y, 0), (0, y - 0.012, 0), (0.62, y, 0)], 0.005, 0.005, ('#7a7a72', '#a8a89c'), 4, 0.8))
@@ -379,8 +357,6 @@ def grapes_plant():
     return things
 
 
-# ---- Dragon fruit ----
-
 def dragonfruit(small):
     pink, deep, lime = linear('#ee2a78'), linear('#b30f56'), linear('#a8c83e')
     shape = lambda t, a: np.array((math.cos(a) * math.sin(t * math.pi) ** 0.82 * 0.112, 0.150 + 0.140 * math.cos(t * math.pi), math.sin(a) * math.sin(t * math.pi) ** 0.82 * 0.112))
@@ -394,7 +370,7 @@ def dragonfruit(small):
         long_ = 0.075 + 0.055 * high
         at = (p[0] * 0.95, p[1] - 0.012, p[2] * 0.95)
         things.append(blade(long_, 0.030 - 0.007 * high, at, -a, 1.0 + 1.0 * high, 0.55 - 0.75 * high, -0.3, 4 if small else 9, 2 if small else 4, 0.30, veins=1, tones=('#d81e68', '#a9c93f', '#f06a9c'), seed=i, gloss=0.6, thin=0.5))
-    for i in range(6 if small else 11):  # the dry flower on top
+    for i in range(6 if small else 11):
         a = i * GOLDEN
         things.append(blade(0.085, 0.012, (math.cos(a) * 0.010, 0.280, -math.sin(a) * 0.010), a, 1.8, 0.9, 0.3, 4, 2, 0.4, veins=1, tones=('#a8b43c', '#e6d98a', '#f4ecc0'), seed=i))
     return things
@@ -420,7 +396,7 @@ def dragonfruit_plant():
             w = np.cross(d, across); w /= np.linalg.norm(w)
             size = 0.052 * min(1, (1 - k / n) / 0.10 + 0.25) * (1 + 0.16 * (1 if k % 3 else -1))
             ring = []
-            for j in range(6):  # three wings
+            for j in range(6):
                 r = size if j % 2 == 0 else size * 0.30
                 b = j / 6 * TAU + 0.5
                 ring.append(tuple(p + (across * math.cos(b) + w * math.sin(b)) * r))
@@ -430,8 +406,6 @@ def dragonfruit_plant():
         things.append(finish(thing, lambda p, n, c=centres: mix(skin, edge, step(0.026, 0.052, np.linalg.norm(c - p, axis=1).min())), 0.42, 0.25, 0.35))
     return things
 
-
-# ---- Orange ----
 
 def orange(small):
     def point(t, a):
@@ -456,8 +430,6 @@ def orange(small):
     return things
 
 
-# ---- Cherries ----
-
 def cherry(small):
     dark, red = linear('#7a0616'), linear('#d3122a')
     things = []
@@ -474,8 +446,6 @@ def cherry(small):
     return things
 
 
-# ---- Peach ----
-
 def peach(small):
     def point(t, a):
         q = t * math.pi
@@ -490,7 +460,6 @@ def peach(small):
         lit = 0.55 * math.cos(a - 1.1) + 3.0 * (p[1] - 0.10) + 0.5 * wobble(p, 9, 4) + 0.20 * wobble((p[0] * 3, p[1] * 0.6, p[2] * 3), 16, 2)
         c = mix(cream, coral, step(-0.6, 0.15, lit))
         c = mix(c, rose, step(0.0, 0.75, lit) * 0.85)
-        # Down on the skin catches the light round the edge.
         return mix(c, linear('#ffe2b8'), 0.14 + 0.10 * wobble(p, 90, 5))
     things = [round_thing(12 if small else 36, 18 if small else 52, point, color, 0.22, 0.75, 0.35)]
     things.append(twig((0, 0.180, 0), 0.042, 0.010, 0.0070, ('#5b3d24', '#8a6236'), 4 if small else 8))
@@ -498,8 +467,6 @@ def peach(small):
     if not small: things.append(leaf_on((0, 0.200, 0), 0.150, 0.030, 2.8, seed=2))
     return things
 
-
-# ---- Pear ----
 
 def pear(small):
     def point(t, a):
@@ -522,8 +489,6 @@ def pear(small):
     return things
 
 
-# ---- Kiwi ----
-
 def kiwi(small):
     """One whole, and one cut across to show the green."""
     fuzz, dark = linear('#8f6a35'), linear('#5f421f')
@@ -533,7 +498,6 @@ def kiwi(small):
     things = [round_thing(12 if small else 30, 13 if small else 36, lambda t, a: body(t, a, (x, 0.116, 0), 0.086, 0.114), bristle, 0.12, 1.0)]
     things += [dot((x, 0.230, 0), 0.013, '#4a3216', 0.1, 6, (1, 0.6, 1)), dot((x, 0.003, 0), 0.010, '#4a3216', 0.1, 6, (1, 0.6, 1))]
     if small: return things + [twig((0, 0.230, 0), 0.045, 0.008, 0.0055, sides=4)]
-    # The half leans on the whole one, its cut face to the front.
     around, out = 48, 12
     rim, tall = 0.086, 0.098
     rings = [[(math.cos(k / around * TAU) * math.sin(u * math.pi / 2) ** 0.9 * rim, -math.cos(u * math.pi / 2) * tall, math.sin(k / around * TAU) * math.sin(u * math.pi / 2) ** 0.9 * rim) for k in range(around)] for u in np.linspace(0.04, 1, 14)]
@@ -558,8 +522,6 @@ def kiwi(small):
     return things + pieces
 
 
-# ---- Coconut ----
-
 def coconut(small):
     def point(t, a):
         q = t * math.pi
@@ -577,13 +539,13 @@ def coconut(small):
         return mix(mix(dark, husk, 0.60 + 0.9 * strand), pale, step(0.25, 0.6, strand + 0.3 * wobble(p, 60, 1)) * 0.65)
     things = [round_thing(12 if small else 36, 15 if small else 54, point, color, 0.14, 1.0)]
     if not small:
-        for i in range(3):  # its face
+        for i in range(3):
             a = 1.57 + (i - 1) * 0.42
             y = 0.226 if i != 1 else 0.186
             r = 0.105 if i != 1 else 0.134
             things.append(dot((math.cos(a) * r, y, math.sin(a) * r), 0.019, '#24130a', 0.3, 12, (1, 1, 0.5)))
         rng = np.random.default_rng(3)
-        for i in range(70):  # loose hairs
+        for i in range(70):
             t, a = rng.uniform(0.10, 0.9), rng.uniform(0, TAU)
             p, q = np.array(point(t, a)), np.array(point(min(0.97, t + 0.10), a + rng.uniform(-0.25, 0.25)))
             out = np.array((math.cos(a), 0.1, math.sin(a)))
@@ -615,13 +577,11 @@ def coconut_plant():
             s = 0.27 * math.sin(math.pi * (0.20 + 0.70 * k / 14)) ** 0.7
             for side in (-1, 1):
                 things.append(blade(s, 0.021, spine(t), a + side * (1.12 - 0.45 * t), 0.10, 1.0, 0.4, 3, 2, 0.35, veins=1, tones=tones, seed=i + k, gloss=0.5))
-    for i in range(3):  # dry stubs of old leaves
+    for i in range(3):
         a = i * 2.1 + 0.5
         things.append(blade(0.24, 0.035, tuple(top + (0, -0.05, 0)), a, 0.1, 1.5, -0.4, 5, 2, 0.3, veins=1, tones=('#8a6a3a', '#c9a86a', '#e0c890'), seed=i, thin=0.3))
     return things
 
-
-# ---- Papaya ----
 
 def papaya(small):
     def point(t, a):
@@ -643,7 +603,7 @@ def papaya(small):
 
 def papaya_plant():
     things = [shoot([(0, -0.03, 0), (0.015, 0.45, 0.01), (-0.01, 0.95, 0), (0, 1.40, 0)], 0.072, 0.040, ('#8a8a5a', '#b8b884'), 12, 0.2, 0.8)]
-    for i in range(16):  # scars where leaves have been
+    for i in range(16):
         a, y = i * GOLDEN, 0.14 + i * 0.052
         r = 0.066 - 0.018 * y
         things.append(dot((math.cos(a) * r, y, math.sin(a) * r), 0.016, '#6a6a44', 0.1, 6, (1, 0.7, 1)))
@@ -655,8 +615,6 @@ def papaya_plant():
         things.append(pumpkin_leaf(0.31, end, -a, i * 1.7, 0.30, 0.16, ('#2a6b2a', '#3f8a34', '#62ab40', '#8cc452'), (30, 4)))
     return things
 
-
-# ---- Pomegranate ----
 
 def pomegranate(small):
     def point(t, a):
@@ -671,7 +629,7 @@ def pomegranate(small):
         c = mix(c, gold, 0.55 * step(0.25, 0.9, math.cos(a - 1.0) + 0.6 * wobble(p, 10, 6) - 0.25))
         return mix(c, linear('#f6c890'), 0.35 * step(0.40, 0.55, wobble(p, 100, 9)))
     things = [round_thing(12 if small else 36, 16 if small else 48, point, color, 0.80, 0.14, 0.1)]
-    for i in range(6):  # the crown it wears
+    for i in range(6):
         a = i / 6 * TAU
         things.append(blade(0.050, 0.021, (math.cos(a) * 0.026, 0.222, -math.sin(a) * 0.026), a, 1.7, 0.3, 0.5, 4 if small else 9, 2 if small else 4, 0.34, veins=1, tones=('#a8142a', '#e2543a', '#f3b06a'), seed=i, gloss=0.6, thin=0.3))
     if not small:
@@ -681,8 +639,6 @@ def pomegranate(small):
             things.append(shoot([(math.cos(a) * r, 0.235, math.sin(a) * r), (math.cos(a) * r * 1.2, 0.250, math.sin(a) * r * 1.2), (math.cos(a) * r * 1.5, 0.262, math.sin(a) * r * 1.5)], 0.0018, 0.0026, ('#e0a044', '#ffd98a'), 4))
     return things
 
-
-# ---- Raspberries ----
 
 def raspberry(small):
     """Three together, each built of little drops."""
@@ -708,7 +664,7 @@ def raspberry(small):
 
 def raspberry_plant():
     things = []
-    for i in range(9):  # arching canes
+    for i in range(9):
         a, reach, high = i * GOLDEN, 0.30 + 0.05 * (i % 3), 0.98 - 0.09 * (i % 5)
         line = lambda t, a=a, reach=reach, high=high: np.array((math.cos(a) * reach * t ** 1.5, high * (1.28 * t - 0.42 * t ** 3), -math.sin(a) * reach * t ** 1.5))
         things.append(shoot([line(t) for t in (0, 0.35, 0.7, 1.0)], 0.012, 0.005, ('#8a5a3a', '#a8a858'), 5))
@@ -734,7 +690,6 @@ if __name__ == '__main__':
         ('mango', mango, lambda: tree(9, 0.310, 0.054, glossy, leaves=300, wide=0.54)),
         ('dragonfruit', dragonfruit, dragonfruit_plant),
         ('starfruit', starfruit, lambda: tree(14, 0.195, 0.066, ('#2c6a3a', '#7ab14a', '#d2e694'), wide=0.55, bloom=('#e58ac0', 16))),
-        # These share a tree with one above; see `shares` in src/produce.js.
         ('orange', orange, None), ('cherry', cherry, None), ('peach', peach, None), ('pear', pear, None), ('kiwi', kiwi, None), ('pomegranate', pomegranate, None),
         ('coconut', coconut, coconut_plant), ('papaya', papaya, papaya_plant), ('raspberry', raspberry, raspberry_plant),
     ):

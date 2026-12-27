@@ -78,8 +78,6 @@ def jar():
             wire([(math.cos(a) * 0.127, 0.050 + 0.007 * math.cos(a * 6), math.sin(a) * 0.127) for a in np.linspace(0, TAU, 24, endpoint=False)], 0.007, '#f3dcae', 0.3, 5, True)]
 
 
-# ---- Held: the fist closes round y through (0, 0, 0), as in hands.py. ----
-
 def stick():
     """A dibber: a turned handle and a brass point, with rings to show how deep."""
     wood = grain('#6f3b1c', '#c98445')

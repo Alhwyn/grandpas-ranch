@@ -1,4 +1,3 @@
-// The sky, the weather, the ground, the grass and everything that stands around the ranch.
 import * as THREE from 'three';
 import { FIELDS, LANDS, FIELD, ROWS, GAP, HOUSE, BARN, MILL, STAND, TRUCK, MAILBOX, HILL, ROAD, FARMS, FARM, height, heightGLSL, pathGLSL, wild, random, CART, TREE } from './place.js';
 import { LOOK, glsl, hazeGLSL, noiseGLSL } from './look.js';
@@ -22,12 +21,11 @@ const skyShader = {
     uniform float uBow;
     uniform float uDusk;
     uniform float uFlash;
-    uniform float uSleep; // the color gone out of it, see src/wake.js
+    uniform float uSleep;
     uniform float uTime;
     ${hazeGLSL}
     ${noiseGLSL}
     float ridge(float a, float n, float seed) {
-      // Runs around the whole circle without a seam.
       vec2 p = vec2(cos(a), sin(a)) * n + seed;
       return noise2(p) * 0.6 + noise2(p * 2.3) * 0.28 + noise2(p * 5.1) * 0.12;
     }
@@ -40,7 +38,6 @@ const skyShader = {
       color = mix(color, mix(haze, vec3(0.36, 0.42, 0.48), smoothstep(0.0, 0.5, d.y)), uGrey * 0.85);
       color += ${glsl(LOOK.hazeSun)} * (pow(s, 7.0) * 0.32 + pow(s, 60.0) * 0.4);
       color = mix(color, vec3(1.0, 0.95, 0.8), smoothstep(0.9982, 0.9988, s));
-      // The rainbow stands over the hill.
       float arc = acos(clamp(dot(d, normalize(vec3(0.16, -0.12, -1.0))), -1.0, 1.0));
       float band = (arc - 0.55) / 0.075;
       vec3 bow = clamp(vec3(1.6 - abs(band - 1.0) * 3.2, 1.35 - abs(band - 0.55) * 3.4, 1.45 - abs(band - 0.12) * 3.4), 0.0, 1.0) + vec3(0.5, 0.0, 0.5) * smoothstep(0.12, 0.0, abs(band + 0.02));
@@ -55,7 +52,7 @@ const skyShader = {
       color = mix(color, mix(haze, ${glsl(LOOK.ridges[1])}, smoothstep(-0.02, h2, d.y) * 0.8), smoothstep(h2 + soft, h2 - soft, d.y));
       color = mix(color, mix(haze, ${glsl(LOOK.ridges[2])}, smoothstep(-0.03, h3, d.y) * 0.75), smoothstep(h3 + soft, h3 - soft, d.y));
       color = mix(haze, color, smoothstep(-0.01, 0.035, d.y));
-      if (uDusk > 0.0) { // a violet evening full of stars
+      if (uDusk > 0.0) {
         vec3 night = mix(vec3(0.42, 0.16, 0.42), vec3(0.015, 0.02, 0.10), smoothstep(0.0, 0.55, d.y));
         float land = smoothstep(max(h1, max(h2, h3)) + soft, max(h1, max(h2, h3)) - soft, d.y);
         vec3 far = mix(night, vec3(0.10, 0.08, 0.22), land);
@@ -74,18 +71,15 @@ const skyShader = {
     }`,
 };
 
-// ---- Ground colour, shared by the ground and the grass so they blend ----
-
 const landColorGLSL = `
 uniform float uOpen[${FIELDS.length + LANDS.length}];
-uniform float uBeds[${ROWS * ROWS}]; // of the first field, which is dug bed by bed
+uniform float uBeds[${ROWS * ROWS}];
 uniform float uSnow;
 ${heightGLSL}
 ${pathGLSL}
 ${noiseGLSL}
 ${farmGLSL}
 float pathAt(vec2 p) { return 1.0 - smoothstep(0.9, 1.5, pathDistance(p) + noise2(p * 1.3) * 0.7 - 0.35); }
-// How much a spot is dug, and how much it has gone wild.
 vec2 fieldAt(vec2 p) {
   vec2 found = vec2(0.0);
   ${FIELDS.map(([x, z], i) => (i ? '' : `{
@@ -109,7 +103,6 @@ vec2 fieldAt(vec2 p) {
 vec3 landColor(vec2 p) {
   float broad = noise2(p * 0.07) * 0.6 + noise2(p * 0.31) * 0.4;
   vec3 color = mix(${glsl(LOOK.meadow[0])}, ${glsl(LOOK.meadow[1])}, smoothstep(0.2, 0.8, broad));
-  // The neighbours' fields: a quilt that shows from above.
   float away = smoothstep(62.0, 80.0, length(p - vec2(3.0, -5.0)));
   if (away > 0.0) {
     vec2 bent = p + vec2(sin(p.y * 0.013) * 16.0, sin(p.x * 0.011) * 16.0);
@@ -130,10 +123,9 @@ vec3 landColor(vec2 p) {
   return mix(color, mix(${glsl(LOOK.soil[0])}, ${glsl(LOOK.soil[1])}, 0.35 + noise2(p * 1.7) * 0.65), field.x);
 }`;
 
-const LAWN = 46; // metres on a side; the grass wraps around the player
-const CELLS = 6; // patches along each side, so that those out of sight can be left out
+const LAWN = 46;
+const CELLS = 6;
 const CELL = LAWN / CELLS;
-// The land's colours are painted once into a map of this many metres, which the ground and the grass then read.
 const MAP = { x: 0, z: -12, size: 132, pixels: 2048 };
 const landMapGLSL = `
 uniform sampler2D uLand;
@@ -141,17 +133,14 @@ uniform sampler2D uLawn;
 vec2 mapAt(vec2 p) { return (p - vec2(${MAP.x.toFixed(1)}, ${MAP.z.toFixed(1)})) / ${MAP.size.toFixed(1)} + 0.5; }
 bool onMap(vec2 uv) { return uv.x > 0.002 && uv.y > 0.002 && uv.x < 0.998 && uv.y < 0.998; }`;
 const lawnGLSL = `
-// How tall the grass stands, and how trodden the spot is.
 vec2 lawnAt(vec2 at) {
   vec2 field = fieldAt(at);
   float path = pathAt(at);
   float size = (0.55 + noise2(at * 0.35) * 0.8) * (1.0 - path) * (1.0 - field.x) * (1.0 + field.y * 0.9) * (1.0 - farmAt(at).x * 0.8);
-  // Trodden down where the seed cart stands.
   size *= mix(0.12, 1.0, smoothstep(1.6, 3.0, distance(at, vec2(${CART.x.toFixed(1)}, ${CART.z.toFixed(1)}) + vec2(0.4, 0.7))));
   size *= mix(0.1, 1.0, smoothstep(0.7, 1.6, distance(at, vec2(${TREE.x.toFixed(1)}, ${TREE.z.toFixed(1)}))));
   return vec2(size, path);
 }
-// Snow settles in drifts, not on the paths or the dug soil.
 vec3 snowOn(vec3 color, vec2 p, float bare) {
   if (uSnow <= 0.0) return color;
   float drift = smoothstep(1.0 - uSnow, 1.35 - uSnow, noise2(p * 0.45) * 0.55 + noise2(p * 1.9) * 0.3 + 0.3);
@@ -163,16 +152,16 @@ const CLOUDS = 13;
 const DROPS = 1400;
 
 export class World {
-  beds = { value: Array(ROWS * ROWS).fill(0) }; // the same for each bed of the first field
-  open = { value: [...FIELDS, ...LANDS].map(() => 0) }; // 0 while a field is wild, 1 once cleared
-  free = { value: FARMS.map(() => 0) }; // 1 once a neighboring farm is home
-  turning = 1; // the windmill
-  grey = 0; // 1 in the rain
-  snow = 0; // 1 while it snows; lies on the ground
-  dusk = 0; // 1 under the falling stars
-  gold = 0; // 1 in the light above the clouds, see src/heaven.js
-  ground = 0; // how high the ground is that shadows fall on
-  flash = 0; // of lightning
+  beds = { value: Array(ROWS * ROWS).fill(0) };
+  open = { value: [...FIELDS, ...LANDS].map(() => 0) };
+  free = { value: FARMS.map(() => 0) };
+  turning = 1;
+  grey = 0;
+  snow = 0;
+  dusk = 0;
+  gold = 0;
+  ground = 0;
+  flash = 0;
   white = { value: 0 };
   land = { value: null };
   lawn = { value: null };
@@ -180,7 +169,7 @@ export class World {
   scatters = [];
   #frames = 0;
   bow = 0;
-  far = 420; // how far you can see
+  far = 420;
   #dummy = new THREE.Object3D();
   #time = 0;
   #sunColor = new THREE.Color();
@@ -189,7 +178,7 @@ export class World {
     this.scene = scene;
     this.renderer = renderer;
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 48, 24), gpu?.skyMaterial(skyShader.uniforms) ?? new THREE.ShaderMaterial(skyShader));
-    this.sky.renderOrder = 5; // last, so nothing hidden is coloured in
+    this.sky.renderOrder = 5;
     this.sky.frustumCulled = false;
     this.sunward = this.sky.material.uniforms.uSun.value;
     scene.fog = new THREE.Fog(tune.hazeColor, 60, 400);
@@ -265,7 +254,6 @@ export class World {
     this.painted = '';
   }
 
-  // Paints the map again once a field is cleared or a farm comes home; every few frames while it is still changing.
   #repaint() {
     const now = [...this.open.value, ...this.beds.value, ...this.free.value].map((v) => v.toFixed(2)).join();
     if (now === this.painted || (this.painted && this.#frames % 5)) return;
@@ -282,7 +270,6 @@ export class World {
 
   #ground() {
     const geometry = new THREE.PlaneGeometry(1100, 1100, 190, 190).rotateX(-Math.PI / 2);
-    // Finer in the middle, where the hill and the paths are.
     const { position } = geometry.attributes;
     for (let i = 0; i < position.count; i++) for (const get of ['X', 'Z']) {
       const v = position[`get${get}`](i) / 550;
@@ -316,7 +303,6 @@ export class World {
           diffuseColor.rgb = snowOn(land.rgb, vLand, max(path, dug));
           if (close > 0.0) diffuseColor.rgb *= 1.0 + (noise2(vLand * 3.1) * 0.6 + noise2(vLand * 9.0) * 0.4 - 0.5) * 0.3 * close;
           diffuseColor.rgb *= mix(1.0, 0.8 + furrow * 0.3, dug);
-          // Crumbs of soil close up.
           float bare = max(dug, path * 0.35);
           if (off < 18.0 && bare > 0.0) {
             float crumbs = noise2(vLand * 13.0) * 0.45 + noise2(mat2(0.8, 0.6, -0.6, 0.8) * vLand * 31.0) * 0.35 + noise2(mat2(0.6, 0.8, -0.8, 0.6) * vLand * 70.0) * 0.2;
@@ -344,7 +330,7 @@ export class World {
     put(mailbox(), MAILBOX, -0.5);
     this.stand = put(stand(), STAND, Math.PI / 2);
     this.stand.updateMatrixWorld();
-    this.stalls = [5.6, -5.6, 0].map((d) => ({ x: STAND.x + 1, z: STAND.z + d, r: 0 })); // in the way once they are built
+    this.stalls = [5.6, -5.6, 0].map((d) => ({ x: STAND.x + 1, z: STAND.z + d, r: 0 }));
     this.balloon = put(balloon(), HILL);
     this.valley = new Valley(this.scene, this.free.value);
     const board = document.createElement('canvas');
@@ -364,11 +350,11 @@ export class World {
 
     const rails = [];
     const run = (x, z, n, turn) => { for (let i = 0; i < n; i++) rails.push([x + Math.cos(turn) * i * 3, z - Math.sin(turn) * i * 3, turn]); };
-    run(-30, 24, 17, 0); // south
-    run(-30, 24, 19, Math.PI / 2); // west
-    run(-30, -33, 9, 0); // north, with a gap for the path
+    run(-30, 24, 17, 0);
+    run(-30, 24, 19, Math.PI / 2);
+    run(-30, -33, 9, 0);
     run(3, -33, 6, 0);
-    run(21, -9, 8, Math.PI / 2); // east, with gaps for the truck and the stand
+    run(21, -9, 8, Math.PI / 2);
     run(21, 24, 5, Math.PI / 2);
     this.scatters.push(new Scatter(this.scene, fence, new THREE.MeshLambertMaterial({ vertexColors: true }), rails.map(([x, z, turn]) => this.#place(x, height(x, z), z, turn, 1)), { shade: fence }));
 
@@ -388,7 +374,6 @@ export class World {
   }
 
   #growth(level) {
-    // Trees close by in full, further ones simpler.
     const near = [];
     const far = [];
     const add = (x, z, i, big = 1) => {
@@ -486,7 +471,6 @@ export class World {
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vGrass;')
         .replace('#include <color_fragment>', 'diffuseColor.rgb = vGrass;')
-        // Both sides of a blade take the light of the ground beneath it.
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);');
     };
     const position = new THREE.Float32BufferAttribute(blades, 3);
@@ -535,12 +519,10 @@ export class World {
     this.scene.add(this.drops);
   }
 
-  // `share` of the grass to draw.
   detail(share) { for (const { geometry } of this.patches) geometry.instanceCount = Math.round(this.each * share); }
 
   #mow(focus, eye) {
     this.patches.forEach((patch, i) => {
-      // Each patch jumps ahead as a whole once it falls behind the player.
       const wrap = (k, c) => { const at = k * CELL; return at + Math.round((c - CELL / 2 - at) / LAWN) * LAWN; };
       const { position } = patch;
       position.set(wrap(i % CELLS, focus.x), 0, wrap(Math.floor(i / CELLS), focus.z));
@@ -550,7 +532,6 @@ export class World {
     });
   }
 
-  // What the camera can see. Call it once the camera stands where it will be drawn from.
   look(camera) {
     camera.updateMatrixWorld();
     this.frustum.setFromProjectionMatrix(VIEW.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem);
@@ -568,14 +549,12 @@ export class World {
     this.mill.userData.spin.rotation.z += dt * (0.9 + this.grey * 2.4) * tune.wind * this.turning;
     this.centre.value.set(focus.x, focus.z);
     this.tall.value = tune.grass;
-    // Snow falls softly; rain only starts once the last flakes are gone.
     const snowing = this.snow > 0.05 && this.snowing;
     const amount = snowing ? Math.min(1, this.snow * 2) : Math.min(1, this.grey);
     this.drops.visible = amount > 0.05 && (snowing || this.raining);
     this.drops.material.uniforms.uSnow.value = Number(snowing);
     this.drops.material.uniforms.uEye.value.copy(camera.position);
     this.drops.material.uniforms.uAmount.value = amount;
-    // Step the shadow with the player in whole metres so its edges stay still.
     this.sun.target.position.set(Math.round(focus.x), this.ground, Math.round(focus.z));
     this.sun.position.copy(this.sunward).multiplyScalar(140).add(this.sun.target.position);
     for (let i = 0; i < CLOUDS; i++) {

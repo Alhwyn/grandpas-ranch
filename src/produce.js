@@ -1,5 +1,3 @@
-// Every crop and fruit: the plant, what it bears, and one of them picked.
-// They are modelled in Blender by art/crops.py and art/fruits.py; only the weeds are built here.
 import * as THREE from 'three';
 import { LOOK } from './look.js';
 import { part, sculpt, join, ball, each, wind, skinMaterial, shadowOnly } from './models.js';
@@ -9,7 +7,6 @@ import { CROPS } from './economy.js';
 const { PI, sin, cos, abs } = Math;
 const TURN = 2.39996;
 
-// A curved leaf that starts at the origin and reaches along +x.
 function blade(length, width, { rise = 0.6, droop = 1, fold = 0.25, rows = 7, notch = 0 } = {}) {
   const points = [];
   const index = [];
@@ -23,20 +20,17 @@ function blade(length, width, { rise = 0.6, droop = 1, fold = 0.25, rows = 7, no
   }
   const count = points.length / 3;
   const g = new THREE.BufferGeometry();
-  // Both faces, so a leaf never vanishes from behind.
   g.setAttribute('position', new THREE.Float32BufferAttribute([...points, ...points], 3));
   const back = [];
   for (let i = 0; i < index.length; i += 3) back.push(index[i] + count, index[i + 2] + count, index[i + 1] + count);
   g.setIndex([...index, ...back]);
   g.computeVertexNormals();
-  // Lit mostly from above, like the grass.
   const n = g.attributes.normal;
   for (let i = 0; i < n.count; i++) { const v = new THREE.Vector3(n.getX(i) * 0.5, abs(n.getY(i)) * 0.5 + 0.6, n.getZ(i) * 0.5).normalize(); n.setXYZ(i, v.x, v.y, v.z); }
   return g;
 }
 const leaf = (length, width, shape, color, at, turn) => part(blade(length, width, shape), color, { at, turn });
 
-// Leaves on short stems, all round.
 const tuft = (n, length, width, shape, color, spread = 0.1) => each(n, (i) => {
   const a = i * TURN;
   const s = 0.75 + (i * 7 % 10) / 28;
@@ -44,10 +38,8 @@ const tuft = (n, length, width, shape, color, spread = 0.1) => each(n, (i) => {
 });
 const stem = (r, h, color = LOOK.leaf, bend = 0) => part(sculpt(new THREE.CylinderGeometry(r * 0.7, r, h, 8, 8).translate(0, h / 2, 0), (p) => { p.x += sin(p.y * 2.2) * bend; }), color);
 
-// One of each, standing at the origin and about as big as life.
 export const items = Object.fromEntries(CROPS.map(({ id }) => [id, art[id]]));
 
-// Lighter ones, for the crates and for things in the air: [close by, further off].
 export const light = Object.fromEntries(CROPS.map(({ id }) => { const small = art[`${id}-small`] ? `${id}-small` : id; return [id, [art[small === id ? `${id}-far` : small] ?? art[id], art[`${small}-far`]]]; }));
 
 const bear = (item, list) => join(list.map(({ at, turn = [0, 0, 0], s = 1 }) => {
@@ -57,14 +49,12 @@ const bear = (item, list) => join(list.map(({ at, turn = [0, 0, 0], s = 1 }) => 
 }));
 const around = (n, r, y, more = {}) => Array.from({ length: n }, (_, i) => ({ at: [cos(i * TURN) * r, typeof y === 'function' ? y(i) : y, sin(i * TURN) * r], turn: [0, i * 2, 0], ...more }));
 
-// Hanging by the stem from the crown of a tree in art/fruits.py. `long` is how far the fruit reaches below it.
 const hanging = (n, long, s = 1, high = 1.18, wide = 0.56, deep = 0.5) => Array.from({ length: n }, (_, i) => {
   const h = 0.42 - 1.15 * ((i + 0.5) / n);
   const r = Math.sqrt(1 - h * h) * wide * 0.9;
   const a = i * TURN + 0.5;
   return { at: [cos(a) * r, high + h * deep - long * s, sin(a) * r], turn: [0, i * 2.1, 0], s, twig: { a, r, high, top: high + h * deep } };
 });
-// The twig that holds it: out of the middle of the crown, over, and down to the stem.
 const BARK = new THREE.Color('#6d7a34');
 function twig({ a, r, high, top }, sides) {
   const at = (k, y) => new THREE.Vector3(cos(a) * r * k, y, sin(a) * r * k);
@@ -79,15 +69,12 @@ function twig({ a, r, high, top }, sides) {
   return g;
 }
 
-// `tall` is where the fruit sits, for the sparkle and the pick.
-// Each comes as [near, far]: the far ones have about a quarter of the triangles.
-// `shares` names the crop whose plant it grows on.
 const grown = (id, tall, list, shares = id) => {
   const small = art[`${id}-small`] ? `${id}-small` : id;
   const tiny = art[`${small}-tiny`];
   const twigs = (sides) => list.flatMap((one) => (one.twig ? [twig(one.twig, sides)] : []));
   return { plant: [art[`${shares}-plant`], art[`${shares}-plant-far`]], fruit: [art[small], art[`${small}-far`]].map((g, i) => join(bear(g, list), twigs(i ? 3 : 5))), tall,
-    tiny: tiny && [art[`${shares}-plant-tiny`], bear(tiny, list)] }; // for the neighboring farms
+    tiny: tiny && [art[`${shares}-plant-tiny`], bear(tiny, list)] };
 };
 export const plants = {
   carrot: grown('carrot', 0.35, [{ at: [0, -0.23, 0], s: 1.25 }]),
@@ -118,7 +105,6 @@ export const plants = {
   pomegranate: grown('pomegranate', 1, hanging(8, 0.05, 1, 1.0), 'apple'),
 };
 
-// How a fruit lies in a basket: long ones on their side, round ones on their base. `thick` is half its height that way.
 const lying = {};
 function rest(id) {
   if (lying[id]) return lying[id];
@@ -126,13 +112,11 @@ function rest(id) {
   const out = [];
   const up = [];
   for (let i = 0; i < position.count; i++) { out.push(Math.hypot(position.getX(i), position.getZ(i))); up.push(position.getY(i)); }
-  // Without the odd leaf or stem that sticks out.
   const [round, low, high] = [[out, 0.85], [up, 0.05], [up, 0.9]].map(([list, k]) => list.sort((a, b) => a - b)[Math.floor(k * list.length)]);
   const flat = high - low > round * 2.3;
   return lying[id] = { flat, thick: flat ? round : (high - low) / 2, middle: (low + high) / 2 };
 }
 const leaning = new THREE.Vector3();
-// Puts fruit `i` down in a basket whose floor is at `at`, `dx`, `dz` from its middle, or in the hollows of the layer below.
 export function lay(dummy, id, size, i, [x, floor, z], [dx, dz], layer = 0) {
   const { flat, thick, middle } = rest(id);
   dummy.rotation.set(flat ? 1.42 + 0.12 * sin(i * 2.3) : 0.22 * sin(i * 2.3), (flat ? Math.atan2(-dx, -dz) + 0.5 * sin(i * 2.9) : i * 2.2), 0.14 * cos(i * 1.9), 'YXZ');
@@ -148,8 +132,6 @@ export const weed = join(
   each(4, (i) => [stem(0.012, 0.8 + i * 0.09, LOOK.weeds, 0.09), part(ball(0.05, 1), i % 2 ? '#e8d9b8' : '#c9a4dc', { at: [sin((0.8 + i * 0.09) * 2.2) * 0.09, 0.82 + i * 0.09, 0], scale: [1, 1.5, 1] })].map((g) => g.rotateY(i * TURN))),
 );
 
-// One material for everything that grows. Each instance carries `look` from economy.js: its luck (1 is gold, 2 is
-// rainbow) and four times the marks the weather left on it (1 wet, 2 chilled, 4 frozen, 8 shocked, 16 starlit).
 export function cropMaterial(sway) {
   const patch = (shader) => {
     shader.uniforms.uTime = wind;
@@ -166,7 +148,7 @@ export function cropMaterial(sway) {
         vec3 gold = mix(vec3(0.62, 0.24, 0.01), vec3(0.95, 0.5, 0.03), smoothstep(0.02, 0.6, bright));
         vec3 bow = 0.52 + 0.48 * cos(6.283 * (vSpot.y * 1.6 + vSpot.x * 0.9 + uTime * 0.35 + vec3(0.0, 0.33, 0.67)));
         float code = floor(max(vLuck, 0.0) + 0.5);
-        float green = clamp(-vLuck, 0.0, 1.0); // not ripe yet
+        float green = clamp(-vLuck, 0.0, 1.0);
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.16, 0.30, 0.04), vec3(0.50, 0.68, 0.22), smoothstep(0.02, 0.6, bright)), green * 0.85);
         float luckOf = mod(code, 4.0);
         float marks = floor(code / 4.0);
@@ -176,7 +158,6 @@ export function cropMaterial(sway) {
         if (marks > 0.5) {
           vec3 upward = inverseTransformDirection(normalize(vNormal), viewMatrix);
           float rough = noise3(vOwn * 38.0);
-          // The rarest shows strongest where several meet.
           if (iceOf > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb * vec3(0.55, 0.85, 1.0), vec3(0.10, 0.50, 0.92), 0.55 + 0.2 * rough);
           if (shockOf > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.72, 0.02), 0.62);
           if (starOf > 0.5) diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.04, 0.02, 0.30), vec3(0.40, 0.04, 0.50), noise3(vOwn * 14.0 + uTime * 0.12)), 0.78);
@@ -200,12 +181,12 @@ export function cropMaterial(sway) {
           outgoingLight += wetOf * vec3(0.9, 0.97, 1.0) * (pow(gleam, 60.0) * 0.9 + drops * pow(gleam, 6.0) * 0.4 + edge * 0.12);
           outgoingLight += frost * vec3(0.7, 0.85, 1.0) * step(0.93, noise3(vOwn * 130.0 + floor(uTime * 2.0) * 0.31)) * 0.8;
           outgoingLight += iceOf * vec3(0.45, 0.80, 1.0) * (edge * 0.30 + pow(gleam, 30.0) * 0.8);
-          if (shockOf > 0.5) { // sparks crawl over it
+          if (shockOf > 0.5) {
             float tick = floor(uTime * 11.0);
             float arc = smoothstep(0.05, 0.0, abs(noise3(vOwn * 19.0 + tick * 1.7) - 0.5)) * step(0.2, fract(sin(tick * 12.9) * 43.7)) + 0.7 * smoothstep(0.035, 0.0, abs(noise3(vOwn * 31.0 - floor(uTime * 7.0) * 2.3) - 0.5));
             outgoingLight += vec3(0.45, 0.80, 1.0) * arc * 1.8 + vec3(0.35, 0.70, 1.0) * edge * 0.7;
           }
-          if (starOf > 0.5) { // small stars, each blinking in its own time
+          if (starOf > 0.5) {
             vec3 cell = floor(vOwn * 46.0);
             float own = hash31(cell + 0.5);
             float star = step(0.90, own) * smoothstep(0.42, 0.05, length(fract(vOwn * 46.0) - 0.5)) * (0.35 + 0.65 * sin(uTime * 3.0 + own * 400.0));
@@ -217,7 +198,6 @@ export function cropMaterial(sway) {
   return skinMaterial({ patch, key: `crop-${sway}`, kind: { crop: { sway } }, side: sway ? THREE.DoubleSide : THREE.FrontSide });
 }
 
-// Room for `count` of one shape, each with its own luck.
 export function cropMesh(geometry, count, material) {
   const own = new THREE.BufferGeometry();
   own.setIndex(geometry.index);
@@ -230,7 +210,6 @@ export function cropMesh(geometry, count, material) {
   mesh.castShadow = mesh.receiveShadow = true;
   mesh.setLuck = (i, value) => own.attributes.luck.setX(i, value);
   shadowOnly(mesh);
-  // The first `n` are drawn, and all of them cast shadows.
   mesh.done = (n, all = n) => {
     mesh.shown = n;
     mesh.all = mesh.count = all;

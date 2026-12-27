@@ -1,15 +1,13 @@
-// The weather: what comes when, what it does to the crops, and the things that fall out of the sky.
 import * as THREE from 'three';
 import { MARKS, WEATHER, has, dusk } from './economy.js';
 import { FIELDS, FIELD, HILL, plotX, plotZ } from './place.js';
 
 const BOLTS = 3;
 const METEORS = 5;
-const FALL = 1.1; // seconds a meteor takes
+const FALL = 1.1;
 const any = (list) => list[Math.floor(Math.random() * list.length)];
 const glow = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, fog: false, toneMapped: false, depthWrite: false, blending: THREE.AdditiveBlending });
 
-// A jagged stroke from the clouds to the ground, with a few branches. One unit is a metre.
 function boltShape() {
   const points = [];
   const line = (from, to, wide, steps) => {
@@ -34,11 +32,10 @@ function boltShape() {
 export class Weather {
   kind = 'sun';
   left = 140;
-  #next = 0; // until the next bolt or meteor
+  #next = 0;
   #flash = 0;
   #spot = new THREE.Vector3();
 
-  // `on` hears: change(kind), struck(x, z), landed(x, z), marked(i, mark, before).
   constructor(scene, game, garden, world, on) {
     Object.assign(this, { game, garden, world, on });
     this.bolts = Array.from({ length: BOLTS }, () => {
@@ -53,7 +50,6 @@ export class Weather {
       return group;
     });
     const head = new THREE.IcosahedronGeometry(0.34, 2);
-    // A tail that fades out behind.
     const tail = new THREE.ConeGeometry(0.40, 15, 14, 8, true).translate(0, 7.5, 0);
     const { position } = tail.attributes;
     tail.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: position.count }, (_, i) => Array(3).fill((1 - position.getY(i) / 15) ** 2)).flat(), 3));
@@ -71,7 +67,6 @@ export class Weather {
 
   set(kind, left) { this.kind = kind; this.left = left; this.#next = 2.5; }
 
-  // What comes after what: a rainbow after rain, sun in between, and each kind shows itself once before it is up to chance.
   #turn() {
     const { game } = this;
     if (this.kind === 'rain' || this.kind === 'storm') { this.set('bow', WEATHER.bow.time); this.on.change('bow'); return; }
@@ -112,7 +107,6 @@ export class Weather {
     if (moved) world.relight();
   }
 
-  // Somewhere worth hitting: mostly a plant in the fields.
   #target() {
     const planted = [];
     for (const i of this.garden.in()) if (this.garden.plots[i].crop >= 0) planted.push(i);
@@ -124,7 +118,6 @@ export class Weather {
     return spot.set(x + (Math.random() - 0.5) * FIELD * 2, 0, z + (Math.random() - 0.5) * FIELD * 2);
   }
 
-  // Leaves a mark on a crop. One that was still growing is ripe at once.
   mark(i, mark) {
     const before = this.garden.plots[i].marks;
     if (this.garden.mark(i, mark)) this.on.marked(i, mark, before);
@@ -145,7 +138,7 @@ export class Weather {
     const meteor = this.meteors.find((m) => m.time < 0);
     if (!meteor) return;
     this.#place(i, meteor.to = new THREE.Vector3());
-    const a = -1.9 + (Math.random() - 0.5) * 0.7; // out of the north, over the hill
+    const a = -1.9 + (Math.random() - 0.5) * 0.7;
     meteor.from = meteor.to.clone().add(new THREE.Vector3(Math.cos(a) * 34, 44, Math.sin(a) * 34));
     meteor.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), meteor.from.clone().sub(meteor.to).normalize());
     meteor.plot = i;

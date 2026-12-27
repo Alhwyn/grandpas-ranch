@@ -31,14 +31,11 @@ def tube(points, radii, sides, flat=1.0):
     return loft(rings)
 
 
-# ---- Pumpkin ----
-
 RIBS = 11
 
 
 def pumpkin():
     rng = np.random.default_rng(4)
-    # Ribs of uneven width, each with its own fullness.
     edges = np.cumsum(np.concatenate([[0], rng.uniform(0.8, 1.25, RIBS)]))
     edges = edges / edges[-1] * TAU
     full = rng.uniform(-0.035, 0.05, RIBS)
@@ -51,7 +48,6 @@ def pumpkin():
         for r in range(RIBS):
             for k in range(per):
                 u = k / per
-                # Points crowd towards the creases, where the shape turns fastest.
                 u = u - 0.09 * math.sin(u * TAU)
                 angle = edges[r] + (edges[r + 1] - edges[r]) * u
                 bulge = (math.sin(u * math.pi) ** 0.62) * (1 + full[r]) if 0 < u < 1 else 0
@@ -59,7 +55,6 @@ def pumpkin():
                 crease = 0.80 + 0.20 * bulge
                 lean = 1 + 0.035 * math.cos(angle - 0.7) + 0.02 * math.cos(2 * angle + 1)
                 x = body * crease * lean * 0.335
-                # Shoulders rise above the stem, the bottom tucks in.
                 y = math.copysign(abs(math.cos(a)) ** 0.9, math.cos(a)) * 0.232
                 y -= 0.115 * math.exp(-(x / 0.082) ** 2) * (1 if a < math.pi / 2 else -0.7)
                 y *= 0.93 + 0.07 * bulge
@@ -80,12 +75,10 @@ def pumpkin():
         ridge = math.sin(max(0, min(1, u)) * math.pi) ** 0.8
         c = mix(deep, bright, 0.25 + 0.75 * ridge)
         c = mix(c, sunny, step(0.55, 1, ridge) * step(0.1, 0.42, p[1]) * 0.6)
-        # Paler flecks drawn out from top to bottom.
         streak = wobble((math.cos(angle) * 3, p[1] * 0.5, math.sin(angle) * 3), 9, 2)
         c = c * (1 + streak * 0.14)
         rim = math.hypot(p[0], p[2])
         c = mix(c, green, step(0.10, 0.045, rim) * step(0.2, 0.3, p[1]) * 0.75)
-        # Where it has lain on the soil.
         return mix(c, linear('#e8b765'), step(0.05, -0.01, p[1] + wobble(p, 9, 5) * 0.03) * 0.5)
     paint(body, color)
     paint_skin(body, 0.8, 0.45, 0.1)
@@ -108,7 +101,6 @@ def pumpkin_stem():
             drop = 0.022 * math.exp(-t / 0.1) * math.cos(a * 5 - t * 5.5)
             ring.append((math.cos(a) * r + bend, y - drop - 0.32 * bend * math.cos(a) * r / 0.04, math.sin(a) * r + bend * 0.3))
         rings.append(ring)
-    # A dry, dished cut at the top.
     middle = np.mean(rings[-1], axis=0)
     for s, d in ((0.72, 0.0), (0.3, 0.008)):
         rings.append([tuple(middle + (np.array(p) - middle) * s - np.array([0, d, 0])) for p in rings[rows]])
@@ -156,7 +148,6 @@ def pumpkin_leaf(size, at, turn, seed, tilt=0.0, cut=0.42, tones=('#2f6b1f', '#3
         x, y = x * ct + y * st, -x * st + y * ct
         placed.append((at[0] + x * c + z * s, at[1] + y, at[2] - x * s + z * c))
     leaf = make('leaf', placed, faces)
-    # A leaf has no inside, so point it at the sky, then give it a back.
     if sum(p.normal.y * p.area for p in leaf.data.polygons) < 0:
         leaf.data.flip_normals()
     tone = 0.5 + 0.5 * math.sin(seed * 2.4)
@@ -176,7 +167,6 @@ def pumpkin_leaf(size, at, turn, seed, tilt=0.0, cut=0.42, tones=('#2f6b1f', '#3
 
 def stalk(points, thick, tip, seed=0, sides=7):
     line = np.array(points, float)
-    # Smooths a few points into a line.
     t = np.linspace(0, len(line) - 1, (len(line) - 1) * 6 + 1)
     smooth = []
     for v in t:
@@ -215,8 +205,6 @@ def pumpkin_vine(**look):
     things += [curl((0.40, 0.09, 0.40), 0.9, 1), curl((-0.20, 0.06, 0.63), 1.9, 2), curl((0.72, 0.05, 0.16), 0.1, 3)]
     return things
 
-
-# ---- Soil ----
 
 def bed():
     """A mound of freshly turned soil, crumbly, with clods half sunk in it."""
@@ -260,8 +248,6 @@ def bed():
     return things
 
 
-# ---- Pieces the other crops share ----
-
 def round_thing(rows, sides, point, color, gloss, grain=0.0, thin=0.0):
     """A closed shape from `point(t, angle)`, t running from the top (0) to the bottom (1)."""
     rings = [[tuple(point(j / rows, k / sides * TAU)) for k in range(sides)] for j in range(rows + 1)]
@@ -283,7 +269,6 @@ def blade(length, width, at=(0, 0, 0), heading=0.0, rise=0.6, droop=1.0, fold=0.
     ch, sh, cr, sr = math.cos(heading), math.sin(heading), math.cos(roll), math.sin(roll)
     for i in range(rows + 1):
         t = i / rows
-        # `full` is where along its length it is widest.
         w = width * (math.sin(math.pi * t ** (math.log(0.5) / math.log(full))) ** 0.8 if 0 < t < 1 else 0.04 * (1 - t))
         w *= 1 + teeth * (1 if i % 2 else -1)
         x, y = length * t * (1 - 0.12 * t), length * (rise * t - droop * t * t * 0.7)
@@ -329,8 +314,6 @@ def shoot(points, thick, tip, tones=('#4f7d28', '#96bb52'), sides=6, gloss=0.3, 
 
 GOLDEN = 2.39996
 
-
-# ---- Carrot ----
 
 def frond(length, at, heading, rise, droop, pairs, size, seed):
     """A feathery leaf: a stem with small cut leaflets down both sides."""
@@ -384,8 +367,6 @@ def carrot_plant():
     return things
 
 
-# ---- Strawberry ----
-
 def strawberry(small):
     rows, sides, count = (10, 14, 22) if small else (30, 40, 70)
     def base(t, a):
@@ -421,12 +402,10 @@ def strawberry_plant():
         a, reach, high = i * GOLDEN, 0.20 + 0.035 * (i % 4), 0.36 - 0.05 * (i % 4)
         end = (math.cos(a) * reach, high, -math.sin(a) * reach)
         things.append(shoot([(math.cos(a) * 0.03, 0.03, -math.sin(a) * 0.03), (end[0] * 0.55, high * 0.7, end[2] * 0.55), end], 0.009, 0.006, ('#8a6a3a', '#92b955'), 5))
-        for k in (-1, 0, 1):  # leaves in threes
+        for k in (-1, 0, 1):
             things.append(blade(0.21 if k == 0 else 0.185, 0.085, end, a + k * 1.25, 0.22, 0.75, 0.25, 9, 4, 0.55, 0.10, tones=('#276a24', '#63ab38', '#b2d67a'), seed=i + k, gloss=0.45))
     return things
 
-
-# ---- Corn ----
 
 def corn(small):
     lines, kernels = 14, 21
@@ -465,18 +444,16 @@ def corn(small):
 def corn_plant():
     points = [(0.0, 0.0, 0.0), (0.012, 0.5, 0.0), (-0.008, 1.05, 0.008), (0.012, 1.72, 0.0)]
     things = [shoot(points, 0.038, 0.017, ('#5a8a2e', '#a4c65a'), 9)]
-    for i in range(6):  # joints
+    for i in range(6):
         things.append(dot((0.004, 0.16 + i * 0.25, 0.0), 0.040 - i * 0.003, '#8db04a', 0.35, 9, (1, 0.35, 1)))
     for i in range(10):
         a = i * 2.75
         things.append(blade(0.82 - 0.035 * i, 0.062, (0, 0.18 + i * 0.145, 0), a, 1.1, 1.65, 0.45, 13, 4, 0.34, wave=0.22, veins=1, tones=('#3f8426', '#86c145', '#d2e69a'), seed=i))
-    for i in range(9):  # the tassel
+    for i in range(9):
         a = i * GOLDEN
         things.append(shoot([(0.012, 1.68, 0), (0.012 + math.cos(a) * 0.05, 1.86, math.sin(a) * 0.05), (0.012 + math.cos(a) * 0.15, 1.95 - 0.03 * (i % 3), math.sin(a) * 0.15)], 0.008, 0.005, ('#c79a3c', '#eccf7a'), 4))
     return things
 
-
-# ---- Tomato ----
 
 def tomato(small):
     def point(t, a):
@@ -501,7 +478,7 @@ def tomato(small):
 def tomato_plant():
     things = [shoot([(0.05, -0.02, 0), (0.05, 0.7, 0), (0.05, 1.42, 0)], 0.017, 0.015, ('#a97a42', '#d9b071'), 8, 0.3, 0.8),
               shoot([(0, 0, 0), (0.03, 0.35, 0.035), (0.055, 0.7, -0.03), (0.03, 1.0, 0.035), (0.04, 1.26, 0.0)], 0.022, 0.009, sides=7)]
-    for y in (0.42, 0.88):  # tied with string
+    for y in (0.42, 0.88):
         things.append(finish(make('string', *tube([(0.045 + math.cos(k / 12 * TAU) * 0.034, y, math.sin(k / 12 * TAU) * 0.036) for k in range(13)], [0.005] * 13, 4)), '#e6d3a4', 0.1))
     for i in range(14):
         a, y = i * GOLDEN, 0.18 + i * 0.082
@@ -516,8 +493,6 @@ def tomato_plant():
     return things
 
 
-# ---- Sunflower ----
-
 def sunflower(small):
     def disk(t, a):
         r = 0.150 * min(1, t * 1.9)
@@ -526,7 +501,7 @@ def sunflower(small):
         return (math.cos(a) * max(r, 0.002), y, math.sin(a) * max(r, 0.002))
     things = [round_thing(12, 28, disk, lambda p, n: linear('#4a7a2a') if n[1] < 0.1 else mix(linear('#6b3a14'), linear('#2a140c'), step(0.03, 0.13, math.hypot(p[0], p[2]))), 0.3, 0.4)]
     count = 90 if small else 230
-    for i in range(count):  # seeds in the spiral that sunflowers use
+    for i in range(count):
         r = 0.143 * math.sqrt((i + 0.5) / count)
         a = i * GOLDEN
         y = 0.062 + 0.040 * (1 - (r / 0.150) ** 2) - 0.022 * math.exp(-(r / 0.05) ** 2)
@@ -555,8 +530,6 @@ def sunflower_plant():
     return things
 
 
-# ---- Watermelon ----
-
 def watermelon(small):
     def point(t, a):
         q = t * math.pi
@@ -577,8 +550,6 @@ def watermelon(small):
     things.append(shoot([(0.335, 0.252, 0), (0.372, 0.27, 0.0), (0.40, 0.315, 0.015), (0.38, 0.35, 0.04)], 0.018, 0.010, ('#6f8a35', '#a3b860'), 7))
     return things
 
-
-# ---- Cloudberry ----
 
 def cloudberry(small):
     things = []
@@ -614,7 +585,6 @@ def save(name, build, reach=0.12, floor=None, strength=0.85):
         return
     things = build()
     shade(things, reach, floor, strength)
-    # What stands in a field also gets a light version for further off.
     write(OUT, name, things, 0.45 if name in ('grapes-plant', 'papaya-plant') else 0.22 if name.endswith('-plant') else 0.3 if name.endswith('-small') or name == 'pumpkin' else None)
 
 

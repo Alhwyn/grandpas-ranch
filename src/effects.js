@@ -4,11 +4,9 @@ const dummy = new THREE.Object3D();
 const white = new THREE.Color('#fff');
 const WATER = new THREE.Color('#cfeef8');
 
-// Small pieces that fly off: soil, leaves, water and dust.
 export class Bits {
   #next = 0;
 
-  // `shape` is one piece; soft pieces swell as they fade, hard ones shrink.
   constructor(scene, count, shape, soft = false) {
     this.soft = soft;
     this.bits = Array.from({ length: count }, () => ({ life: 0, span: 1, size: 0, float: 0, position: new THREE.Vector3(), velocity: new THREE.Vector3() }));
@@ -32,7 +30,6 @@ export class Bits {
     this.mesh.instanceColor.needsUpdate = true;
   }
 
-  // One drop of a jet that is thrown out along (dx, dz) and rains down along the way.
   spray(x, y, z, dx, dz, color = WATER) {
     for (let k = 0; k < 2; k++) {
       const slot = this.#next++ % this.bits.length;
@@ -48,7 +45,6 @@ export class Bits {
     this.mesh.instanceColor.needsUpdate = true;
   }
 
-  // One drop poured from a can, thrown a little along (dx, dz).
   fall(x, y, z, dx, dz, color = WATER) {
     const slot = this.#next++ % this.bits.length;
     const bit = this.bits[slot];
@@ -61,7 +57,6 @@ export class Bits {
     this.mesh.instanceColor.needsUpdate = true;
   }
 
-  // One drop from `from` that lands on (x, y, z) after `time` seconds.
   pour(from, x, y, z, time) {
     const slot = this.#next++ % this.bits.length;
     const bit = this.bits[slot];
@@ -91,7 +86,6 @@ export class Bits {
   }
 }
 
-// Produce and coins that hop up and fly somewhere: to the basket, the stand or the truck.
 export class Pickups {
   #items = [];
 
@@ -107,7 +101,6 @@ export class Pickups {
     });
   }
 
-  // `to` may be a moving point, such as the camera.
   add(kind, from, to, { delay = 0, size = 1, high = 1.3, arrive } = {}) {
     if (this.#items.length >= this.limit) { arrive?.(); return; }
     this.#items.push({ kind, time: -delay, from: from.clone(), to, size, high, arrive, side: (Math.random() - 0.5) * 1.6 });

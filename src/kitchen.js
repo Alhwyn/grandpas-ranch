@@ -1,5 +1,3 @@
-// Cooking at the factory: three things from your basket and crates go into the copper pot, the dish rides
-// out on the belt, and a drone flies it to the table at the stand.
 import * as THREE from 'three';
 import { STAND } from './place.js';
 import { art } from './art.js';
@@ -9,18 +7,16 @@ import { BELT, KETTLE, fromBarn } from './barn.js';
 import { DISHES, POT, brew, fill, has, worth } from './economy.js';
 
 const { PI, sin, cos, min, max, hypot, atan2 } = Math;
-const COOK = 15; // seconds in the pot
-const HOP = 0.8; // seconds from the pot to the belt
+const COOK = 15;
+const HOP = 0.8;
 const BELT_SPEED = 0.75;
-const FAST = 11; // metres a second, for the drone
+const FAST = 11;
 const SIZE = 1.3;
-const TABLE = { x: 0, z: 1.85 }; // in the stand's own directions
-// Where dishes stand on the table: x, y, z from its middle.
+const TABLE = { x: 0, z: 1.85 };
 const PLACES = [...Array.from({ length: 6 }, (_, i) => [cos(i * PI / 3 + 0.5) * 0.47, 0.80, sin(i * PI / 3 + 0.5) * 0.47]), [-0.15, 1.13, 0.02], [0.15, 1.13, -0.02]];
 export const ROOMY = PLACES.length;
 const at = new THREE.Vector3();
 
-// The look of one dish, with the colour of what went in.
 export const dishModel = ({ id, tint }) => {
   const plain = `dish-${id}`;
   const make = (end) => (art[`${plain}-in`] ? dressed([[plain], [`${plain}-in`, tint ?? '#ffffff']], end) : art[plain + end]);
@@ -30,12 +26,11 @@ export const dishModel = ({ id, tint }) => {
 };
 
 export class Kitchen {
-  cooking = 0; // seconds the front dish has been in the pot
-  moving = []; // on the belt or under the drone
+  cooking = 0;
+  moving = [];
   #time = 0;
   #shown = [];
 
-  // `on`: steam(point), done(dish), landed(dish).
   constructor(scene, game, stand, on) {
     Object.assign(this, { scene, game, on });
     this.table = sculpture(art['dish-table'], art['dish-table-far'], 14);
@@ -60,12 +55,10 @@ export class Kitchen {
 
   get open() { return this.game.barn > 1; }
 
-  // Puts a dish in the pot. `items` have been taken from the crates already.
   cook(id, items) {
     this.game.pot.push(brew(this.game, id, items));
   }
 
-  // What the cook would make next: the best of the dishes you have made before, leaving something in the crates.
   best(stock) {
     const spare = stock.flatMap((list) => { const sorted = [...list].sort((a, b) => worth(b) - worth(a)); return sorted.slice(0, max(list.filter((item) => item.luck).length, list.length - 5)); });
     let top = null;
@@ -88,7 +81,6 @@ export class Kitchen {
     this.draw();
   }
 
-  // The dishes on the table.
   draw() {
     this.game.dishes.slice(0, ROOMY).forEach((dish, i) => {
       if (this.#shown[i]?.dish === dish) return;
@@ -117,7 +109,6 @@ export class Kitchen {
     }
     this.slats.instanceMatrix.needsUpdate = true;
 
-    // The pot holds the first of game.pot that is not on its way yet.
     const waiting = pot.length - this.moving.length;
     if (waiting > 0 && this.moving.length < 4) {
       this.cooking += dt;
@@ -168,7 +159,7 @@ export class Kitchen {
     const dx = goal.x - drone.position.x;
     const dz = goal.z - drone.position.z;
     const flat = hypot(dx, dz);
-    low = goal.y + min(2.6, flat * 0.5); // high on the way, down at the end
+    low = goal.y + min(2.6, flat * 0.5);
     const speed = min(FAST, 0.6 + flat * 2.2);
     const step = min(flat, speed * dt);
     if (flat > 0.001) { drone.position.x += dx / flat * step; drone.position.z += dz / flat * step; }
@@ -197,7 +188,7 @@ export class Kitchen {
     }
   }
 
-  get left() { return POT - (this.game.pot.length - this.moving.length); } // room in the queue
+  get left() { return POT - (this.game.pot.length - this.moving.length); }
   get auto() { return has(this.game, 'pepper'); }
 }
 const to = new THREE.Vector3();

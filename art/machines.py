@@ -59,23 +59,19 @@ def words(text, size, at, color, depth=0.02):
     return finish(thing, color, 0.5)
 
 
-# ---- The tractor ----
-
 def wheel(r, wide, lugs, rim):
     """A tractor wheel standing in the y-z plane, centred at the origin."""
     inner = r * 0.64
     profile = [(inner, -0.40), (inner + 0.02, -0.50), (r * 0.80, -0.54), (r * 0.925, -0.48), (r * 0.955, -0.30), (r * 0.965, 0), (r * 0.955, 0.30), (r * 0.925, 0.48), (r * 0.80, 0.54), (inner + 0.02, 0.50), (inner, 0.40)]
     rubber = lambda p, n: linear('#34302e') * (0.85 + 0.35 * wobble(p, 12, 1)) + linear('#8a6a48') * 0.22 * step(0.90, 1.0, math.hypot(p[0], p[2]) / r) * max(0, wobble(p, 7, 5) + 0.4)
-    # A closed ring, open in the middle for the rim.
     around = [[(math.cos(k / 44 * TAU) * q, y * wide, math.sin(k / 44 * TAU) * q) for k in range(44)] for q, y in profile + profile[:1]]
     things = [finish(make('tyre', *loft(around, False)), rubber, 0.18, 0.4)]
-    for i in range(lugs):  # the chevron tread
+    for i in range(lugs):
         for s in (-1, 1):
             a = (i + (0.5 if s > 0 else 0)) / lugs * TAU
             bar = slab((wide * 0.60, r * 0.095, r * 0.085), (0, 0, 0), rubber, 0.15, 0.008, cuts=(2, 1, 1), grain=0.4)
             bar.data.transform(Matrix.Rotation(s * 0.55, 4, 'Y'))
             bar.data.transform(Matrix.Translation((s * wide * 0.25, r * 0.965, 0)))
-            # Bars are made for an axle along x; the lathe's axle is y.
             bar.data.transform(Matrix.Rotation(a, 4, 'X'))
             bar.data.transform(Matrix.Rotation(math.pi / 2, 4, 'Z'))
             things.append(bar)
@@ -108,28 +104,23 @@ def tractor():
         things.append(slab((0.016, 0.39, 0.025), (-0.176 + i * 0.044, 1.10, 1.505), worn(CREAM, i), 0.7, 0.005, cuts=(1, 3, 1)))
     things.append(slab((0.032, 0.42, 0.04), (0, 1.10, 1.512), worn(GOLD), 0.8, 0.01, cuts=(1, 3, 1)))
     for s in (-1, 1):
-        # Louvres and a painted stripe down the side of the hood.
         for i in range(7):
             things.append(slab((0.016, 0.17, 0.030), (s * 0.336, 1.07, 0.50 + i * 0.075), worn('#8f2014', i), 0.6, 0.006, turn=s * 0.35))
         things.append(slab((0.012, 0.045, 1.02), (s * 0.338, 1.235, 0.72), worn(CREAM, 3), 0.8, 0.005, cuts=(1, 1, 5)))
-        # Lamps on brackets.
         things.append(wire([(s * 0.30, 1.22, 1.28), (s * 0.42, 1.24, 1.30), (s * 0.44, 1.28, 1.32)], 0.018, DARK, 0.4))
         lamp = [lathe([(0.001, -0.10), (0.055, -0.085), (0.085, -0.03), (0.095, 0.03), (0.100, 0.045), (0.090, 0.050), (0.084, 0.042)], 22, worn(RED, 7), 0.85), lathe([(0.086, 0.036), (0.06, 0.056), (0.001, 0.066)], 22, '#fff3c0', 1.0)]
         things += place(lamp, (s * 0.44, 1.34, 1.32), (math.pi / 2, 0, 0))
         things.append(fender(s))
         things.append(slab((0.34, 0.035, 0.62), (s * 0.34, 0.66, -0.02), grained('#6a6562', 3, 2), 0.3, 0.01, cuts=(2, 1, 3), grain=0.5))
         things.append(wire([(s * 0.35, 0.66, 0.28), (s * 0.44, 0.45, 0.30), (s * 0.44, 0.44, 0.10), (s * 0.35, 0.64, 0.08)], 0.014, DARK, 0.4))
-        # The front axle and its arms.
         things.append(wire([(0, 0.62, 1.15), (s * 0.30, 0.58, 1.15), (s * 0.46, 0.45, 1.15), (s * 0.58, 0.42, 1.15)], [0.06, 0.05, 0.045, 0.04], worn('#4a4644', 5), 0.4, 10))
         things.append(wire([(s * 0.10, 0.70, 0.50), (s * 0.44, 0.47, 1.10)], 0.02, worn('#4a4644', 6), 0.4))
         things.append(lathe([(0.10, 0), (0.10, 0.42)], 14, worn('#4a4644', 8), 0.4, (0, 0, 0)))
         place(things[-1:], (0, 0.74, -0.72), (0, 0, -s * math.pi / 2))
-    # Chimney with a flap, air cleaner, radiator cap.
     things.append(lathe([(0.030, 1.38), (0.030, 1.48), (0.055, 1.50), (0.055, 1.82), (0.030, 1.85), (0.030, 2.12), (0.038, 2.13), (0.034, 2.14), (0.022, 2.135), (0.022, 2.05), (0.001, 2.05)], 18, lambda p, n: mix(linear('#8f8a84'), linear('#4a3a30'), step(1.7, 2.1, p[1]) * 0.7 + 0.2 * wobble(p, 18, 1)), 0.6, (0.17, 0, 0.86)))
     things += place([lathe([(0.001, 0), (0.042, 0), (0.042, 0.010), (0.001, 0.014)], 16, '#6a625c', 0.6)], (0.145, 2.155, 0.86), (0, 0, 0.55))
     things.append(lathe([(0.045, 1.36), (0.045, 1.52), (0.075, 1.53), (0.080, 1.60), (0.055, 1.645), (0.001, 1.655)], 18, worn(GOLD, 5), 0.8, (-0.17, 0, 0.62)))
     things.append(lathe([(0.030, 1.42), (0.036, 1.49), (0.030, 1.51), (0.001, 1.515)], 14, STEEL, 0.9, (0, 0, 1.28)))
-    # Where the driver sits: dash, wheel, levers and a dished steel seat on a spring.
     things.append(finish(surface('dash', brick((0, 1.12, -0.03), (0.27, 0.22, 0.09), 0.06), (-0.35, 0.85, -0.18), (0.35, 1.4, 0.12), 0.022, 1400), worn(RED, 9), 0.85))
     for x, r in ((-0.12, 0.055), (0.03, 0.045), (0.14, 0.035)):
         things += place([lathe([(r, 0), (r, 0.014), (r * 0.86, 0.018), (r * 0.8, 0.010), (0.001, 0.010)], 18, lambda p, n, r=r: linear(CREAM) if math.hypot(p[0], p[2]) < r * 0.82 else linear(STEEL), 0.8)], (x, 1.20, -0.118), (-math.pi / 2, 0, 0))
@@ -144,7 +135,6 @@ def tractor():
     seat = carve(0.03, seat, egg((0, 1.115, -0.58), (0.22, 0.095, 0.20)))
     things.append(finish(surface('seat', seat, (-0.3, 0.9, -0.92), (0.3, 1.36, -0.36), 0.018, 2600), worn(GOLD, 6), 0.7))
     things.append(wire([(math.cos(k / 8 * TAU) * 0.055, 0.76 + k * 0.0045, -0.62 + math.sin(k / 8 * TAU) * 0.055) for k in range(48)], 0.012, STEEL, 0.7, 6))
-    # A seed drill behind: a wooden hopper with four chutes.
     things.append(slab((1.62, 0.07, 0.07), (0, 0.55, -1.42), worn('#4a4644', 1), 0.4, 0.015, cuts=(5, 1, 1)))
     things += [wire([(s * 0.12, 0.70, -0.95), (s * 0.30, 0.56, -1.42)], 0.028, worn('#4a4644', 2), 0.4) for s in (-1, 1)]
     for k, (z, lean) in enumerate(((-1.28, -0.22), (-1.68, 0.22))):
@@ -193,8 +183,6 @@ def header():
     return things
 
 
-# ---- The sprinkler ----
-
 BRASS = lambda p, n: mix(linear('#a8741c'), linear('#f0c35a'), 0.55 + 0.45 * wobble(p, 16, 1))
 
 
@@ -220,8 +208,6 @@ def sprinkler_head():
     things.append(wire([(0.02, 0.115, 0.0), (-0.06, 0.115, -0.05), (-0.085, 0.115, -0.10)], [0.010, 0.012, 0.024], worn(RED, 2), 0.8, 8))
     return things
 
-
-# ---- The seed cart ----
 
 def spoked(r, at, s):
     x, y, z = at
@@ -260,7 +246,7 @@ def awning(wide, deep, y, z, stripes, colors, drop=0.30):
     for i in range(stripes):
         x0 = -wide / 2 + i * w
         rings = []
-        for j in range(12):  # down the slope, then a scalloped hem
+        for j in range(12):
             t = j / 8
             row = []
             for k in range(7):
@@ -278,13 +264,12 @@ def awning(wide, deep, y, z, stripes, colors, drop=0.30):
     return things
 
 
-SHELVES = [(0.98, 0.30), (1.24, -0.02), (1.50, -0.34)]  # height, z
+SHELVES = [(0.98, 0.30), (1.24, -0.02), (1.50, -0.34)]
 
 
 def cart():
     things = spoked(0.50, (0.98, 0.52, -0.12), 1) + spoked(0.50, (-0.98, 0.52, -0.12), -1)
     things.append(wire([(-1.0, 0.52, -0.12), (1.0, 0.52, -0.12)], 0.030, '#55504c', 0.5, 8))
-    # The box: painted planks between corner posts.
     for i in range(9):
         x = -0.72 + i * 0.18
         things.append(slab((0.172, 0.50, 0.035), (x, 0.70, 0.50), grained(TEAL if i % 2 else '#5fa9a6', i, 1), 0.45, 0.008, cuts=(2, 4, 1), grain=0.4))
@@ -306,11 +291,9 @@ def cart():
         for i in range(3):
             things += basket((-0.51 + i * 0.51, y + 0.018, z), 0.40, 0.29, 0.11, ('#c98f4e', '#b97c3e', '#d6a262')[i])
     things += awning(2.02, 1.42, 2.44, -0.68, 9, (GOLD, CREAM), 0.36)
-    # The sign over the front.
     things.append(slab((1.30, 0.36, 0.05), (0, 2.42, 0.66), grained('#6a3d22', 3), 0.4, 0.02, cuts=(8, 3, 1), grain=0.5))
     things.append(words('SEEDS', 0.31, (0, 2.415, 0.695), '#ffe9b0'))
     things += [wire([(s * 0.52, 2.26, 0.66), (s * 0.52, 2.12, 0.60), (s * 0.60, 2.02, 0.52)], 0.012, DARK, 0.4) for s in (-1, 1)]
-    # Seed packets pegged along a string.
     line = [(-0.78 + 1.56 * t, 2.02 - 0.09 * math.sin(t * math.pi), 0.55) for t in np.linspace(0, 1, 15)]
     things.append(wire(line, 0.005, CREAM, 0.2, 5))
     for i, tone in enumerate(('#e9563a', '#f4c430', '#6f9a3c', '#8a4a9a', '#f08a2a', '#4f7fc0')):
@@ -319,7 +302,6 @@ def cart():
         lean = 0.10 * math.sin(i * 2.3)
         packet = [slab((0.130, 0.175, 0.012), (0, -0.095, 0), CREAM, 0.5, 0.003), slab((0.106, 0.095, 0.016), (0, -0.105, 0), tone, 0.6, 0.003), dot((0, -0.105, 0.009), 0.028, '#fff6d8', 0.5, 10, (1, 1.2, 0.3)), slab((0.018, 0.045, 0.024), (0, 0.0, 0.002), WOOD, 0.3, 0.004)]
         things += place(packet, (x, y, 0.556), (0.05, lean, lean))
-    # A lantern at one corner, sacks of seed and a potted seedling by the wheels.
     things.append(wire([(0.80, 2.02, 0.55), (0.96, 2.06, 0.62), (1.02, 2.00, 0.66)], 0.010, DARK, 0.5))
     things.append(lathe([(0.001, 1.99), (0.030, 1.97), (0.065, 1.93), (0.068, 1.92), (0.050, 1.915), (0.050, 1.80), (0.068, 1.795), (0.068, 1.775), (0.001, 1.77)], 14, lambda p, n: linear('#ffd98a') if 1.80 < p[1] < 1.915 else linear('#3a3230'), 0.7, (1.02, 0, 0.66)))
     for i, (x, z, r, seeds) in enumerate(((-1.12, 0.62, 0.21, '#e8c070'), (-0.80, 0.92, 0.17, '#5a3a24'))):
@@ -334,8 +316,6 @@ def cart():
         things.append(blade(0.24 - 0.008 * i, 0.055, (1.16 + math.cos(a) * 0.02, 0.18 + 0.030 * i, 0.62 - math.sin(a) * 0.02), a, 0.9, 1.1, 0.3, 7, 4, 0.5, seed=i))
     return things
 
-
-# ---- The fruit table at the end of the stand ----
 
 TABLE = [(0.62, 0.50), (0.90, 0.10), (1.18, -0.30)]
 

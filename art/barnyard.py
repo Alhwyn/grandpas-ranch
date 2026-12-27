@@ -78,7 +78,6 @@ def horse():
         x, y, z = abs(p[0]), p[1], p[2]
         c = mix(GOLD, DEEP, step(0.62, 0.80, y) * 0.40 * (z < 0.3) + 0.20 * (0.5 + 0.5 * wobble(p, 8, 1)))
         c = mix(c, PALE, step(0.56, 0.44, y) * 0.55 * (y > 0.36) + 0.25 * spot((x, y, z), (0, 0.60, 0.32), (0.10, 0.12, 0.08)))
-        # Dapples on the rump and sides.
         c = mix(c, PALE, step(0.15, 0.45, wobble(p, 26, 5)) * 0.38 * step(0.50, 0.62, y) * (z < 0.2))
         if z > 0.5 and y > 0.78:
             nose = step(0.735, 0.775, z + 0.25 * (0.84 - y))
@@ -99,7 +98,6 @@ def horse():
     b.body(limbs, (-0.24, 0.015, -0.60), (0.24, 1.13, 0.84), 0.0112, 9800, color,
            {'length': {'*': 0.0060, 'head': 0.0045}, 'at': length}, {'*': (0, -0.6, -1), 'neck': (0, -1, -0.5), 'head': (0, -0.8, 0.8), 'tail': (0, -1, -0.4), **down_legs}, 0.030, 0.018, carve, 0.40, 0.35, 0.12)
     cream = lambda k: lambda p, n: mix(linear('#fff3d8'), linear('#dcb87c'), 0.5 + 0.5 * math.sin(k * 2.4)) * (0.88 + 0.20 * wobble(p, 60, k))
-    # The mane falls to its right side, the forelock between the ears.
     crest = curve([(0, 1.090, 0.470), (0, 1.010, 0.365), (0, 0.905, 0.250), (0, 0.830, 0.140)], 22)
     for k, c in enumerate(crest):
         long = 0.135 + 0.050 * math.sin(k * 1.9) + 0.050 * math.sin(k / 21 * math.pi)
@@ -107,14 +105,12 @@ def horse():
         top = c + (0, 0.004, 0)
         for s, share in ((-1, 1.0),):
             b.add(None, lock([top, top + (s * out * 0.75, -0.020 - 0.2 * long * share, -0.004), top + (s * out * 1.18, -0.70 * long * share - 0.02, -0.012), top + (s * out * 1.12, -1.25 * long * share - 0.02, 0.006 * math.sin(k * 3))], 0.0165, cream(k), face=(s, 0.2, 0)), fur=0.007, flow=(0, -1, 0))
-    # On the other side only the short roots show, combed back along the neck.
     for k, c in enumerate(curve(crest, 46)):
         w = 0.030 + 0.006 * math.sin(k * 2.2)
         b.add(None, lock([c + (-0.006, 0.006, 0), c + (0.016, 0.000, -0.010), c + (w, -0.022, -0.030), c + (w * 1.25, -0.050 - 0.006 * math.sin(k * 1.3), -0.046)], 0.0105, cream(k), 0.5, 7, (1, 0.3, 0)), fur=0.006, flow=(0, -1, -0.5))
     for k in range(7):
         t = (k - 3) / 3
         b.add('head', lock([(t * 0.022, 1.095, 0.485), (t * 0.030, 1.108, 0.540), (t * 0.034, 1.065, 0.588), (t * 0.026 + 0.006, 0.995 - 0.012 * (k % 3), 0.632)], 0.0125, cream(k), face=(0, 0.3, 1)), fur=0.006, flow=(0, -1, 0.5))
-    # A long full tail.
     for k in range(20):
         a, r = k * 2.4, 0.010 + 0.0075 * (k % 4)
         dx, dz = math.cos(a) * r, math.sin(a) * r
@@ -132,7 +128,6 @@ def horse():
             rows = [[(s * x + math.cos(a) * r, y, z + o + math.sin(a) * r * 1.12) for a in np.linspace(0, TAU, 21)[:-1]] for y, r, o in ((0.0, 0.0400, 0.006), (0.006, 0.0405, 0.005), (0.030, 0.0350, 0), (0.052, 0.0305, -0.006), (0.054, 0.004, -0.006))]
             b.add(bone + LR[s], finish(make('hoof', *loft(rows)), lambda p, n: linear('#5a463a') * (0.8 + 6 * p[1] + 0.10 * wobble(p, 60, 1)), 0.6, 0.3))
         b.add('head', wire([(0, 0.8150, 0.7930), (s * 0.018, 0.8130, 0.7840), (s * 0.034, 0.8190, 0.7560), (s * 0.038, 0.8290, 0.7320)], [0.0018, 0.0020, 0.0018, 0.0007], '#4a3029', 0.4, 6))
-    # A rope halter.
     blue = lambda p, n: linear('#2f6fa8') * (0.86 + 0.18 * math.sin((p[0] + p[1] + p[2]) * 420))
     for middle, axis in (((0, 0.905, 0.672), (0, -0.62, 0.70)), ((0, 1.020, 0.490), (0, 0.05, 1))):
         b.add('head', wire(b.around(middle, axis, 0.005, 40), 0.0075, blue, 0.2, 8, True))
@@ -141,7 +136,6 @@ def horse():
         near = lambda line, y: min((q for q in line if q[0] * s > 0.01), key=lambda q: abs(q[1] - y))
         q0, q1 = near(a, 0.905), near(c, 0.985)
         b.add('head', wire([tuple(q0), tuple((q0 + q1) / 2 + (s * 0.010, 0, 0)), tuple(q1)], 0.0070, blue, 0.2, 8), ball(tuple(q0), 0.0115, '#d9a03a', 0.9, 12), ball(tuple(q1), 0.0115, '#d9a03a', 0.9, 12))
-    # A striped blanket and a worn saddle.
     band = lambda z: abs(z + 0.05)
 
     def wool(p, n):
@@ -184,9 +178,8 @@ def goat():
         x, y, z = abs(p[0]), p[1], p[2]
         c = mix(TAN, ASH, step(0.30, 0.47, y) * 0.55 + 0.25 * wobble(p, 14, 1))
         c = mix(c, CREAM, step(0.315, 0.275, y + x * 0.3 + 0.010 * wobble(p, 22, 1)) * (y > 0.23) * step(0.10, 0.06, x))
-        if z < 0.2: c = mix(c, NIGHT, step(0.022, 0.010, x + 0.005 * wobble(p, 30, 3)) * step(0.46, 0.49, y))  # the line down its back
+        if z < 0.2: c = mix(c, NIGHT, step(0.022, 0.010, x + 0.005 * wobble(p, 30, 3)) * step(0.46, 0.49, y))
         c = mix(c, NIGHT, step(0.185, 0.150, y + 0.012 * wobble(p, 30, 1)) * (z < 0.2))
-        # A broad cream band round the middle.
         c = mix(c, CREAM, step(-0.004, 0.008, 0.056 - abs(z + 0.02 + 0.10 * (y - 0.38)) + 0.014 * wobble(p, 16, 6)) * (y > 0.22) * (z > -0.12))
         if z > 0.22 and y > 0.44:
             stripe = 0.0135 - abs(x - 0.030 + 0.13 * max(0, 0.64 - y)) + 0.003 * wobble(p, 40, 1)
@@ -214,7 +207,6 @@ def goat():
         for bone, x, z in (('foot', 0.080, -0.228), ('hand', 0.069, 0.134)):
             hoof(b, bone + LR[s], (s * x, 0, z), 0.0225, 0.033, '#2a2022')
         b.add('head', wire([(0, 0.5560, 0.4240), (s * 0.012, 0.5530, 0.4170), (s * 0.026, 0.5600, 0.3930)], [0.0016, 0.0016, 0.0007], '#4a2c2a', 0.4, 6))
-    # A daisy it found, and will not give back.
     b.add('head', wire([(-0.020, 0.553, 0.408), (0.018, 0.551, 0.426), (0.052, 0.556, 0.440), (0.078, 0.572, 0.452)], [0.0026, 0.0028, 0.0026, 0.0024], '#5f9a3a', 0.3, 7))
     heart, look = np.array((0.082, 0.578, 0.456)), np.array((0.45, 0.45, 0.77)) / np.linalg.norm((0.45, 0.45, 0.77))
     u = np.cross(look, (0, 1, 0)); u /= np.linalg.norm(u); v = np.cross(u, look)
@@ -284,7 +276,6 @@ def dog():
            {'*': (0, -0.7, -1), 'neck': (0, -1, -0.4), 'head': (0, 0.1, -1), 'tail': (0, -0.7, -1), **down_legs}, 0.018, 0.010, carve, 0.28, 0.45, 0.1)
     for s in (-1, 1):
         b.eye(s, (s * 0.0275, 0.5195, 0.2435), 0.0158, (s * 0.46, 0.05, 0.88), '#a5642a', '#2b2428', rim='#171013', pupil=0.62, open_top=0.88, open_low=0.88, lid_fur=0.003)
-        # Ears that stand up and tip over at the ends.
         root, rows = np.array((s * 0.044, 0.540, 0.188)), []
         for t in np.linspace(0, 1, 13):
             bend = max(0, t - 0.52)
@@ -300,10 +291,8 @@ def dog():
         b.add('head', wire([(0, 0.4685, 0.3400), (s * 0.010, 0.4640, 0.3340), (s * 0.026, 0.4620, 0.3000), (s * 0.036, 0.4690, 0.2640)], [0.0016, 0.0020, 0.0022, 0.0008], '#1c1214', 0.4, 6))
     b.add('head', ball((0, 0.4945, 0.3385), 0.0135, lambda p, n: linear('#1a1416') * (0.9 + 0.3 * wobble(p, 160, 1)), 0.85, 18, (1.12, 0.82, 0.80)))
     b.add('head', wire([(0, 0.486, 0.3460), (0, 0.4685, 0.3405)], 0.0013, '#1c1214', 0.4, 6))
-    # The tongue, out a little to one side.
     tongue = [[tuple(np.array((0.006 + 0.005 * t + math.cos(a) * 0.0115 * w, 0.4610 - 0.034 * t * t - 0.004 * t + math.sin(a) * 0.0030 - 0.0022 * abs(math.cos(a)) * -1, 0.318 + 0.026 * t - 0.012 * t * t))) for a in np.linspace(0, TAU, 13)[:-1]] for t, w in ((0, 0.8), (0.25, 0.95), (0.5, 1.0), (0.75, 0.95), (0.92, 0.65), (1.0, 0.15))]
     b.add('head', finish(make('tongue', *loft(tongue)), lambda p, n: linear('#e8747c') * (0.82 if abs(p[0] - 0.009) < 0.002 else 1), 0.7, 0.3, 0.5))
-    # A red neckerchief with white dots.
     dots = lambda p, n: linear('#fff2dc') if math.sin(p[0] * 230) * math.sin(p[1] * 230 + 0.6) > 0.72 else linear('#d0342b') * (0.90 + 0.14 * wobble(p, 60, 1))
     ring = b.around((0, 0.408, 0.140), (0, 0.80, 0.58), 0.0145, 44)
     b.add(None, wire(ring, 0.0105, dots, 0.12, 9, True))
@@ -344,9 +333,9 @@ def cat():
         x, y, z = abs(p[0]), p[1], p[2]
         c = mix(GINGER, CREAM, step(0.21, 0.14, y) * 0.55)
         w = 0.35 * wobble(p, 22, 2)
-        if z < -0.158 and y > 0.215: stripes = math.sin((y * 0.8 - z * 0.7) * 205)  # rings round the tail
+        if z < -0.158 and y > 0.215: stripes = math.sin((y * 0.8 - z * 0.7) * 205)
         elif z > 0.115 and y > 0.25:
-            stripes = max(math.sin(x * 330 + 1.2) * step(0.318, 0.332, y), math.sin((y + z * 0.35) * 300) * step(0.036, 0.046, x) * 0.95, -0.2)  # the M on its brow, lines across the cheeks
+            stripes = max(math.sin(x * 330 + 1.2) * step(0.318, 0.332, y), math.sin((y + z * 0.35) * 300) * step(0.036, 0.046, x) * 0.95, -0.2)
         else: stripes = math.sin((z + 0.25 * abs(y - 0.20)) * 165 + w * 3) * step(0.115, 0.150, y) if y > 0.115 else math.sin(y * 270) * 0.8
         c = mix(c, DEEP, step(0.10 + w * 0.5, 0.62 + w * 0.5, stripes) * 0.96)
         c = mix(c, DEEP, step(0.012, 0.004, x) * step(0.235, 0.250, y) * (-0.16 < z < 0.10) * 0.8)
@@ -417,7 +406,6 @@ def rooster():
     b.body(limbs, (-0.13, 0.09, -0.22), (0.13, 0.53, 0.20), 0.0050, 7000, color,
            {'length': {'*': 0.0095, 'head': 0.0055, 'neck': 0.0065, 'tail': 0.009}, 'at': lambda p, n, l: l * (1 - 0.9 * spot((abs(p[0]), p[1], p[2]), (0.030, 0.475, 0.152), (0.020, 0.022, 0.026))) + 0.008 * step(0.19, 0.14, p[1])},
            {'*': (0, -0.75, -1), 'neck': (0, -1, -0.15), 'head': (0, -0.4, -1), 'legL': (0, -1, -0.2), 'legR': (0, -1, -0.2), 'tail': (0, 0.55, -1)}, 0.020, 0.012, (), 0.45, 0.5, 0.12)
-    # Hackles: long narrow feathers that hang from the neck like a cape.
     def hit(at, out):
         out = np.array(out, float) / np.linalg.norm(out)
         reach = np.linspace(0, 0.2, 260)
@@ -434,7 +422,7 @@ def rooster():
             (7, -0.080, 0.012, 0.246, 0.238, 0.112, 0.032, (0, -0.10, -1), '#8a3a16', '#33160e'), (8, -0.074, 0.034, 0.270, 0.256, 0.086, 0.034, (0, -0.18, -1), '#1d5a52', '#0e2a30'),
             (8, -0.058, 0.050, 0.294, 0.278, 0.062, 0.032, (0, -0.22, -1), '#b23c18', '#5e1f10'), (7, -0.032, 0.062, 0.314, 0.300, 0.048, 0.028, (0, -0.24, -1), '#cf541d', '#7a2a12')])
         bird_foot(b, s, 0.052, 0.122, 0.0, 0.0088, 0.062, '#eab03a')
-        b.add('foot' + LR[s], wire([(s * 0.050, 0.046, -0.004), (s * 0.046, 0.044, -0.018), (s * 0.044, 0.052, -0.030)], [0.0055, 0.0038, 0.0006], '#8a6a44', 0.6, 8))  # the spur
+        b.add('foot' + LR[s], wire([(s * 0.050, 0.046, -0.004), (s * 0.046, 0.044, -0.018), (s * 0.044, 0.052, -0.030)], [0.0055, 0.0038, 0.0006], '#8a6a44', 0.6, 8))
         red = lambda p, n: linear('#d3261f') * (0.88 + 0.22 * wobble(p, 120, 1))
         b.add('head', ball((s * 0.0265, 0.477, 0.150), 0.0205, red, 0.45, 16, (0.55, 0.95, 1.05)), ball((s * 0.0120, 0.420, 0.168), 0.0165, red, 0.55, 16, (0.50, 1.95, 0.95)), ball((s * 0.0345, 0.457, 0.132), 0.0095, '#f6efe4', 0.3, 12, (0.5, 1.3, 0.9)))
         b.eye(s, (s * 0.0275, 0.4835, 0.1530), 0.0120, (s * 0.86, 0.05, 0.50), '#f09a2a', '#d3261f', rim='#5a1512', pupil=0.48, open_top=0.72, open_low=0.90)
@@ -445,7 +433,6 @@ def rooster():
     for low, rows in ((False, ((0.164, 0.0140, 0.0145, 0.473), (0.178, 0.0120, 0.0125, 0.472), (0.194, 0.0080, 0.0090, 0.468), (0.206, 0.0034, 0.0045, 0.462), (0.2090, 0.0006, 0.0008, 0.459))), (True, ((0.164, 0.0115, 0.0085, 0.470), (0.182, 0.0084, 0.0062, 0.468), (0.196, 0.0015, 0.0015, 0.465)))):
         rings = [[(math.cos(a) * w, y + (min(0.0004, math.sin(a)) if low else max(-0.0004, math.sin(a))) * h, z) for a in np.linspace(0, TAU, 17)[:-1]] for z, w, h, y in rows]
         b.add('head', finish(make('beak', *loft(rings)), horn, 0.7, 0.3))
-    # The tail: a fan of dark feathers under great curved ones that shine green and blue.
     for s in (-1, 1):
         for k in range(6):
             t = k / 5
@@ -455,7 +442,6 @@ def rooster():
             high, far, drop = 0.235 - 0.120 * t, 0.150 + 0.055 * t, 0.115 + 0.075 * t
             x, y, z = s * (0.006 + 0.024 * t), 0.366 - 0.040 * t, -0.128 + 0.014 * t
             b.add('tail', sickle([(x, y, z), (x * 1.5, y + high * 0.72, z - far * 0.28), (x * 2.0, y + high, z - far * 0.74), (x * 2.3, y + high - drop * 0.42, z - far * 1.10), (x * 2.4, y + high - drop * 1.15, z - far * 1.24)], 0.028 - 0.006 * t, ('#12514a', '#173f5a', '#1c2f4a')[k % 3], ('#2f9a78', '#2c7fa0', '#3f5fa0')[k % 3], (s, 0.12, 0.05)))
-        # Saddle feathers that spill down beside the tail.
         for k in range(9):
             t = k / 8
             at, out = hit((0, 0.285, -0.105 + 0.085 * t), (s, 0.62 - 0.1 * (k % 2), 0))
