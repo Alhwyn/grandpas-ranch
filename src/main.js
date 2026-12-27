@@ -36,6 +36,7 @@ import { Bits, Pickups } from './effects.js';
 import { Sound, Music, wordTimes } from './sound.js';
 import { Heaven, BASE, atHome, cups } from './heaven.js';
 import { World } from './world.js';
+import { gpu, gpuRenderer, able, BROKEN } from './gpu.js';
 import { takePictures } from './pictures.js';
 import { LOOK } from './look.js';
 import { tune, TuningPanel } from './tuning.js';
@@ -57,8 +58,11 @@ const canvas = $('#view');
 const quality = () => window.patch?.quality ?? (matchMedia('(pointer: coarse)').matches ? 'medium' : 'high');
 await Promise.all(['700', '900'].map((w) => document.fonts.load(`${w} 40px "Fraunces Variable"`))).catch(() => {});
 
-const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: quality() !== 'low', powerPreference: 'high-performance' });
-renderer.toneMapping = THREE.NeutralToneMapping;
+const antialias = quality() !== 'low';
+const renderer = gpu ? await gpuRenderer({ canvas, antialias }, () => save()) : new THREE.WebGLRenderer({ canvas, alpha: true, antialias, powerPreference: 'high-performance' });
+if (!gpu) renderer.toneMapping = THREE.NeutralToneMapping; // the materials do it themselves in WebGPU
+// Has the shadows drawn again with the next picture.
+const freshShadows = () => { if (gpu) renderer.shadowsDue = true; else renderer.shadowMap.needsUpdate = true; };
 const pictures = takePictures(renderer);
 renderer.setClearColor('#d3e6ef', 1);
 // What people hold up to say something is the same paper as the menus.
@@ -1450,7 +1454,7 @@ function endStory() {
     leaving = false;
     story.stop();
     sound.read(null);
-    renderer.shadowMap.needsUpdate = true;
+    freshShadows();
     $('#story').hidden = true;
     $('#vignette').hidden = false;
     $('#wash').classList.remove('on');
@@ -2225,6 +2229,8 @@ function restart() {
 const LOOKS = { auto: 'Picture: adjusts itself', low: 'Picture: low', medium: 'Picture: medium', high: 'Picture: high', ultra: 'Picture: ultra' };
 function showLooks() {
   $('#looks').textContent = LOOKS[settings.looks];
+  $('#engine').textContent = !able ? 'Drawn with: WebGL' : settings.engine === 'auto' ? `Drawn with: ${gpu ? 'WebGPU' : 'WebGL'}, chosen for you` : `Drawn with: ${settings.engine === 'webgpu' ? 'WebGPU' : 'WebGL'}`;
+  $('#engine').disabled = !able;
   $('#show-speed').textContent = settings.speed ? 'Hide frames per second' : 'Show frames per second';
   $('#speed').hidden = !settings.speed;
 }
@@ -2234,6 +2240,14 @@ $('#looks').addEventListener('click', () => {
   showLooks();
   smoothness.start();
   saveSettings();
+});
+// The other way of drawing needs a fresh start, which goes back to where you were.
+$('#engine').addEventListener('click', () => {
+  settings.engine = gpu ? 'webgl' : 'webgpu';
+  saveSettings();
+  if (started) save();
+  try { sessionStorage.removeItem(BROKEN); } catch { /* storage can be blocked */ }
+  location.reload();
 });
 $('#show-speed').addEventListener('click', () => { settings.speed = !settings.speed; showLooks(); saveSettings(); });
 showLooks();
@@ -2547,11 +2561,11 @@ addEventListener('resize', resize);
 
 let frames = 0;
 function draw() {
-  if (story.playing) { renderer.shadowMap.needsUpdate = true; paintWake(renderer, story.wake); renderer.render(story.scene, story.camera); return; }
+  if (story.playing) { freshShadows(); paintWake(renderer, story.wake); renderer.render(story.scene, story.camera); return; }
   wake.vale = world.free.value;
   paintWake(renderer);
   // Shadows move slowly enough to serve for two or three frames.
-  if (frames++ % smoothness.now.every === 0) renderer.shadowMap.needsUpdate = true;
+  if (frames++ % smoothness.now.every === 0) freshShadows();
   renderer.render(scene, camera);
 }
 
@@ -2995,7 +3009,7 @@ if (import.meta.env.DEV) {
     weather,
     hold: () => { running = false; },
     get task() { return task; }, span, skill, alone, get aimed() { return aimed; }, get prize() { return prize; }, sound, music, turnedUp, bedPrice,
-    draw: () => { if (story.playing) { draw(); return; } wake.vale = world.free.value; paintWake(renderer); renderer.shadowMap.needsUpdate = true; world.look(camera); for (const x of world.scatters) x.update(world.frustum, camera.position); garden.draw(0, camera.position, world.frustum); renderer.render(scene, camera); },
+    draw: () => { if (story.playing) { draw(); return; } wake.vale = world.free.value; paintWake(renderer); freshShadows(); world.look(camera); for (const x of world.scatters) x.update(world.frustum, camera.position); garden.draw(0, camera.position, world.frustum); renderer.render(scene, camera); },
     smoothness, Robot, robots, neighbors, heaven, ascend, pieceCount: PARTS.length, get inflated() { return inflated; }, render: draw,
   };
 }

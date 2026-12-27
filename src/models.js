@@ -5,6 +5,7 @@ import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometr
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { LOOK, noiseGLSL } from './look.js';
 import { art } from './art.js';
+import { gpu } from './gpu.js';
 
 const { PI, sin, cos } = Math;
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -235,6 +236,7 @@ export const trees = Object.fromEntries(Object.entries(builders).map(([kind, bui
 export const wind = { value: 0 }; // seconds of wind so far, shared by everything that sways
 
 export function leafMaterial(sway = true) {
+  if (gpu) return gpu.leafMaterial(sway, wind);
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = wind;
@@ -319,8 +321,13 @@ export const reflect = (map) => { surroundings = map; for (const m of shiny) m.e
 
 // The material for sculpted things. Its `skin` attribute says, point by point, how
 // glossy it is, how strong its grain is (pores, streaks) and how much sun comes through.
-// `patch` lets a kind of thing add its own lines to the shader.
-export function skinMaterial({ patch, key = 'skin', ...settings } = {}) {
+// `patch` lets a kind of thing add its own lines to the shader. `kind` says the same to src/webgpu/index.js.
+export function skinMaterial({ patch, key = 'skin', kind, ...settings } = {}) {
+  if (gpu) {
+    const made = gpu.skinMaterial({ envMap: surroundings, wind, ...kind, ...settings });
+    shiny.add(made);
+    return made;
+  }
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, envMap: surroundings, envMapIntensity: 0.4, ...settings });
   shiny.add(material);
   material.onBeforeCompile = (shader) => {
@@ -504,7 +511,9 @@ export function shadowOnly(mesh, shown = 0) {
   mesh.all = mesh.count;
   mesh.shown = shown;
   mesh.castShadow = true;
-  mesh.onBeforeRender = () => { mesh.count = mesh.shown; };
-  mesh.onBeforeShadow = () => { mesh.count = mesh.all; };
+  let casting = false; // WebGPU calls onBeforeRender for shadows as well
+  mesh.onBeforeRender = () => { if (!casting) mesh.count = mesh.shown; };
+  mesh.onBeforeShadow = () => { casting = true; mesh.count = mesh.all; };
+  mesh.onAfterShadow = () => { casting = false; };
   return mesh;
 }

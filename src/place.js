@@ -51,8 +51,8 @@ function rolling(x, z) {
   const hills = 5 * Math.sin(x * 0.021 + 1) * Math.cos(z * 0.017) + 3 * Math.sin(x * 0.043 + z * 0.031) + 5;
   return hills * out + 4.5 * (1 - smooth(5, 24, Math.hypot(x - HILL.x, z - HILL.z)));
 }
-const LEVEL = [5.2, 10]; // metres from the middle of a shared field: flat up to the first, as it was from the second
-const LEVELS = LANDS.map(([x, z]) => rolling(x, z));
+export const LEVEL = [5.2, 10]; // metres from the middle of a shared field: flat up to the first, as it was from the second
+export const LEVELS = LANDS.map(([x, z]) => rolling(x, z));
 export function height(x, z) {
   let y = rolling(x, z);
   LANDS.forEach(([lx, lz], i) => { const d = Math.max(Math.abs(x - lx), Math.abs(z - lz)); if (d < LEVEL[1]) y = LEVELS[i] + (y - LEVELS[i]) * smooth(LEVEL[0], LEVEL[1], d); });
@@ -68,7 +68,7 @@ float landHeight(vec2 p) {
   return y;
 }`;
 
-const PATHS = [
+export const PATHS = [
   [0, 15, 0, -46], [0, 7, 15, 5.4], [0, 14, -9, 15.5], [0, -8.5, 13, -7], [0, -8.5, -16, -7.5],
 ];
 export function pathDistance(x, z) {

@@ -214,7 +214,7 @@ export function cropMaterial(sway) {
         }
         #include <opaque_fragment>`);
   };
-  return skinMaterial({ patch, key: `crop-${sway}`, side: sway ? THREE.DoubleSide : THREE.FrontSide });
+  return skinMaterial({ patch, key: `crop-${sway}`, kind: { crop: { sway } }, side: sway ? THREE.DoubleSide : THREE.FrontSide });
 }
 
 // Room for `count` of one shape, each with its own luck.

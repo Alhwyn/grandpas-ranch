@@ -2,6 +2,7 @@
 // Each scene has a mood of its own, and one melts into the next as the page turns.
 import * as THREE from 'three';
 import { glow } from './tree.js';
+import { gpu } from './gpu.js';
 
 const { PI, sin, cos, min, max, abs } = Math;
 const smooth = (a, b, v) => { const t = min(1, max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -20,7 +21,7 @@ const AMOUNTS = ['stars', 'beam', 'mist', 'flies', 'petals', 'wind', 'birds'];
 
 function sky() {
   const uniforms = { high: { value: new THREE.Color(MOODS.gold.high) }, low: { value: new THREE.Color(MOODS.gold.low) }, stars: { value: 0 }, time: { value: 0 } };
-  const material = new THREE.ShaderMaterial({
+  const material = gpu?.nightMaterial(uniforms) ?? new THREE.ShaderMaterial({
     uniforms, depthWrite: false, fog: false, toneMapped: true,
     vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `
@@ -63,8 +64,9 @@ function sky() {
 
 // A shaft of light, soft at every edge.
 function shaft(wide, long) {
-  const material = new THREE.ShaderMaterial({
-    uniforms: { color: { value: new THREE.Color('#ffffff') }, much: { value: 0 }, time: { value: 0 }, seed: { value: wide * 7 } },
+  const uniforms = { color: { value: new THREE.Color('#ffffff') }, much: { value: 0 }, time: { value: 0 }, seed: { value: wide * 7 } };
+  const material = gpu?.beamMaterial(uniforms) ?? new THREE.ShaderMaterial({
+    uniforms,
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
     vertexShader: 'varying vec2 at; void main() { at = uv; vec3 p = position; p.x *= mix(1.7, 0.55, uv.y); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }',
     fragmentShader: `varying vec2 at; uniform vec3 color; uniform float much, time, seed;

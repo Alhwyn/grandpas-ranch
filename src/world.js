@@ -6,6 +6,7 @@ import { tune } from './tuning.js';
 import { cabin, sign, cloud, reflect, mesh, trees, props, leafMaterial, wind, Scatter } from './models.js';
 import { Valley, farmGLSL } from './valley.js';
 import { Barn } from './barn.js';
+import { gpu } from './gpu.js';
 import { windmill, truck, mailbox, stand, fence, cottage, balloon } from './ranch.js';
 
 const skyShader = {
@@ -187,7 +188,7 @@ export class World {
   constructor(scene, renderer, level) {
     this.scene = scene;
     this.renderer = renderer;
-    this.sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 48, 24), new THREE.ShaderMaterial(skyShader));
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 48, 24), gpu?.skyMaterial(skyShader.uniforms) ?? new THREE.ShaderMaterial(skyShader));
     this.sky.renderOrder = 5; // last, so nothing hidden is coloured in
     this.sky.frustumCulled = false;
     this.sunward = this.sky.material.uniforms.uSun.value;
@@ -196,11 +197,14 @@ export class World {
     this.sun = new THREE.DirectionalLight();
     this.relight();
 
-    const surroundings = new THREE.Scene();
-    surroundings.add(this.sky);
-    const generator = new THREE.PMREMGenerator(renderer);
-    reflect(generator.fromScene(surroundings, 0.02, 1, 2000).texture);
-    generator.dispose();
+    if (gpu) reflect(gpu.surroundings(renderer, this.sky));
+    else {
+      const surroundings = new THREE.Scene();
+      surroundings.add(this.sky);
+      const generator = new THREE.PMREMGenerator(renderer);
+      reflect(generator.fromScene(surroundings, 0.02, 1, 2000).texture);
+      generator.dispose();
+    }
     scene.add(this.sky);
 
     Object.assign(this.sun.shadow.camera, { left: -38, right: 38, top: 38, bottom: -38, near: 1, far: 260 });
@@ -248,12 +252,13 @@ export class World {
       target.texture.anisotropy = 4;
       return target;
     };
-    const brush = (result) => new THREE.ShaderMaterial({
+    gpu?.followLand(this);
+    const brush = (result, name) => gpu?.brushMaterial(name, MAP) ?? new THREE.ShaderMaterial({
       uniforms: { uOpen: this.open, uBeds: this.beds, uFree: this.free, uSnow: { value: 0 } }, depthTest: false, depthWrite: false,
       vertexShader: 'varying vec2 vAt; void main() { vAt = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `varying vec2 vAt;\n${landColorGLSL}\n${lawnGLSL}\nvoid main() { vec2 p = (vAt - 0.5) * ${MAP.size.toFixed(1)} + vec2(${MAP.x.toFixed(1)}, ${MAP.z.toFixed(1)}); gl_FragColor = ${result}; }`,
     });
-    this.sheets = [[paper(), brush('vec4(landColor(p), fieldAt(p).x)'), this.land], [paper(), brush('vec4(lawnAt(p), 0.0, 1.0)'), this.lawn]];
+    this.sheets = [[paper(), brush('vec4(landColor(p), fieldAt(p).x)', 'land'), this.land], [paper(), brush('vec4(lawnAt(p), 0.0, 1.0)', 'lawn'), this.lawn]];
     this.easel = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.sheets[0][1]);
     this.easel.frustumCulled = false;
     for (const [target, , uniform] of this.sheets) uniform.value = target.texture;
@@ -266,7 +271,7 @@ export class World {
     if (now === this.painted || (this.painted && this.#frames % 5)) return;
     this.painted = now;
     const { renderer } = this;
-    const camera = new THREE.Camera();
+    const camera = new THREE.OrthographicCamera();
     for (const [target, brush] of this.sheets) {
       this.easel.material = brush;
       renderer.setRenderTarget(target);
@@ -283,8 +288,8 @@ export class World {
       const v = position[`get${get}`](i) / 550;
       position[`set${get}`](i, 550 * (v * 0.32 + v * v * v * 0.68));
     }
-    const material = new THREE.MeshLambertMaterial();
-    material.onBeforeCompile = (shader) => {
+    const material = gpu?.groundMaterial({ map: MAP, ...this }) ?? new THREE.MeshLambertMaterial();
+    if (!gpu) material.onBeforeCompile = (shader) => {
       shader.uniforms.uOpen = this.open;
       shader.uniforms.uBeds = this.beds;
       shader.uniforms.uFree = this.free;
@@ -460,8 +465,8 @@ export class World {
     }
     this.centre = { value: new THREE.Vector2() };
     this.tall = { value: 1 };
-    const material = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
-    material.onBeforeCompile = (shader) => {
+    const material = gpu?.grassMaterial({ map: MAP, ...this, wind, cell: CELL, reach: [LAWN * 0.29, LAWN / 2 - CELL / 2] }) ?? new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+    if (!gpu) material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, { uOpen: this.open, uBeds: this.beds, uFree: this.free, uSnow: this.white, uLand: this.land, uLawn: this.lawn, uCentre: this.centre, uTime: wind, uHeight: this.tall });
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>\nattribute vec4 spot;\nuniform vec2 uCentre;\nuniform float uHeight;\nuniform float uTime;\nvarying vec3 vGrass;\n${landColorGLSL}\n${landMapGLSL}\n${lawnGLSL}`)
@@ -507,8 +512,9 @@ export class World {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute([-0.007, 0, 0, 0.007, 0, 0, 0.007, 0.55, 0, -0.007, 0, 0, 0.007, 0.55, 0, -0.007, 0.55, 0], 3));
     geometry.setAttribute('drop', new THREE.InstancedBufferAttribute(Float32Array.from({ length: DROPS * 3 }, () => Math.random()), 3));
     geometry.instanceCount = DROPS;
-    this.drops = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
-      uniforms: { uTime: wind, uEye: { value: new THREE.Vector3() }, uAmount: { value: 0 }, uSnow: { value: 0 } },
+    const uniforms = { uTime: wind, uEye: { value: new THREE.Vector3() }, uAmount: { value: 0 }, uSnow: { value: 0 } };
+    this.drops = new THREE.Mesh(geometry, gpu?.rainMaterial(uniforms) ?? new THREE.ShaderMaterial({
+      uniforms,
       transparent: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: `attribute vec3 drop; uniform float uTime; uniform vec3 uEye; uniform float uSnow; varying float vUp; varying vec2 vAt;
         void main() {
@@ -547,7 +553,7 @@ export class World {
   // What the camera can see. Call it once the camera stands where it will be drawn from.
   look(camera) {
     camera.updateMatrixWorld();
-    this.frustum.setFromProjectionMatrix(VIEW.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    this.frustum.setFromProjectionMatrix(VIEW.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem);
     return this.frustum;
   }
 
