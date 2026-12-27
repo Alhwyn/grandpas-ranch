@@ -2549,7 +2549,10 @@ const smoothness = new Pace((step) => {
   garden.near = step.near;
   fur.reach = step.near / 9;
   resize();
-}, { low: 4, medium: 3 }[quality()] ?? 1);
+}, { low: 4, medium: 3 }[quality()] ?? 1, () => {
+  // Too slow even with the lightest picture: from the next visit on, this computer gets the older way of drawing.
+  if (gpu && settings.engine === 'auto') { settings.engine = 'webgl'; saveSettings(); }
+});
 renderer.shadowMap.enabled = world.sun.castShadow = true;
 renderer.shadowMap.autoUpdate = false; // see draw()
 function resize() {
