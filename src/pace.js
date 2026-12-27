@@ -19,8 +19,6 @@ export class Pace {
   #skip = 60;
   #good = 0;
   #failed = new Map();
-  #before = null;
-  #failedBefore = null;
   fps = 60;
 
   constructor(apply, start, tooMuch = () => {}) {
@@ -45,15 +43,6 @@ export class Pace {
   }
   rest(frames = 30) { this.#times = []; this.#skip = frames; }
 
-  set brief(on) {
-    if (on === (this.#before !== null)) return;
-    if (on) { this.#before = this.step; this.#failedBefore = new Map(this.#failed); return; }
-    const step = this.#before;
-    this.#failed = this.#failedBefore;
-    this.#before = null;
-    if (step !== this.step && settings.looks === 'auto') this.go(step);
-  }
-
   frame(ms) {
     if (this.#skip-- > 0 || ms > 400) return;
     this.#skip = 0;
@@ -67,11 +56,11 @@ export class Pace {
     if (middle > SLOW) {
       this.#failed.set(this.step, (this.#failed.get(this.step) ?? 0) + 1);
       if (this.step < STEPS.length - 1) { this.go(this.step + (middle > 30 ? 2 : 1)); this.#keep(); }
-      else if (this.#before === null && this.#failed.get(this.step) === 3) this.tooMuch();
+      else if (this.#failed.get(this.step) === 3) this.tooMuch();
     } else if (middle < FINE) {
       this.#good += total / 1000;
       if (this.#good > 14 && this.step > this.#best && (this.#failed.get(this.step - 1) ?? 0) < 2) { this.go(this.step - 1); this.#keep(); }
     } else this.#good = 0;
   }
-  #keep() { if (this.#before !== null) return; settings.step = this.step; saveSettings(); }
+  #keep() { settings.step = this.step; saveSettings(); }
 }

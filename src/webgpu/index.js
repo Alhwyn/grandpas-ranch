@@ -2,13 +2,11 @@ import * as THREE from 'three';
 import { WebGPURenderer, NodeMaterial, MeshStandardNodeMaterial, MeshLambertNodeMaterial, MeshBasicNodeMaterial, PMREMGenerator } from 'three/webgpu';
 import {
   Fn, uniform, renderGroup, wgsl, wgslFn, attribute, varying, texture, vec2, vec3, vec4, float, step, mix,
-  positionGeometry, normalGeometry, normalLocal, positionLocal, positionWorld, positionView, positionViewDirection, normalView, normalViewGeometry, normalWorldGeometry, transformNormalToView,
+  positionGeometry, normalGeometry, positionLocal, positionWorld, positionView, positionViewDirection, normalView, normalViewGeometry, normalWorldGeometry, transformNormalToView,
   cameraPosition, cameraViewMatrix, cameraProjectionMatrix, modelWorldMatrix, modelViewMatrix, diffuseColor, instanceColor, referenceAttribute, screenUV, uv,
   neutralToneMapping, sRGBTransferOETF,
 } from 'three/tsl';
 import * as code from './wgsl.js';
-
-export { PumpkinCloud } from './pumpkins.js';
 
 const { Vector2, Vector3, Vector4, Matrix4, Color } = THREE;
 const lib = (...names) => names.map((name) => wgsl(code[name]));
@@ -148,7 +146,7 @@ const hairLean = from(code.hair, 'hairLean', []);
 const own = positionGeometry;
 const base = attribute('color', 'vec3');
 
-export function skinMaterial({ crop, fur, scales, seat, wind, ...settings }) {
+export function skinMaterial({ crop, fur, scales, wind, ...settings }) {
   const material = new MeshStandardNodeMaterial({ vertexColors: false, envMapIntensity: 0.4, ...settings });
   const skin = attribute('skin', 'vec3');
   const close = fur ? float(0) : far.smoothstep(1.5, 7).oneMinus();
@@ -165,10 +163,6 @@ export function skinMaterial({ crop, fur, scales, seat, wind, ...settings }) {
     color = cropColor(color, luck, spot, own, time, told);
     glow = cropGlow(diffuseColor.rgb, luck, spot, own, time, told, normalView, eye, toSun);
     if (crop.sway) grow(material, () => positionGeometry.add(vec3(time.mul(1.7).add(origin.x).add(origin.z.mul(0.6)).sin().mul(0.035).mul(own.y).mul(own.y), 0, 0)));
-  }
-  if (seat) {
-    const spun = (v) => { const twice = seat.turn.xyz.cross(v).mul(2); return v.add(twice.mul(seat.turn.w)).add(seat.turn.xyz.cross(twice)); };
-    grow(material, () => { normalLocal.assign(spun(normalGeometry)); return spun(positionGeometry.sub(vec3(0, 0.25, 0))).mul(seat.at.w).mul(seat.size).add(seat.at.xyz); });
   }
   if (fur) {
     const comb = attribute('comb', 'vec4');
