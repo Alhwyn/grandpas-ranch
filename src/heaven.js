@@ -1,5 +1,3 @@
-// The ending: the balloon goes up through the clouds, and grandpa is on his porch up there with two cups.
-// It stands in the same world as the ranch, high above the hill, so that the valley you woke lies below.
 import * as THREE from 'three';
 import { LOOK } from './look.js';
 import { part, join, box, cloud, cylinder, ball, cabin, mesh, trees, props, leafMaterial } from './models.js';
@@ -12,16 +10,14 @@ import { AFTER } from './story.js';
 
 const { PI, sin, cos, min, max } = Math;
 const smooth = (a, b, v) => { const t = min(1, max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-const BASE = new THREE.Vector3(4, 50, -128); // the middle of the porch floor. The valley lies towards z.
-const YOU = 5; // the number of the child in ranch.js, grown up here as in the book
+const BASE = new THREE.Vector3(4, 50, -128);
+const YOU = 5;
 const SEATS = { grandpa: [0.95, 0.35], you: [-0.95, 0.35] };
-const DOCK = [-7.2, -0.15, 5.4]; // where the balloon ties up
+const DOCK = [-7.2, -0.15, 5.4];
 
-// Hands and backs, sitting down.
 const seat = (more) => (u) => ({ sit: 1, left: [-0.62, 0.1, -0.85], right: [-0.62, 0.1, -0.85], lean: -0.02, nod: 0.02, eyes: 0.18, ...(typeof more === 'function' ? more(u) : more) });
 const hug = (u) => ({ left: [-1.28, 0.2, -0.75], right: [-1.28, 0.2, -0.75], lean: 0.1, nod: 0.2, tilt: 0.1 + 0.025 * sin(u * 1.6), eyes: smooth(0, 0.6, u) });
 
-// Two cups and a round table, up there and later on your own porch.
 export function cups() {
   const cup = (x, color, turn) => [
     part(new THREE.LatheGeometry([[0, 0], [0.10, 0], [0.13, 0.03], [0.15, 0.22], [0.135, 0.22], [0.12, 0.05], [0, 0.04]].map(([a, b]) => new THREE.Vector2(a, b)), 32), color, { at: [x, 0.74, 0], scale: [0.8, 0.8, 0.8] }),
@@ -44,11 +40,10 @@ const chair = () => mesh(join(
 
 export class Heaven {
   playing = false;
-  early = false; // watched from the menu, before it was earned
+  early = false;
   gold = 0;
   dusk = 0;
 
-  // `on.say(text, id)` puts up a line, `on.end()` when it is over.
   constructor(scene, sound, balloon, times, on) {
     Object.assign(this, { scene, sound, balloon, times, on });
   }
@@ -60,7 +55,6 @@ export class Heaven {
     home.rotation.y = PI;
     home.position.set(0, -0.12, -3.9);
     set.add(home);
-    // The floor, its posts, and one step down into the clouds.
     set.add(mesh(join(
       ...Array.from({ length: 11 }, (_, i) => part(box(0.62, 0.12, 4.3, 0.03), LOOK.wood, { at: [-3.2 + i * 0.64, -0.06, 0.45] })),
       ...[-3.35, 3.35].flatMap((x) => [part(cylinder(0.09, 0.11, 2.9, 14), LOOK.wood, { at: [x, 1.45, 2.35] }), part(ball(0.15, 2), LOOK.red, { at: [x, 2.98, 2.35] })]),
@@ -74,13 +68,11 @@ export class Heaven {
       lantern(x, 2.45, 2.75, 3);
     }
     [[-2, 1.63], [1.7, 1.63]].forEach(([x, y]) => lantern(x, y, -1.5, 3.4));
-    // Chairs, the table and what is on it.
     for (const [x, z] of Object.values(SEATS)) { const one = chair(); one.position.set(x, 0, z); one.rotation.y = -x * 0.22; set.add(one); }
     const table = this.table = cups();
     table.position.set(0, 0, 0.55);
     set.add(table);
     this.steam = [-0.2, 0.2, -0.2, 0.2].map((x) => { const g = glow(0.3, '#ffe9c8', 0.3); g.position.set(x, 1, 0.55); set.add(g); return g; });
-    // Her strawberries, in a pot by his chair.
     const pot = mesh(join(part(new THREE.LatheGeometry([[0, 0], [0.2, 0], [0.29, 0.3], [0.33, 0.3], [0.33, 0.37], [0.27, 0.37], [0.26, 0.3], [0, 0.3]].map(([a, b]) => new THREE.Vector2(a, b)), 32), '#c9683c'), part(cylinder(0.265, 0.265, 0.02, 24), '#5a3523', { at: [0, 0.32, 0] })));
     pot.position.set(2.25, 0, 0.95);
     set.add(pot);
@@ -94,13 +86,11 @@ export class Heaven {
       m.frustumCulled = false;
       set.add(m);
     }
-    // A tree in blossom, and flowers that grow out of the cloud.
     const leafy = leafMaterial(false);
     const green = (geometry, x, y, z, s, color) => { const m = new THREE.InstancedMesh(geometry, leafy, 1); m.setMatrixAt(0, new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), x), new THREE.Vector3(s, s, s))); m.setColorAt(0, new THREE.Color(color)); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; set.add(m); };
     green(trees.round.near, 6.4, -0.8, -2.6, 0.95, '#ffb7c9');
     green(trees.round.near, -6.6, -0.9, -4.4, 0.8, '#ffd9e2');
     [[4.3, 1.9, '#fff3d9'], [4.7, 0.4, '#c9a4dc'], [-4.2, -0.6, '#fff3d9'], [4.2, 3.4, '#ffc0cf'], [-4.4, 1.0, '#ffd27a']].forEach(([x, z, c], i) => green(props.flower ?? props.bush, x, -0.35, z, 1.5 + i % 2 * 0.4, c));
-    // The clouds: a floor all round, open in front so that you see down.
     const spots = [];
     for (let i = 0; i < 230; i++) {
       const a = i * 2.39996;
@@ -112,9 +102,9 @@ export class Heaven {
       spots.push([x, -0.75 - s * 0.62 - random(i, 5) * 0.5, z, s, i]);
     }
     for (let i = 0; i < 26; i++) spots.push([-4.6 + (i % 9) * 1.2, -1.45 - random(i, 8) * 0.3, 2.6 + Math.floor(i / 9) * 0.7, 0.85 + random(i, 9) * 0.35, i]);
-    for (let i = 0; i < 16; i++) { const a = i * 2.4; const r = 0.4 + Math.sqrt(i) * 0.75; spots.push([DOCK[0] + cos(a) * r, -1.25 - random(i, 14) * 0.25, DOCK[2] + sin(a) * r, 0.95, i]); } // where it ties up
+    for (let i = 0; i < 16; i++) { const a = i * 2.4; const r = 0.4 + Math.sqrt(i) * 0.75; spots.push([DOCK[0] + cos(a) * r, -1.25 - random(i, 14) * 0.25, DOCK[2] + sin(a) * r, 0.95, i]); }
     for (let i = 0; i < 30; i++) { const side = i < 15 ? -1 : 1; spots.push([side * (4.5 + random(i, 11) * 0.8), -1.35 - random(i, 12) * 0.3, 2.8 - (i % 15) * 0.6, 0.9 + random(i, 13) * 0.35, i]); }
-    for (let i = 0; i < 20; i++) spots.push([-4 + (i % 10) * 0.9, -1.25, -1.9 - Math.floor(i / 10) * 3.4, 1.1, i]); // under the house
+    for (let i = 0; i < 20; i++) spots.push([-4 + (i % 10) * 0.9, -1.25, -1.9 - Math.floor(i / 10) * 3.4, 1.1, i]);
     this.fluff = new THREE.MeshLambertMaterial({ vertexColors: true, fog: false, emissive: '#ffe9d6', emissiveIntensity: 0.2 });
     const floor = new THREE.InstancedMesh(cloud, this.fluff, spots.length);
     const m = new THREE.Object3D();
@@ -122,14 +112,11 @@ export class Heaven {
     floor.receiveShadow = true;
     floor.frustumCulled = false;
     set.add(floor);
-    // Specks of light that drift up.
     this.motes = Array.from({ length: 36 }, (_, i) => { const g = glow(0.09 + (i % 4) * 0.03, i % 3 ? '#ffe6a8' : '#fff', 0.8); set.add(g); return g; });
     this.stars = Array.from({ length: 70 }, (_, i) => { const a = -0.3 + (i * 61 % 100) / 100 * (PI + 0.6); const g = glow(1.6 + (i * 7 % 5) * 0.5, i % 4 ? '#fff3d6' : '#bcd4ff', 0); g.position.set(cos(a) * 190, 24 + (i * 37 % 100) * 1.1, sin(a) * 190); set.add(g); return g; });
-    // Windows in the valley, nearest first.
     const homes = [HOUSE, STAND, BARN, GATE, MILL, ...FARMS, ...[[98, 74], [-95, -30], [-80, 75], [130, -110], [150, 20], [-160, 40], [20, 140], [95, 170], [-60, -140], [40, -130]].map(([x, z]) => ({ x, z }))];
     const lights = homes.flatMap((h, i) => (i < 10 ? [[h.x, h.z, 1], [h.x + 5, h.z + 3, 0.55], [h.x - 4, h.z + 6, 0.5]] : [[h.x, h.z, 0.9]]));
     this.windows = lights.map(([x, z, s], i) => { const g = glow(1, i % 3 ? '#ff9a35' : '#ffb84d', 0); g.position.set(x, height(x, z) + 2.6, z); g.userData = { s: s * 15, at: Math.floor(i / 3) * 0.34 + (i % 3) * 0.12 }; this.scene.add(g); return g; });
-    // The two of you.
     this.people = {};
     for (const [name, one, s] of [['grandpa', new Person(1, 'grandpa'), 1], ['you', new Person(YOU), 1]]) {
       const holder = new THREE.Group();
@@ -169,7 +156,6 @@ export class Heaven {
     for (const one of Object.values(this.people)) one.placed = false;
     if (this.beat >= BEATS.length) { this.beat = BEATS.length - 1; this.time = 1e3; this.on.end(); }
   }
-  // On to the next moment, once this one has said its line.
   go() { if (this.spoken && this.time > BEATS[this.beat].at + 1.2) { this.on.say(''); this.#next(); } }
 
   update(dt, camera) {
@@ -188,12 +174,11 @@ export class Heaven {
     const { grandpa, you } = this.people;
     now.play(this, t, dt, grandpa, you);
     for (const one of [grandpa, you]) one.animate(dt, one.speed ?? 0);
-    // The camera, by the shot that is on.
     let shot = now.shots[0];
     for (const s of now.shots) if (t >= s.from) shot = s;
     const k = smooth(0, 1, (t - shot.from) / shot.lasts) * 0.6 + min(1, (t - shot.from) / shot.lasts) * 0.4;
     const mix = (a, b, out) => out.set(...a.map((v, i) => v + (b[i] - v) * k)).add(BASE);
-    const narrow = shot.inside ? 1 : max(1, 1.25 / camera.aspect); // further back on a phone held upright
+    const narrow = shot.inside ? 1 : max(1, 1.25 / camera.aspect);
     mix(shot.eye[0], shot.eye[1] ?? shot.eye[0], camera.position);
     mix(shot.look[0], shot.look[1] ?? shot.look[0], this.aim ??= new THREE.Vector3());
     camera.position.sub(this.aim).multiplyScalar(narrow).add(this.aim);
@@ -210,7 +195,7 @@ export class Heaven {
     this.gold = 1 - this.dusk * 0.55;
     this.fluff.emissiveIntensity = 0.2 - 0.1 * this.dusk;
     this.fluff.emissive.set('#ffe0c8').lerp(new THREE.Color('#b58ad0'), this.dusk);
-    if (n === 5) this.lit = max(this.lit, t - 2.2); else if (n > 5) this.lit = 99; // from "the lights came on"
+    if (n === 5) this.lit = max(this.lit, t - 2.2); else if (n > 5) this.lit = 99;
     this.windows.forEach((g) => { const u = smooth(0, 0.7, this.lit - g.userData.at); g.material.opacity = u * (0.86 + 0.08 * sin(this.all * 3 + g.userData.at * 9)); g.scale.setScalar(max(0.01, g.userData.s * (u + 0.5 * between(0, 0.3, this.lit - g.userData.at) * between(0.9, 0.3, this.lit - g.userData.at)))); });
     this.lamps.forEach((g, i) => { g.material.opacity = (0.14 + 0.62 * this.dusk) * (0.95 + 0.05 * sin(this.all * 6 + i * 2)); });
     this.stars.forEach((g, i) => { g.material.opacity = smooth(0.35, 0.8, this.dusk) * (0.35 + 0.5 * sin(this.all * 1.3 + i * 2.3) ** 2); });
@@ -218,7 +203,6 @@ export class Heaven {
     this.motes.forEach((g, i) => { const u = (this.all * (0.03 + (i % 5) * 0.008) + i * 0.137) % 1; g.position.set(sin(i * 2.4) * (2 + i % 7) + 0.3 * sin(this.all * 0.7 + i), -0.6 + u * 5, cos(i * 1.9) * 3.5 + 1.5); g.material.opacity = 0.8 * sin(u * PI); });
   }
 
-  // The balloon is the real one, lent for the occasion. `up` is 0 at the porch.
   float(x, y, z, fire) {
     const { flying, flame } = this.balloon;
     flying.position.set(BASE.x + x, BASE.y + y, BASE.z + z).sub(this.balloon.home);
@@ -230,16 +214,14 @@ export class Heaven {
 
 const stay = (one, [x, z], face, dt, t) => walk(one, [[0, x, z]], t, face, dt);
 const sitting = (one, at, turn, dt, t) => stay(one, [at[0], at[1] - 0.02], turn, dt, t);
-// In the basket.
 function ride(h, one, x, y, z, face, dt, t) {
   stay(one, [x, z], face, dt, t);
   one.parent.position.y = y + 0.1;
 }
 const docked = (h) => h.float(DOCK[0], DOCK[1] + 0.06 * sin(h.all * 0.9), DOCK[2], false);
 
-// One for each line of AFTER. `at`: when it is spoken. `after`: how long it is quiet once it has been said.
 const BEATS = [
-  { at: 1.6, after: 1.4, // up through the clouds
+  { at: 1.6, after: 1.4,
     shots: [{ from: 0, lasts: 8, fov: 42, eye: [[7.5, 5.2, 17], [6.2, 3.6, 15]], look: [[-3.5, 1.2, 2], [-2.6, 2.6, 0]] }],
     play(h, t, dt, grandpa, you) {
       const up = 1 - smooth(-1.5, 6.4, t);
@@ -249,7 +231,7 @@ const BEATS = [
       sitting(grandpa, SEATS.grandpa, -0.2, dt, t);
       act(grandpa, [[0, seat({ look: -0.2, nod: 0.12 })]], t);
     } },
-  { at: 3.6, after: 1.1, // he looks up
+  { at: 3.6, after: 1.1,
     shots: [{ from: 0, lasts: 3.4, fov: 40, eye: [[-6.6, 2.3, 5.6], [-5.6, 2.1, 5.2]], look: [[0.2, 0.9, 0.4]] }, { from: 3.2, lasts: 4.5, fov: 27, eye: [[-1.7, 1.45, 3.6], [-1.45, 1.4, 3.35]], look: [[0.9, 1.05, 0.35]] }],
     play(h, t, dt, grandpa, you) {
       docked(h);
@@ -258,7 +240,7 @@ const BEATS = [
       sitting(grandpa, SEATS.grandpa, -0.45, dt, t);
       act(grandpa, [[0, seat({ look: 0.1, nod: 0.2 })], [2.2, seat((u) => ({ look: -0.55 * smooth(0, 0.6, u), nod: -0.05 }))], [4.6, seat((u) => ({ look: -0.5, nod: -0.02 + 0.05 * sin(u * 3), right: [-0.62, 0.1, -0.85], left: [-1.0, 0.25, -0.75], tilt: -0.05 }))]], t);
     } },
-  { at: 0.9, after: 1.7, // everything you had to tell him
+  { at: 0.9, after: 1.7,
     shots: [{ from: 0, lasts: 6.8, fov: 28, eye: [[0.5, 1.5, 4.4], [0.0, 1.45, 4.0]], look: [[-2.4, 1.2, 1.9]] }],
     play(h, t, dt, grandpa, you) {
       docked(h);
@@ -267,7 +249,7 @@ const BEATS = [
       sitting(grandpa, SEATS.grandpa, -0.45, dt, t);
       act(grandpa, [[0, seat({ look: -0.5 })]], t);
     } },
-  { at: 1.5, after: 1.6, // he gets up, and holds you
+  { at: 1.5, after: 1.6,
     shots: [{ from: 0, lasts: 10.5, fov: 34, eye: [[1.9, 1.75, 5.6], [-3.6, 1.55, 5.5]], look: [[-0.8, 1.05, 1.7], [-0.95, 1.12, 1.6]] }],
     play(h, t, dt, grandpa, you) {
       docked(h);
@@ -276,7 +258,7 @@ const BEATS = [
       act(you, [[0, { nod: 0.2 }], [1.2, hug]], t);
       act(grandpa, [[0, { left: [-0.9, 0.75, -0.5], right: [-0.9, 0.75, -0.5] }], [1.3, (u) => { const pat = max(0, sin(u * 4.4)) * smooth(1.5, 2.5, u); return { ...hug(u), left: [-1.28 - 0.1 * pat, 0.2, -0.75 - 0.18 * pat], tilt: 0.12, nod: 0.12 }; }]], t);
     } },
-  { at: 1.0, after: 1.3, // her strawberries
+  { at: 1.0, after: 1.3,
     shots: [{ from: 0, lasts: 7, fov: 32, eye: [[0.9, 1.35, 6.3], [1.3, 1.3, 5.8]], look: [[0.45, 0.78, 0.5], [0.75, 0.76, 0.5]] }],
     play(h, t, dt, grandpa, you) {
       docked(h);
@@ -285,7 +267,7 @@ const BEATS = [
       act(you, [[0, seat({ look: 0.55 })], [4, seat((u) => ({ look: 0.6, nod: -0.08, bounce: 0.012 * Math.abs(sin(u * 8)) * between(1.6, 0.2, u) }))]], t);
       act(grandpa, [[0, seat({ look: -0.35 })], [0.9, seat({ look: 0.75, nod: 0.18, left: [-0.62, 0.1, -0.85], right: [-0.62, 0.1, -0.85] })], [3.4, seat((u) => ({ look: -0.45, nod: 0.05 * sin(u * 4), tilt: -0.04 }))]], t);
     } },
-  { at: 0.9, after: 3.6, // the lights come on
+  { at: 0.9, after: 3.6,
     shots: [{ from: 0, lasts: 10.5, fov: 46, inside: true, eye: [[0.1, 2.0, -1.5], [0.0, 2.55, -1.6]], look: [[0, 1.05, 2.5], [0, 1.0, 2.5]] }],
     play(h, t, dt, grandpa, you) {
       docked(h);
@@ -294,7 +276,7 @@ const BEATS = [
       act(you, [[0, seat({ look: 0.1, nod: 0.12 })]], t);
       act(grandpa, [[0, seat({ look: -0.05, nod: 0.12 })]], t);
     } },
-  { at: 0.5, after: 1.9, // every window
+  { at: 0.5, after: 1.9,
     shots: [{ from: 0, lasts: 5.5, fov: 26, eye: [[-0.9, 1.25, 6.0], [-0.5, 1.2, 5.7]], look: [[0.12, 0.92, 0.4]] }],
     play(h, t, dt, grandpa, you) {
       docked(h);
@@ -303,7 +285,7 @@ const BEATS = [
       act(you, [[0, seat({ nod: 0.1 })], [3, seat({ look: 0.6, nod: 0 })]], t);
       act(grandpa, [[0, seat({ nod: 0.1, right: [-1.45, -0.05, -0.2], look: -0.05 })], [2.4, seat((u) => ({ nod: 0.06 * sin(u * 3), look: -0.35 }))]], t);
     } },
-  { at: 1.0, after: 4.6, // go on, now
+  { at: 1.0, after: 4.6,
     shots: [{ from: 0, lasts: 5.2, fov: 31, eye: [[1.6, 1.55, 6.1], [1.2, 1.5, 5.8]], look: [[-1.0, 1.05, 1.9]] }, { from: 5.0, lasts: 5, fov: 40, eye: [[-10.6, 2.6, 10.2], [-13.5, 0.2, 14.5]], look: [[-2.2, 1.0, 1.6], [-3.0, 1.6, 1.6]] }],
     play(h, t, dt, grandpa, you) {
       if (t < 5) docked(h); else h.float(DOCK[0], DOCK[1] - 2.2 * smooth(6, 11, t), DOCK[2], false);
@@ -312,7 +294,7 @@ const BEATS = [
       act(you, [[0, { nod: -0.04 }], [2.6, (u) => ({ nod: 0.1 * sin(min(PI * 2, u * 6)), left: [-0.05, 0.14, -0.2] })], [4.95, POSE.byeLeft]], t);
       act(grandpa, [[0, { right: [-1.52, -0.1, -0.12], nod: 0.06, eyes: 0.18 }], [4.95, POSE.byeRight]], t);
     } },
-  { at: 2.2, after: 2.6, // your own porch, that evening. The camera is set by the game, see `porch` in main.js.
+  { at: 2.2, after: 2.6,
     shots: [{ from: 0, lasts: 9, fov: 34, eye: [[0, 0, 0]], look: [[0, 0, 1]] }], porch: true,
     play(h, t, dt, grandpa, you) { h.float(0, -400, 0, false); stay(you, [-40, 0], 0, dt, t); stay(grandpa, [-42, 0], 0, dt, t); } },
 ];

@@ -1,10 +1,7 @@
-// Grandpa's letters, and what to do next.
 import { TALES, GIFT } from './tales.js';
 import { FARMS, CLUMPS, ROWS } from './place.js';
 import { CROPS, favorOf, STAND_PRICE, ready, crew, freed, BILL, offers, advise, bedPrice } from './economy.js';
 
-// The pages of the book, told by you. Each line is one click; `scene` names what stands on the page (src/intro.js).
-// A line's recording is named after it: gold-1, gold-2, bloom-1 and so on.
 export const TALE = [
   { scene: 'gold', lines: [
     'When I was small, my grandpa had a farm that was a little bit magic. When it rained, the pumpkins turned to gold.',
@@ -30,10 +27,8 @@ export const TALE = [
   ] },
 ];
 
-// What you say once the desk has landed on the book: as he starts, and when there is nothing left to take.
 export const TAKEN = ['Then the tax men came. They took everything that was not nailed down.', 'They never even looked at the seed.'];
 
-// The last page, once the bill is signed: from here on it is up to whoever plays.
 export const CLOSING = { scene: 'turn', lines: ['So I signed it. One billion dollars, and one seed to start with.', 'Grandpa took care of everyone. Now it\'s your turn. Help his farm grow again.'] };
 
 export const LETTERS = [
@@ -75,7 +70,6 @@ I went home and fixed a fence. I think about that fence more than I should.` },
 One last thing. Do not go until the ranch can run without you. Not because it needs you. So that you can look down and not count the chores.` },
 ];
 
-// Said one at a time on the way up.
 export const SKY = [
   'Well, look at that.',
   'There is the porch. I set out two cups every evening, you know.',
@@ -87,8 +81,6 @@ export const SKY = [
   'Go and see where the wind goes.',
 ];
 
-// Which letters have arrived.
-// Up on grandpa's porch, after the flight. Lines 2, 4, 5, 7 and 8 are his, the rest are yours.
 export const AFTER = [
   'The wind didn\'t go anywhere. It only went up.',
   'There you are. I kept yours warm.',
@@ -103,7 +95,6 @@ export const AFTER = [
 
 export const mail = (game) => (game.parts > 0 ? 3 + game.parts : crew(game) || game.jobs.keeper + game.jobs.waterer + game.jobs.picker > 0 ? 3 : game.stand ? 2 : game.beds > 3 || game.fields > 1 ? 1 : 0);
 
-// What each kind of control is called, for the lines under a mission.
 const HANDS = {
   keyboard: { move: 'Walk with W A S D and look with the mouse.', use: 'hold E', tap: 'press E', shop: 'Press Q' },
   touch: { move: 'Drag on the left to walk and on the right to look.', use: 'hold Use', tap: 'tap Use', shop: 'Tap the shop button' },
@@ -111,7 +102,6 @@ const HANDS = {
 };
 const count = (list) => Object.values(list).reduce((a, b) => a + b, 0);
 
-// The first minutes, one thing at a time. `at` points the way, `how` says how it is done, and `buy` is something from the catalogue.
 const FIRST = [
   { text: 'Plant a carrot', of: 1, done: (g, s) => g.picked || s.planted, at: 'bed', how: (h) => `Go to the orange arrow, look at the soil and ${h.use}.` },
   { text: 'Your carrot is growing', of: 1, done: (g, s) => (g.picked ? 1 : s.grown), at: 'bed', bar: true, how: () => 'Watch it come up. It only takes a moment.' },
@@ -140,12 +130,10 @@ const FIRST = [
 ];
 export const learning = (game) => game.step < FIRST.length;
 
-// Something to buy: what it is, what it does for you, and how far the money goes.
 const LOWER = /^(?!Grandpa|Rusty|Bucket|Pixel|Nova|Comet)/;
 function purchase(game, offer, hands, quiet) {
   const name = LOWER.test(offer.name) ? offer.name[0].toLowerCase() + offer.name.slice(1) : offer.name;
   const text = { help: `Hire ${offer.name}`, seeds: `Buy ${name} seeds`, balloon: `Balloon: ${name}` }[offer.page] ?? (['barn', 'field'].includes(offer.id) ? offer.name : `Buy ${name}`);
-  // Seeds are bought in person.
   if (offer.page === 'seeds') return { text, how: offer.locked && offer.why ? `The seed store: ${offer.why[0].toLowerCase()}${offer.why.slice(1)}.` : `At the seed store by the path. ${offer.about}`, have: 0, of: offer.price, money: true, buy: offer.id, picture: offer.id, at: game.money >= offer.price ? 'cart' : undefined, ready: offer.locked ? '' : `Walk to the seed store and ${hands.tap}`, quiet };
   return { text, how: offer.locked && offer.why ? `${offer.why}.` : offer.about, have: 0, of: offer.price, money: true, buy: offer.id, picture: offer.picture ?? offer.id, ready: offer.locked ? '' : `${hands.shop} to buy it`, quiet };
 }
@@ -156,11 +144,9 @@ export function goal(game, seen, device = 'keyboard') {
   if (next.have < next.of || !next.money) next.ready = '';
   return next;
 }
-// What to do about the farms, for the mission sign: the first one awake that still needs you.
 function errand(game, seen, hands) {
   const open = game.lands.map((_, k) => k).filter((k) => k < game.debt.won && !(game.lands[k].open && game.lands[k].sown));
   if (!open.length) return memory(game, hands);
-  // One who waits for crops you do not have yet can wait a little longer.
   const i = open.find((k) => { const favor = game.lands[k].met && favorOf(game, k); return !favor || seen.held?.[favor.crop]; }) ?? open[0];
   const land = game.lands[i];
   const { name } = FARMS[i];
@@ -170,7 +156,6 @@ function errand(game, seen, hands) {
   if (!land.open) return { text: `Clear the weeds with ${name}`, have: CLUMPS.filter((_, k) => land.pulled >> k & 1).length, of: CLUMPS.length, at, quiet: true, picture: 'glove1', how: `Look at a clump and ${hands.use}. Then there is room for ${ROWS * ROWS} more plants.` };
   return { text: `Plant something at ${name}'s`, have: 0, of: 1, at, quiet: true, picture: 'sow1', how: `${name} waters it, picks it and brings the crops to your stand.` };
 }
-// What grandpa did for each of them comes out bit by bit, as their field grows and you bring something for the table.
 function memory(game, hands) {
   const canGrow = (k) => CROPS.findIndex(({ id }) => id === FARMS[k].crop) < game.seeds;
   const i = game.lands.findIndex((land, k) => k < game.debt.won && (!land.told || (land.told === 1 && canGrow(k))));
@@ -183,7 +168,6 @@ function memory(game, hands) {
   if (!told) return { text: `Hear ${name}'s story`, have: 0, of: 1, at, picture: 'letter', how: `${tales[0][0]}. Follow the compass and ${hands.tap} next to ${name}.` };
   return { text: `Bring ${name} ${GIFT} ${CROPS.find(({ id }) => id === crop).many}`, have: brought, of: GIFT, at, quiet: true, picture: crop, how: `Then you hear the rest of it: ${tales[1][0][0].toLowerCase()}${tales[1][0].slice(1)}.` };
 }
-// Where the story is, for the top of the mission sign.
 export function chapter(game) {
   if (game.flown) return 'The end, and after';
   if (!game.stand) return 'Chapter 1: One last seed';
@@ -207,7 +191,6 @@ function plain(game, seen, hands) {
   }
   if (game.flown) return { text: 'Nothing you have to do', have: 1, of: 1 };
   if (ready(game)) return { text: 'Your balloon is waiting on the hill', have: 1, of: 1, at: 'hill' };
-  // From here on, whatever helps most for its price. When only huge things are left, the bill comes first.
   const offer = advise(game);
   const bed = bedPrice(game);
   if (bed !== null && (!offer || bed <= offer.price)) return { text: 'Dig another bed', of: bed, money: true, at: 'next', quiet: true, how: 'More room for more crops.', ready: `Go there and ${hands.use}` };

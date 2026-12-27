@@ -1,5 +1,3 @@
-// All models are built here in code: smooth, chunky shapes with a soft
-// dark-to-light gradient from bottom to top.
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -10,8 +8,6 @@ import { gpu } from './gpu.js';
 const { PI, sin, cos } = Math;
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
 
-// Places and colours a piece. `color` is one colour, or [bottom, top].
-// `leaf` marks what takes a tree's own tint.
 export function part(geometry, color, { at = [0, 0, 0], turn = [0, 0, 0], scale = [1, 1, 1], leaf = 0 } = {}) {
   let g = geometry;
   g.deleteAttribute('uv');
@@ -34,13 +30,11 @@ export function part(geometry, color, { at = [0, 0, 0], turn = [0, 0, 0], scale 
 export const join = (...parts) => mergeGeometries(parts.flat(Infinity));
 export const cylinder = (top, bottom, h, sides = 16) => new THREE.CylinderGeometry(top, bottom, h, sides);
 export const ball = (r, detail = 3) => new THREE.SphereGeometry(r, 6 + detail * 4, 4 + detail * 3);
-// Thin pieces get by with a single step round their edges.
 export const box = (x, y, z, r = 0.03) => new RoundedBoxGeometry(x, y, z, Math.min(x, y, z) < 0.4 ? 1 : 2, Math.min(r, x / 2.01, y / 2.01, z / 2.01));
 export const pill = (r, h) => new THREE.CapsuleGeometry(r, h, 4, 12);
 export const ring = (r, tube, arc = PI * 2) => new THREE.TorusGeometry(r, tube, 8, 24, arc);
 export const each = (n, make) => Array.from({ length: n }, (_, i) => make(i, i / n * PI * 2));
 
-// Moves every point through `shape`, then smooths the surface again.
 export function sculpt(geometry, shape) {
   geometry.deleteAttribute('uv');
   geometry.deleteAttribute('normal');
@@ -55,18 +49,14 @@ export function sculpt(geometry, shape) {
   return g;
 }
 
-// ---- Trees ----
+const LEAF = ['#b9adb4', '#fffdf0'];
 
-const LEAF = ['#b9adb4', '#fffdf0']; // shaded violet below, warm light on top
-
-// A lumpy cloud of leaves.
 export const puff = (r, detail, seed = 0) => sculpt(new THREE.IcosahedronGeometry(r, detail), (p) => {
   const lump = sin(p.x / r * 4.2 + seed) * sin(p.y / r * 4.6 + seed * 2) * sin(p.z / r * 4.4 - seed);
   p.multiplyScalar(1 + lump * 0.13);
   if (p.y < 0) p.y *= 0.78;
 });
 
-// One drooping, scalloped tier of a pine.
 function skirt(radius, h, sides, rows, seed = 0) {
   const outline = [[0, 1], [0.22, 0.84], [0.52, 0.48], [0.96, 0.03], [0.97, -0.06], [0.3, 0.06]];
   const points = rows > 4 ? outline : [outline[0], outline[2], outline[4]];
@@ -81,9 +71,7 @@ function skirt(radius, h, sides, rows, seed = 0) {
   });
 }
 
-// `from` is where the trunk starts: 0 when standing, the cut when it has been felled.
-// With enough sides it gets roots that grip the ground and long ridges of bark.
-const BARK = -1; // marks bark for the tree shader, which cuts the finer grooves
+const BARK = -1;
 function trunk(top, r0, r1, sides, from, color = LOOK.bark, bend = 0, rough = true) {
   const rows = sides > 12 ? 22 : sides > 6 ? 7 : 1;
   const g = sculpt(new THREE.CylinderGeometry(r1, r0, top - from, sides, rows).translate(0, (top + from) / 2, 0), (p) => {
@@ -99,7 +87,6 @@ function trunk(top, r0, r1, sides, from, color = LOOK.bark, bend = 0, rough = tr
   return pieces;
 }
 
-// A limb that leaves the trunk and curves up into the crown.
 export function limb(from, to, r, detail) {
   const [rows, sides] = detail > 2 ? [8, 8] : [3, 5];
   const a = v(...from);
@@ -108,7 +95,7 @@ export function limb(from, to, r, detail) {
   const g = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, middle, b), rows, r, sides);
   const { position } = g.attributes;
   const p = v(0, 0, 0);
-  for (let i = 0; i < position.count; i++) { // thinner towards the tip
+  for (let i = 0; i < position.count; i++) {
     const t = Math.floor(i / (sides + 1)) / rows;
     p.fromBufferAttribute(position, i);
     const core = new THREE.QuadraticBezierCurve3(a, middle, b).getPoint(t);
@@ -118,14 +105,13 @@ export function limb(from, to, r, detail) {
   return part(g, LOOK.bark, { leaf: BARK });
 }
 
-// Single leaves standing off a puff, so its outline is leafy rather than smooth.
 export function foliage(r, count, at, scale = [1, 1, 1], size = 0.36) {
   const list = [];
   for (let i = 0; i < count; i++) {
     const y = 1 - (i + 0.5) / count * 1.96;
     const a = i * 2.39996;
     const out = v(Math.sqrt(Math.max(0, 1 - y * y)) * cos(a), y, Math.sqrt(Math.max(0, 1 - y * y)) * sin(a));
-    const spin = -PI / 2 + sin(i * 1.7) * 1.1; // leaves hang, tips down
+    const spin = -PI / 2 + sin(i * 1.7) * 1.1;
     const s = size * (0.7 + (i * 7 % 10) / 16);
     const across = v(0, 1, 0).cross(out).normalize();
     const along = out.clone().cross(across);
@@ -133,14 +119,12 @@ export function foliage(r, count, at, scale = [1, 1, 1], size = 0.36) {
     const wide = tip.clone().cross(out).normalize();
     const base = out.clone().multiplyScalar(r * 0.97);
     if (out.y < 0) base.y *= 0.8;
-    // Each leaf catches the light a little differently, but still as part of the crown.
     const lit = tip.clone().cross(wide).multiplyScalar(-0.75).add(out).normalize();
     list.push({ base, tip, wide, lit, s });
   }
   return leafy(list, 0.27, at, scale);
 }
 
-// Sprays of needles lying down a pine's skirt and hanging over its rim.
 function needles(radius, h, count, at, size) {
   const list = [];
   for (let i = 0; i < count; i++) {
@@ -180,7 +164,6 @@ function leafy(list, width, at, scale) {
   return made;
 }
 
-// Under real leaves the crown itself is only the shade between them.
 const DEEP = ['#7f7480', '#cfc9b4'];
 const crown = (detail, geometry, at, scale) => part(geometry, detail === 3 ? DEEP : LEAF, { at, scale, leaf: 1 });
 const leaves = (geometry, at, scale = [1, 1, 1], turn) => part(geometry, LEAF, { at, scale, turn, leaf: 1 });
@@ -233,7 +216,7 @@ const builders = {
 
 export const trees = Object.fromEntries(Object.entries(builders).map(([kind, build]) => [kind, { far: build(0), mid: build(1), near: build(2) }]));
 
-export const wind = { value: 0 }; // seconds of wind so far, shared by everything that sways
+export const wind = { value: 0 };
 
 export function leafMaterial(sway = true) {
   if (gpu) return gpu.leafMaterial(sway, wind);
@@ -249,11 +232,9 @@ export function leafMaterial(sway = true) {
           vColor.rgb = color.rgb * mix(vec3(1.0), instanceColor.rgb, max(leaf, 0.0));
         #endif
         #ifdef USE_INSTANCING
-          // No two trunks are quite the same brown.
           float tone = fract(sin(dot(floor(instanceMatrix[3].xz * 7.0), vec2(12.99, 78.23))) * 43758.5);
           if (leaf < -0.5) vColor.rgb *= mix(vec3(0.72, 0.7, 0.72), vec3(1.22, 1.12, 0.98), tone);
         #endif`);
-    // Dabs of lighter and darker leaves, and sun glowing through the edges.
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying float vLeaf;\nvarying vec3 vSpot;\n${noiseGLSL}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -262,16 +243,13 @@ export function leafMaterial(sway = true) {
         float dab = noise2(dabAt * 2.2) * 0.6 + noise2(dabAt * 5.0 + vSpot.xz) * 0.4;
         diffuseColor.rgb *= 1.0 + (dab - 0.5) * mix(0.35, 0.75, max(vLeaf, 0.0)) * near;
         if (vLeaf < -0.5) {
-          // Bark: long, broken grooves, dark at the bottom, with worn ridges between.
           vec2 grain = vec2(atan(vSpot.z, vSpot.x) * 4.6, vSpot.y * 1.15);
           grain.x += (noise2(vSpot.xy * 1.6) - 0.5) * 1.3;
           float groove = abs(noise2(grain) - 0.5) * 2.0;
           float fine = noise2(grain * vec2(3.1, 5.0));
           diffuseColor.rgb *= mix(1.0, mix(0.42, 1.18, smoothstep(0.02, 0.3, groove)) * (0.82 + fine * 0.36), near);
-          // Moss climbs a little way up from the roots.
           float moss = smoothstep(0.75, 0.1, vSpot.y + noise2(grain * 1.7) * 0.5) * 0.55;
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.2, 0.05), moss * near);
-          // Into the shade of the crown.
           diffuseColor.rgb *= mix(1.0, 0.24, smoothstep(2.1, 3.5, vSpot.y + length(vSpot.xz) * 0.5));
         }`)
       .replace('#include <opaque_fragment>', `
@@ -289,8 +267,6 @@ export function leafMaterial(sway = true) {
   material.customProgramCacheKey = () => `leaf-${sway}`;
   return material;
 }
-
-// ---- Small things on the ground ----
 
 export const props = {
   bush: join(
@@ -319,9 +295,6 @@ const shiny = new Set([solid]);
 let surroundings = null;
 export const reflect = (map) => { surroundings = map; for (const m of shiny) m.envMap = map; };
 
-// The material for sculpted things. Its `skin` attribute says, point by point, how
-// glossy it is, how strong its grain is (pores, streaks) and how much sun comes through.
-// `patch` lets a kind of thing add its own lines to the shader. `kind` says the same to src/webgpu/index.js.
 export function skinMaterial({ patch, key = 'skin', kind, ...settings } = {}) {
   if (gpu) {
     const made = gpu.skinMaterial({ envMap: surroundings, wind, ...kind, ...settings });
@@ -345,7 +318,7 @@ float noise3(vec3 p) {
   return mix(mix(mix(hash31(i), hash31(i + vec3(1, 0, 0)), f.x), mix(hash31(i + vec3(0, 1, 0)), hash31(i + vec3(1, 1, 0)), f.x), f.y),
     mix(mix(hash31(i + vec3(0, 0, 1)), hash31(i + vec3(1, 0, 1)), f.x), mix(hash31(i + vec3(0, 1, 1)), hash31(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
-float skinClose; // 1 close up, 0 where the grain would only shimmer
+float skinClose;
 float skinHeight;
 float grainAt(vec3 p) {
   float pores = smoothstep(0.62, 0.86, noise3(p * 210.0));
@@ -358,7 +331,6 @@ float grainAt(vec3 p) {
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = clamp(mix(0.95, 0.22, vSkin.x) + (0.5 - skinHeight) * 0.22 * vSkin.y * skinClose, 0.12, 1.0);`)
       .replace('#include <normal_fragment_maps>', `
         if (skinClose > 0.0 && vSkin.y > 0.0) {
-          // The surface tilts with the grain, as measured across the screen.
           vec3 across = dFdx(-vViewPosition), up = dFdy(-vViewPosition);
           vec2 slope = vec2(dFdx(skinHeight), dFdy(skinHeight)) * 0.0011 * vSkin.y * skinClose;
           vec3 r1 = cross(up, normal), r2 = cross(normal, across);
@@ -369,7 +341,6 @@ float grainAt(vec3 p) {
         {
           vec3 toEye = normalize(vViewPosition);
           vec3 toSun = directionalLights[0].direction;
-          // Sun through a leaf, and the soft glow just past the edge of the light.
           float behind = max(dot(-normalize(normal), toSun), 0.0);
           outgoingLight += diffuseColor.rgb * directionalLights[0].color * vSkin.z * (behind * 0.16 + pow(max(dot(-toEye, toSun), 0.0), 3.0) * 0.12);
           float rim = pow(1.0 - clamp(dot(normalize(normal), toEye), 0.0, 1.0), 3.0);
@@ -387,9 +358,7 @@ export const mesh = (geometry) => {
   return m;
 };
 
-// The same for a model from Blender.
 let sculpted = null;
-// With `far`, a lighter model takes its place beyond that many `metres`.
 export const sculpture = (geometry, far, metres = 12) => {
   if (far) {
     const lod = new THREE.LOD();
@@ -401,14 +370,11 @@ export const sculpture = (geometry, far, metres = 12) => {
   return m;
 };
 
-// A hand closed round something that runs along y.
 export function hand(side) {
   const made = new THREE.Mesh(art[side], cloth);
   made.castShadow = made.receiveShadow = false;
   return made;
 }
-
-// ---- The house ----
 
 export function cabin() {
   const logs = [];
@@ -427,7 +393,6 @@ export function cabin() {
     ...[-2.85, 2.7].map((x) => part(new THREE.ExtrudeGeometry(gable, { depth: 0.15, bevelEnabled: false }), LOOK.wood, { at: [x, 3.05, 0], turn: [0, PI / 2, 0] })),
     slope(1), slope(-1),
     part(cylinder(0.14, 0.14, 7.7, 12), LOOK.roof, { at: [0, 5.24, 0], turn: [0, 0, PI / 2] }),
-    // Door and windows, on the side that faces the forest.
     part(box(1.25, 2.2, 0.16, 0.08), LOOK.cream, { at: [0.3, 1.25, -2.2] }),
     part(box(1, 2, 0.2, 0.06), LOOK.red, { at: [0.3, 1.2, -2.23] }),
     part(ball(0.06, 1), LOOK.gold, { at: [-0.05, 1.2, -2.36] }),
@@ -439,14 +404,12 @@ export function cabin() {
       part(box(1.2, 0.24, 0.34, 0.07), LOOK.wood, { at: [x, 1.1, -2.38] }),
       ...each(4, (i) => part(puff(0.15, 1, i), i % 2 ? LOOK.red : LOOK.sprout, { at: [x - 0.42 + i * 0.28, 1.27, -2.4] })),
     ]),
-    // Porch step and stone chimney.
     part(box(2.2, 0.24, 1.1, 0.08), LOOK.wood, { at: [0.3, 0.12, -2.9] }),
     ...each(16, (i) => part(puff(0.36, 1, i), LOOK.rock, { at: [-2 + (i % 2) * 0.42, 3.8 + Math.floor(i / 4) * 0.5, 0.75 + (i % 4 > 1 ? 0.45 : 0)] })),
     part(box(1.25, 0.2, 1.25, 0.08), LOOK.rock, { at: [-1.79, 5.7, 0.97] }),
   ));
 }
 
-// A board on two posts. Its face is drawn by the game, so it can count.
 export function sign(texture) {
   const group = new THREE.Group();
   const face = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 1.15), new THREE.MeshLambertMaterial({ map: texture }));
@@ -466,12 +429,10 @@ export const cloud = join([[0, 0, 1], [1.1, -0.1, 0.8], [-1.15, -0.12, 0.75], [0
   .map(([x, y, r], i) => part(sculpt(new THREE.IcosahedronGeometry(r, 3), (p) => { p.multiplyScalar(1 + Math.sin(p.x * 5) * Math.sin(p.y * 5 + 1) * Math.sin(p.z * 5) * 0.12); if (p.y < 0) p.y *= 0.3; }), LOOK.cloud, { at: [x, y * 1.4, (i % 3) * 0.3], scale: [1, 1.25, 1] })));
 
 
-// Many of one thing, of which only those in sight are drawn. `shade` is a lighter shape that casts everybody's shadow.
 export class Scatter {
   #shown = '';
   #sphere = new THREE.Sphere();
 
-  // `places` are { matrix, color }. `reach` is how far off they still show.
   constructor(scene, geometry, material, places, { shade, reach = Infinity } = {}) {
     Object.assign(this, { places, reach });
     geometry.computeBoundingSphere();
@@ -506,12 +467,11 @@ export class Scatter {
   }
 }
 
-// Instances that are left out of the picture and only darken the ground: the first `shown` are drawn, all of them cast.
 export function shadowOnly(mesh, shown = 0) {
   mesh.all = mesh.count;
   mesh.shown = shown;
   mesh.castShadow = true;
-  let casting = false; // WebGPU calls onBeforeRender for shadows as well
+  let casting = false;
   mesh.onBeforeRender = () => { if (!casting) mesh.count = mesh.shown; };
   mesh.onBeforeShadow = () => { casting = true; mesh.count = mesh.all; };
   mesh.onAfterShadow = () => { casting = false; };

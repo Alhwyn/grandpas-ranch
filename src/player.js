@@ -14,9 +14,9 @@ export class Player {
   yaw = 0;
   pitch = 0;
   grounded = true;
-  lift = 0; // how much higher you sit on a horse
-  obstacles = []; // { x, z, r }
-  onStep = () => {}; // hears every footfall
+  lift = 0;
+  obstacles = [];
+  onStep = () => {};
   #bob = 0;
   #kick = new THREE.Vector2();
   #shake = 0;
@@ -38,7 +38,6 @@ export class Player {
     this.pitch = THREE.MathUtils.clamp(this.pitch - look.y * settings.sensitivity, -1.5, 1.5);
   }
 
-  // Nudges the view, as when an axe bites.
   kick(pitch, roll) {
     this.#kick.x += pitch;
     this.#kick.y += roll;
@@ -74,7 +73,6 @@ export class Player {
     for (const o of this.obstacles) this.#pushOut(o.x, o.z, o.r);
 
     const floor = height(p.x, p.z);
-    // Stick to gentle slopes on the way down instead of hopping.
     this.grounded = p.y <= floor || (this.grounded && v.y <= 0 && p.y - floor < 0.3);
     if (this.grounded) {
       p.y = floor;
@@ -85,7 +83,6 @@ export class Player {
     }
   }
 
-  // Moves at `velocity`, for something that is driven: no jumping, and kept off things a little further.
   roll(dt) {
     const p = this.position;
     p.addScaledVector(this.velocity, dt);
@@ -96,7 +93,6 @@ export class Player {
     this.grounded = true;
   }
 
-  // Looks at yourself from behind and above, `far` metres away.
   placeBehind(camera, far, up) {
     const p = this.position;
     const pitch = THREE.MathUtils.clamp(this.pitch - 0.42, -1.3, 0.0);

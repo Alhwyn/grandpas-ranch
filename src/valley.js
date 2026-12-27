@@ -1,4 +1,3 @@
-// The five neighboring farms, asleep and grey since the dry year. Grandpa's magic reaches them one by one.
 import * as THREE from 'three';
 import { FARMS, FARM, height } from './place.js';
 import { barn, cottage, fence } from './ranch.js';
@@ -28,7 +27,6 @@ function board(...lines) {
 }
 
 export class Valley {
-  // `free` is a shared list, 0 for asleep and 1 for awake, that the ground is coloured by.
   constructor(scene, free) {
     this.free = free;
     const shed = barn().geometry.clone().scale(0.62, 0.62, 0.62).rotateY(-0.5).translate(-8.6, 0, -8.5);
@@ -39,7 +37,6 @@ export class Valley {
       group.position.set(farm.x, y, farm.z);
       const ground = (x, z) => height(farm.x + x, farm.z + z) - y;
       const amount = { value: 0 };
-      // One material to a farm, so that each can come back to life on its own.
       const material = gpu?.farmMaterial(amount) ?? new THREE.MeshLambertMaterial({ vertexColors: true });
       if (!gpu) material.onBeforeCompile = (shader) => {
         shader.uniforms.uFree = amount;
@@ -71,12 +68,10 @@ export class Valley {
     });
   }
 
-  // `won` farms are awake. They change over a few seconds.
   update(dt, won, frustum) {
     this.farms.forEach((farm, i) => {
       this.free[i] = i < won ? Math.min(1, this.free[i] + dt / 4) : 0;
       const free = this.free[i];
-      // A farm out of sight is not drawn at all.
       SPHERE.center.copy(farm.group.position);
       farm.group.visible = !frustum || frustum.intersectsSphere(SPHERE);
       if (farm.shown === free) return;
@@ -87,7 +82,6 @@ export class Valley {
       for (let k = 0; k < count; k++) {
         const x = (k % COLUMNS - (COLUMNS - 1) / 2) * 3.6;
         const z = -0.6 + Math.floor(k / COLUMNS) * 3.8;
-        // They come up in a wave, on both sides of the field that you may share.
         const t = Math.min(1, Math.max(0, free * 2.2 - k / count * 1.2));
         dummy.position.set(x, farm.ground(x, z), z);
         dummy.rotation.set(0, k * 2.4, 0);
@@ -99,13 +93,11 @@ export class Valley {
     });
   }
 
-  // Straight to how things are, as after loading.
   settle(won) { this.free.forEach((_, i) => { this.free[i] = i < won ? 1 : 0; }); }
 }
 
 export const farmGLSL = `
 uniform float uFree[${FARMS.length}];
-// How much a spot belongs to a neighboring farm, and how alive that farm is.
 vec2 farmAt(vec2 p) {
   vec2 found = vec2(0.0);
   ${FARMS.map(({ x, z }, i) => `{ vec2 q = abs(p - vec2(${x.toFixed(1)}, ${z.toFixed(1)})); float in_ = 1.0 - smoothstep(${(FARM - 0.8).toFixed(1)}, ${(FARM + 0.6).toFixed(1)}, max(q.x, q.y) + noise2(p * 0.7) * 1.2); found += vec2(in_, uFree[${i}] * in_); }`).join('\n  ')}

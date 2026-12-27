@@ -20,7 +20,6 @@ FAR = {'soil': 0.10, 'cart': 0.12, 'table': 0.10, 'tractor': 0.18, 'wheel-back':
        'stand': 0.10, 'stand-till': 0.12, 'stand-sides': 0.25, 'stand-kiosk': 0.25, 'stand-hall': 0.20,
        'barn': 0.16, 'barn-doors': 0.35, 'barn-inside': 0.08, 'barn-patches': 0.15, 'barn-workshop': 0.09, 'barn-factory': 0.30, 'barn-kettle': 0.2, 'barn-gear': 0.12,
        'pinch-body': 0.09, 'pinch-cold': 0.15, 'pinch-warm': 0.15, 'pinch-hat': 0.2, 'pinch-leg': 0.15, 'pinch-arm': 0.15}
-# What grows on the neighbors' farms, never seen from nearer than a road's width.
 TINY = {name: 0.30 for crop in ('strawberry', 'corn', 'pumpkin', 'watermelon', 'sunflower') for name in (f'{crop}-plant-far', 'pumpkin-far' if crop == 'pumpkin' else f'{crop}-small-far')}
 
 

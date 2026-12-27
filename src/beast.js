@@ -1,17 +1,13 @@
-// Animals from art/beast.py: one skin over bones, and real fur up close.
-// The fur is the skin drawn again in thin layers, each a little further out and
-// showing only the hairs that reach that far.
 import * as THREE from 'three';
 import { art } from './art.js';
 import { skinMaterial } from './models.js';
 import { gpu } from './gpu.js';
 
-const LAYERS = [16, 7]; // near, and a few steps away
-const NEAR = 3.6, AFAR = 9.5; // metres
+const LAYERS = [16, 7];
+const NEAR = 3.6, AFAR = 9.5;
 
-export const fur = { reach: 1 }; // less on slower computers, see src/pace.js
+export const fur = { reach: 1 };
 
-// How fine the fur is, in hairs per metre, and what share of the skin it covers.
 const FUR = { sheep: { hairs: 210 }, cow: { hairs: 380 }, pig: { hairs: 420, cover: 0.22 }, hen: { hairs: 250 }, duck: { hairs: 270 }, rooster: { hairs: 260 }, horse: { hairs: 420 }, goat: { hairs: 420 }, dog: { hairs: 430 }, cat: { hairs: 640 } };
 
 const furs = new Map();
@@ -32,9 +28,7 @@ function furMaterial(longest, { hairs = 470, cover = 1 }) {
         .replace('#include <common>', '#include <common>\nvarying float vHigh;\nvarying float vFur;')
         .replace('#include <color_fragment>', `#include <color_fragment>
           if (vFur < 0.004) discard;
-          // Bent a little, so that no rows or rings show.
           vec3 at = (vOwn + 0.0035 * sin(vOwn.yzx * 74.0 + 2.0 * sin(vOwn.zxy * 41.0))) * ${hairs.toFixed(1)};
-          // Further off, single hairs are finer than a pixel and must not sparkle.
           float blur = smoothstep(0.35, 0.95, min(abs(dFdx(vViewPosition.x)), abs(dFdy(vViewPosition.y))) * ${(hairs * 0.75).toFixed(1)});
           vec3 cell = floor(at);
           float one = hash31(cell), two = hash31(cell + 17.3), three = hash31(cell + 41.7);
@@ -42,13 +36,11 @@ function furMaterial(longest, { hairs = 470, cover = 1 }) {
           float tall = mix((0.55 + 0.45 * one) * (0.62 + 0.55 * lock), 0.45 + 0.25 * lock, blur);
           float thin = 1.0 - vHigh / tall;
           if (${cover < 1 ? `three > ${cover.toFixed(2)} || ` : ''}thin < 0.0 || length(at - cell - vec3(0.35 + 0.3 * one, 0.35 + 0.3 * two, 0.35 + 0.3 * three)) > 0.20 + 0.40 * sqrt(max(thin, 0.0)) + blur * 2.0) discard;
-          // Dark between the hairs, bright where the light reaches; no two hairs quite alike.
           float shade = mix(${cover < 1 ? '0.95' : '0.42'}, 1.16, smoothstep(0.0, 0.75, vHigh)) * (0.80 + 0.34 * two) * (0.86 + 0.26 * lock);
           diffuseColor.rgb *= mix(shade, mix(0.78, 1.0, vHigh) * (0.90 + 0.18 * lock), blur);
           vec3 tilt = (vec3(one, two, three) - 0.5) * (1.0 - blur);`)
         .replace('skinClose = 1.0', 'skinClose = 0.0 * 1.0')
         .replace('#include <opaque_fragment>', `
-          // Light catches the tips, most of all against the sun.
           outgoingLight += diffuseColor.rgb * pow(1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0), 2.0) * vHigh * 0.35;
           #include <opaque_fragment>`)
         .replace('#include <lights_physical_fragment>', 'normal = normalize(normal + tilt * 0.55);\n#include <lights_physical_fragment>');
@@ -65,7 +57,7 @@ function coat(geometry, count) {
     layered.instanceCount = count;
     layered.setIndex(new THREE.BufferAttribute(geometry.index.array.subarray(0, geometry.userData.furry), 1));
     for (const name of ['position', 'normal', 'color', 'skin', 'fur', 'comb', 'skinIndex', 'skinWeight']) layered.setAttribute(name, geometry.attributes[name]);
-    if (gpu) { // it takes eight lists at most, so two of them become one
+    if (gpu) {
       const { fur: long, comb } = geometry.attributes;
       layered.deleteAttribute('fur');
       layered.setAttribute('comb', new THREE.BufferAttribute(Int16Array.from({ length: long.count * 4 }, (_, i) => Math.round((i % 4 < 3 ? comb.getComponent(i >> 2, i % 4) : long.getX(i >> 2)) * 32767)), 4, true));
@@ -76,7 +68,6 @@ function coat(geometry, count) {
   return coats.get(key);
 }
 
-// A soft dark patch where the animal touches the ground, which the sun's wide shadow is too coarse to show.
 function contact(geometry) {
   geometry.computeBoundingBox();
   const { min, max } = geometry.boundingBox;
@@ -103,7 +94,6 @@ function contact(geometry) {
   return patch;
 }
 
-// Scales, each a small raised plate with a paler edge. They end where the grain does.
 const scales = () => skinMaterial({
   key: 'scales',
   kind: { scales: true },
@@ -167,9 +157,7 @@ export class Beast extends THREE.LOD {
     super.update(camera);
   }
 
-  // Turns one bone from how it was modeled: x nods, y looks around, z leans.
   turn(id, x = 0, y = 0, z = 0) { this.bones[id]?.rotation.set(x, y, z); }
 
-  // 0 is open, 1 is closed.
   blink(much) { for (const [id, line] of this.lids) this.bones[id].quaternion.setFromAxisAngle(line, much * 1.5); }
 }

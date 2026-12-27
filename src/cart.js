@@ -1,4 +1,3 @@
-// The seed store by the path: who runs it, and today's fruit in its baskets.
 import * as THREE from 'three';
 import { CROPS, isNight } from './economy.js';
 import { CART } from './place.js';
@@ -7,17 +6,15 @@ import { sculpture } from './models.js';
 import { art } from './art.js';
 import { Person } from './ranch.js';
 
-const SELLER = 38; // which of the fifty looks
-const SHELVES = [[0.98, 0.3], [1.24, -0.02], [1.5, -0.34]]; // height and depth, as in art/machines.py
-const EACH = 4; // fruit to a basket
-// How big one of each looks in a basket.
+const SELLER = 38;
+const SHELVES = [[0.98, 0.3], [1.24, -0.02], [1.5, -0.34]];
+const EACH = 4;
 export const SHOWN = { blueberry: 0.62, lemon: 0.62, apple: 0.6, banana: 0.52, pineapple: 0.42, grapes: 0.5, mango: 0.55, dragonfruit: 0.5, starfruit: 0.52,
   raspberry: 0.5, orange: 0.58, pear: 0.5, cherry: 0.52, peach: 0.56, kiwi: 0.5, coconut: 0.48, papaya: 0.44, pomegranate: 0.52 };
 
 export class SeedCart {
   #dummy = new THREE.Object3D();
 
-  // `on.fresh()` hears of a new morning.
   constructor(scene, game, material, on) {
     Object.assign(this, { game, on });
     this.model = sculpture(art.cart, art['cart-far']);
@@ -43,7 +40,7 @@ export class SeedCart {
   update(dt, player) {
     const night = isNight(this.game);
     this.model.visible = this.open;
-    this.seller.visible = this.open && !night; // gone home until the morning
+    this.seller.visible = this.open && !night;
     if (!this.open) return;
     if (night !== this.night) {
       if (this.night) this.on.fresh();
@@ -59,7 +56,6 @@ export class SeedCart {
     this.seller.animate(dt, 0);
   }
 
-  // Lays out what is left of each kind.
   draw() {
     this.fruit.forEach((mesh) => mesh?.done(0));
     if (!this.open || isNight(this.game)) return;

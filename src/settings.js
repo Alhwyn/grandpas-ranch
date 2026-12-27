@@ -8,5 +8,5 @@ function load() {
 export const settings = load();
 
 export function saveSettings() {
-  try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* storage can be blocked */ }
+  try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { }
 }

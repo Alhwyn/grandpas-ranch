@@ -1,4 +1,3 @@
-// The special helpers. Each turns up once you have done something they heard about, and waits to be hired.
 import * as THREE from 'three';
 import { STAND, height } from './place.js';
 import { KETTLE, fromBarn } from './barn.js';
@@ -12,9 +11,8 @@ function cookAt() {
   const pot = fromBarn(KETTLE.x, 0, KETTLE.z);
   return [here.x, here.z, Math.atan2(pot.x - here.x, pot.z - here.z) / 1.57];
 }
-const POSTS = { crier: [STAND.x + 4.9, STAND.z - 6.6, 1], bloom: [-1.9, 1.6, 0.6], gale: [-13.6, -20.6, 0.9], pepper: cookAt() }; // x, z and which way they look
+const POSTS = { crier: [STAND.x + 4.9, STAND.z - 6.6, 1], bloom: [-1.9, 1.6, 0.6], gale: [-13.6, -20.6, 0.9], pepper: cookAt() };
 
-// What they say, one line at a time. The first is said before they are hired.
 const LINES = {
   crier: ['Hear ye! I am looking for something worth shouting about.', 'HEAR YE! Oh. Sorry. You are right here.', 'I once announced a cloud. Good crowd.', 'My mother says I was a quiet baby. My mother says it loudly.', 'Fresh fruit! Fresh fruit! It never gets old. Well, the fruit does.'],
   bloom: ['Four giants in one field! May I stay and take notes?', 'I sang to this one. It leaned away.', 'Golden is not a color. It is an opinion the plant has.', 'I have written nine books on soil. Nobody has finished one.', 'Do not tell the carrots they are my second favorite.'],
@@ -32,11 +30,8 @@ export class Folk {
   all = [];
   #time = 0;
 
-  // `on.speak(person, text)` shows a line over a head; `on.came(folk)` and `on.rang()` tell the game,
-  // and `on.tend(person, dt, home)` sends one to work in the fields.
   constructor(scene, game, on) { Object.assign(this, { scene, game, on }); }
 
-  // Everyone who has heard of you by now.
   sync(quiet) {
     for (const one of FOLK) {
       if (!LINES[one.id] || this.all.some((p) => p.who === one.id) || !(this.game.folk.includes(one.id) || one.met(this.game))) continue;
@@ -73,7 +68,7 @@ export class Folk {
       if (Math.hypot(dx, dz) > 12) person.greeted = false;
       const [x, z, turn] = POSTS[person.who];
       const arm = person.arms[1];
-      if (person.who === 'bloom' && this.hired(person)) this.on.tend(person, dt, [x, z]); // the professor waters and picks like a helper
+      if (person.who === 'bloom' && this.hired(person)) this.on.tend(person, dt, [x, z]);
       else {
         walk(person, x, z, 2, dt);
         if (close) person.face(dx, dz, dt); else person.face(sin(turn * 1.57), Math.cos(turn * 1.57), dt);
@@ -84,7 +79,6 @@ export class Folk {
         person.ring = max(0, person.ring - dt);
         arm.rotation.x = person.ring ? -2.3 + sin(person.ring * 22) * 0.45 : -0.55;
       } else if (person.who === 'gale' && !person.cheer) {
-        // Spyglass up to one eye, sweeping the sky.
         if (!close) { arm.rotation.set(-1.95, 0, -0.42); person.top.rotation.y = sin(this.#time * 0.5) * 0.5; } else { person.top.rotation.y *= 0.9; arm.rotation.x = -0.5; }
       } else if (person.who === 'pepper' && !person.cheer) {
         if (this.hired(person) && !close) arm.rotation.set(-1.25 + sin(this.#time * 3.4) * 0.16, 0, Math.cos(this.#time * 3.4) * 0.22); else { arm.rotation.x = -0.6; arm.rotation.z = 0; }

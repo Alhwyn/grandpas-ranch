@@ -1,5 +1,3 @@
-// What the neighbors have to say, by the name of its recording (src/voice/<id>.mp3). Lines that end in -1 and -2 follow each other.
-// `how` it was read is in neighbor-lines.json, next to the recordings.
 export const WORDS = {
   'nora-ask': 'Well, I\'ll be. You woke my farm! But look at this field, honey. Nothing but weeds. Would you give me a hand?',
   'nora-clear': 'Hold on tight and pull. I\'ll take the other end.',
@@ -62,8 +60,6 @@ export const WORDS = {
   'pearl-chat-2': 'Your grandpa would have danced tonight. Badly.',
   'pearl-chat-3': 'Every one of us still has his letter.',
 };
-// Each neighbor remembers two things about grandpa. They tell the first once their field has given `grow` crops,
-// and the second once you have brought ten of what they `want`.
 export const TALES = [
   { who: 'Nora', chapter: 'The man on the roof', grow: 12, tales: [['Grandpa on the roof', 'roof'], ['The tin under the board', 'tin']] },
   { who: 'Kofi', chapter: 'A very big basket', grow: 14, tales: [['The basket for two', 'basket'], ['Paid three times', 'paid']] },
@@ -71,6 +67,6 @@ export const TALES = [
   { who: 'Omar', chapter: 'The water thief', grow: 18, tales: [['The ninth night', 'thief'], ['Two buckets at a time', 'water']] },
   { who: 'Pearl', chapter: 'A cup with you', grow: 18, tales: [['The terrible choir', 'choir'], ['What he left for you', 'last']] },
 ];
-export const GIFT = 10; // crops they want before the second
+export const GIFT = 10;
 export const said = (i, ...names) => names.map((name) => `${TALES[i].who.toLowerCase()}-${name}`);
 export const taleLines = (i, n) => said(i, `${TALES[i].tales[n][1]}-1`, `${TALES[i].tales[n][1]}-2`);

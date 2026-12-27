@@ -163,7 +163,6 @@ def note():
 def packet(dark='#a8382a', light='#d05a40', fold=('#8e2c20', '#b84a34')):
     kraft = paper('#ecd4a0', '#fdeec8')
     plate(edge(-0.8, -0.98, 0.8, 0.98, 0.05, 0.004, 0.2), 0, 0.09, 0.04, kraft, 5)
-    # The crimped top, folded over.
     lip = [(-0.82, 0.70)] + [(x / 10 - 0.82, 0.70 - 0.018 * (x % 2)) for x in range(1, 16)] + [(0.82, 0.70), (0.82, 1.0), (-0.82, 1.0)]
     plate(lip, 0.085, 0.03, 0.01, material('band', dark, light, (1, 1, 1), 2, 0.1, 0.7))
     for x in range(-7, 8):
@@ -230,7 +229,6 @@ def coin():
     circle = lambda r, n=72: [(math.cos(a / n * TAU) * r, math.sin(a / n * TAU) * r) for a in range(n)]
     plate(circle(0.95), 0, 0.16, 0.05, gold)
     cord([(x, y, 0.17) for x, y in circle(0.80)], 0.055, gold, True)
-    # A carrot, stamped in the middle.
     root = [(-0.27, 0.16), (-0.18, 0.27), (0, 0.30), (0.18, 0.27), (0.27, 0.16), (0.20, -0.12), (0.10, -0.38), (0, -0.58), (-0.10, -0.38), (-0.20, -0.12)]
     plate(root, 0.12, 0.13, 0.05, gold)
     for a, long in ((-0.55, 0.26), (0, 0.33), (0.55, 0.26)):
@@ -248,7 +246,6 @@ def compass():
     for k in range(24):
         a, long = k / 24 * TAU, 0.13 if k % 6 == 0 else 0.06
         cord([(math.cos(a) * 0.72, math.sin(a) * 0.72, 0.155), (math.cos(a) * (0.72 - long), math.sin(a) * (0.72 - long), 0.155)], 0.022 if k % 6 == 0 else 0.012, ink)
-    # A star in the middle, half light and half dark.
     for size, turn, dark, light in ((0.34, TAU / 8, '#c9a262', '#d9b777'), (0.52, 0, '#5f8f9a', '#a9cdd0')):
         for k in range(4):
             a = turn + k * TAU / 4
@@ -303,7 +300,6 @@ def awning():
     cord([(-1.4, -0.15, 0.05), (0, -0.15, 0.05), (1.4, -0.15, 0.05)], 0.018, material('seam', '#7e2115', '#9a3322'))
 
 
-# What: how, wide, high (in hundreds of dots).
 PIECES = {'sign': (sign, 6.2, 1.9), 'plank': (plank, 3.5, 0.9), 'button': (button, 5.2, 1.44), 'tag': (tag, 3.3, 1.0), 'sheet': (sheet, 7, 7), 'note': (note, 4, 1.7), 'packet': (packet, 1.8, 2.16), 'packet-green': (lambda: packet('#4c7f2a', '#7eb544', ('#3c6820', '#649a36')), 1.8, 2.16), 'frame': (frame, 9, 7.4), 'cover': (cover, 9, 7.4), 'cap': (cap, 1.4, 1.44), 'disk': (disk, 2.1, 2.1), 'rope': (ropes, 0.3, 2.4), 'groove': (groove, 5.4, 0.6),
           'coin': (coin, 2, 2), 'compass': (compass, 2, 2), 'needle': (needle, 2, 2), 'letter': (letter, 2, 1.4), 'almanac': (almanac, 1.8, 1.96), 'rest': (rest, 1.3, 1.44), 'awning': (awning, 1.2, 1.0)}
 

@@ -1,27 +1,20 @@
-// The numbers that decide how the game feels. The panel (T) changes them live
-// and copies them; paste the copied values over the defaults here to keep them.
 export const tune = {
-  // Ranch
-  speed: 1, // of the whole game
+  speed: 1,
   grow: 1,
   luck: 1,
   visitors: 1,
-  // Hands
-  work: 1, // how fast the jobs go that you hold the button for
+  work: 1,
   bounce: 1,
-  // Move
   walkSpeed: 5.5,
   runSpeed: 8.5,
-  view: 68, // degrees
-  // Light
+  view: 68,
   sunColor: '#fff0d2',
   sunPower: 4.3,
-  sunHeight: 47, // degrees above the horizon
-  shade: 1.75, // light in the shadows
+  sunHeight: 47,
+  shade: 1.75,
   hazeColor: '#d3e6ef',
-  hazeStart: 0.2, // share of the view distance where haze begins
+  hazeStart: 0.2,
   exposure: 1.05,
-  // World
   grass: 1,
   wind: 1,
 };
@@ -40,14 +33,13 @@ export class TuningPanel {
   constructor(root, onChange) {
     this.root = root;
     this.onChange = onChange;
-    try { this.#apply(JSON.parse(localStorage.getItem(KEY)) ?? {}); } catch { /* nothing saved */ }
+    try { this.#apply(JSON.parse(localStorage.getItem(KEY)) ?? {}); } catch { }
     this.#build();
   }
 
   get open() { return !this.root.hidden; }
   set open(value) { this.root.hidden = !value; }
 
-  // Takes only known values of the right type, so pasted or old ones cannot break the game.
   #apply(values) {
     for (const [name, value] of Object.entries(values)) {
       if (name in defaults && typeof value === typeof defaults[name]) tune[name] = value;
@@ -55,7 +47,7 @@ export class TuningPanel {
   }
 
   #save() {
-    try { localStorage.setItem(KEY, JSON.stringify(tune)); } catch { /* storage can be blocked */ }
+    try { localStorage.setItem(KEY, JSON.stringify(tune)); } catch { }
     this.onChange();
   }
 
@@ -101,7 +93,6 @@ export class TuningPanel {
         copy.textContent = 'Copied';
         setTimeout(() => { copy.textContent = 'Copy values'; }, 1500);
       } catch {
-        // No clipboard here: show the text, selected, to copy by hand.
         box.hidden = false;
         box.value = text;
         box.select();

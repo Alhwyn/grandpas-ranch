@@ -1,5 +1,3 @@
-// The shader functions of the WebGPU version. Each says in WGSL what its namesake says in GLSL in src/look.js,
-// src/models.js, src/place.js, src/valley.js or src/world.js; change both together.
 import { Color } from 'three';
 import { FIELDS, LANDS, FARMS, FARM, FIELD, ROWS, GAP, HILL, ROAD, CART, TREE, LEVEL, LEVELS, PATHS } from '../place.js';
 import { LOOK } from '../look.js';
@@ -7,7 +5,6 @@ import { LOOK } from '../look.js';
 const f = (v, digits = 4) => Number(v).toFixed(digits);
 export const paint = (hex) => { const { r, g, b } = new Color(hex); return `vec3f(${f(r)}, ${f(g)}, ${f(b)})`; };
 
-// WGSL has no smoothstep that runs downhill, and no mod for numbers below zero.
 export const basics = `
 fn ease(a: f32, b: f32, x: f32) -> f32 { let t = clamp((x - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
 fn wrap3(x: vec3f, y: vec3f) -> vec3f { return x - y * floor(x / y); }
@@ -32,7 +29,6 @@ fn hazeToward(haze: vec3f, sunward: f32) -> vec3f {
   return mix(haze, haze * vec3f(${['r', 'g', 'b'].map((k) => f(warm[k] / plain[k])).join(', ')}), pow(max(sunward, 0.0), 3.0) * 0.85);
 }`;
 
-// The last step of every material that stands in the haze. The color is already as the screen shows it.
 export const air = `
 fn intoAir(color: vec3f, there: vec3f, eye: vec3f, sun: vec3f, hazeColor: vec3f, reach: vec2f, wake: vec4f, vale: vec4f, more: vec2f) -> vec3f {
   let away = there - eye;
@@ -64,7 +60,6 @@ fn landNormal(p: vec2f) -> vec3f {
   return normalize(vec3f(landHeight(p - vec2f(1, 0)) - landHeight(p + vec2f(1, 0)), 2.0, landHeight(p - vec2f(0, 1)) - landHeight(p + vec2f(0, 1))));
 }`;
 
-// `open` holds uOpen (${FIELDS.length + LANDS.length} numbers) and then uFree (${FARMS.length}); `beds` holds uBeds. See \`lists\` in index.js.
 const FREE = FIELDS.length + LANDS.length;
 const get = (name, i) => `${name}[${Math.floor(i / 4)}][${i % 4}]`;
 const edge = `(1.0 - ease(-0.25, 0.15, d + noise2(p * 2.1) * 0.35 - 0.17))`;
@@ -142,7 +137,6 @@ fn snowOn(color: vec3f, p: vec2f, bare: f32, snow: f32) -> vec3f {
   return mix(color, vec3f(0.80, 0.87, 0.97), drift * 0.85 * (1.0 - bare));
 }
 fn onMap(uv: vec2f) -> bool { return uv.x > 0.002 && uv.y > 0.002 && uv.x < 0.998 && uv.y < 0.998; }
-// What the painted map says of a spot, or for one off its edge what the map would have said.
 fn landHere(map: vec4f, p: vec2f, uv: vec2f, open: mat4x4f, beds: mat4x4f) -> vec4f {
   if (onMap(uv)) { return map; }
   return vec4f(landColor(p, open, beds), 0.0);
@@ -227,8 +221,6 @@ fn skyColor(direction: vec3f, sun: vec3f, hazeColor: vec3f, grey: f32, bow: f32,
   return vec4f(mix(color, vec3f(dot(color, vec3f(0.3, 0.55, 0.15))) * vec3f(0.9, 0.9, 0.98), sleep), 1.0);
 }`;
 
-// ---- Sculpted things ----
-
 export const pores = `
 fn grain(p: vec3f, much: f32) -> f32 {
   if (much <= 0.0) { return 0.5; }
@@ -247,7 +239,6 @@ fn grain(at: vec3f, much: f32) -> f32 {
   } } }
   return ease(0.0, 0.22, two - one) * (1.0 - 0.35 * one);
 }`;
-// The surface tilts with the grain, as measured across the screen.
 export const tilt = `
 fn tilted(there: vec3f, n: vec3f, tall: f32, much: f32) -> vec3f {
   let across = dpdx(there); let up = dpdy(there);
@@ -311,7 +302,6 @@ fn cropGlow(diffuse: vec3f, luck: f32, spot: vec3f, own: vec3f, time: f32, told:
   return light;
 }`;
 
-// The color of one layer of fur. It gives up the points between the hairs.
 export const hair = `
 fn hairColor(color: vec3f, own: vec3f, high: f32, long: f32, across: f32, hairs: f32, cover: f32) -> vec3f {
   let at = (own + 0.0035 * sin(own.yzx * 74.0 + 2.0 * sin(own.zxy * 41.0))) * hairs;
@@ -350,8 +340,6 @@ fn leafColor(color: vec3f, spot: vec3f, leaf: f32, off: f32) -> vec3f {
   }
   return c;
 }`;
-
-// ---- The story's sky and light ----
 
 export const night = `
 fn hashN(at: vec2f) -> f32 { var p = fract(at * vec2f(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }

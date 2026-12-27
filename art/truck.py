@@ -84,7 +84,6 @@ def wheel(s):
             bar.data.transform(Matrix.Translation((0, 0, 0.415)))
             bar.data.transform(Matrix.Rotation((i + (side > 0) * 0.5) / 26 * TAU, 4, 'X'))
             things.append(place([bar], turn=(0, 0, math.pi / 2))[0])
-    # The white wall, a blue rim with round holes, and a chrome cap.
     wall = [[(math.cos(k / 48 * TAU) * q, y, math.sin(k / 48 * TAU) * q) for k in range(48)] for q, y in ((0.264, 0.104), (0.272, 0.117), (0.330, 0.131), (0.338, 0.126), (0.336, 0.10), (0.264, 0.104))]
     things.append(finish(make('wall', *loft(wall, False)), worn(CREAM, 3), 0.4))
     things.append(lathe([(0.001, 0.052), (0.13, 0.055), (0.165, 0.070), (0.205, 0.045), (0.232, 0.050), (0.246, 0.112), (0.262, 0.120), (0.270, 0.108), (0.256, 0.09), (0.256, -0.10), (0.001, -0.10)], 40, worn(BLUE, 5), 0.9))
@@ -105,7 +104,6 @@ def cab():
     box = lambda p: room(p) < 0.022
     skin = surface('cab', shell, (-0.82, 0.48, -0.42), (0.82, 2.02, 1.02), 0.0185, 9000)
     things = [finish(skin, lambda p, n: inside * (0.8 + 0.3 * wobble(p, 5, 1)) if box(p) else mix(blue(p, n), cream(p, n), step(1.722, 1.728, p[1])), 0.9)]
-    # The seam between the colours, frames round the windows and the bar in the windscreen.
     things.append(wire(outline((0.768, 0.648), 0.18, lambda x, z: (x, 1.725, 0.30 + z), 10), 0.014, CHROME, 1.0, 7, True))
     things.append(wire(outline((0.61, 0.19), 0.085, lambda x, y: (x, 1.52 + y, 0.935)), 0.017, CHROME, 1.0, 7, True))
     things.append(wire(outline((0.475, 0.15), 0.075, lambda x, y: (x, 1.53 + y, -0.342)), 0.014, CHROME, 1.0, 7, True))
@@ -113,17 +111,14 @@ def cab():
     for s in (-1, 1):
         things.append(wire(outline((0.405, 0.19), 0.085, lambda z, y: (s * 0.762, 1.52 + y, 0.32 + z)), 0.015, CHROME, 1.0, 7, True))
         things.append(wire([(s * 0.752, 1.34, 0.56), (s * 0.752, 1.70, 0.56)], 0.011, CHROME, 1.0, 6))
-        # Door: its seam, hinges, handle, a stripe and grandpa's lettering.
         things.append(wire(outline((0.425, 0.385), 0.09, lambda z, y: (s * 0.7595, 0.945 + y, 0.32 + z)), 0.0065, '#1d4a54', 0.3, 6, True))
         things += [slab((0.022, 0.055, 0.045), (s * 0.768, y, 0.752), CHROME, 0.9, 0.008) for y in (0.74, 1.14)]
         things.append(wire([(s * 0.762, 1.165, 0.06), (s * 0.800, 1.168, 0.05), (s * 0.802, 1.168, -0.05), (s * 0.795, 1.166, -0.065)], [0.014, 0.012, 0.014, 0.010], CHROME, 1.0, 8))
         for row, (text, size, y) in enumerate((("GRANDPA'S", 0.125, 1.00), ('RANCH', 0.165, 0.85))):
             things += place([painted(text, size, CREAM)], (s * 0.764, y, 0.35), (0, s * math.pi / 2, 0))
-        # A round mirror on an arm.
         things.append(wire([(s * 0.75, 1.30, 0.80), (s * 0.90, 1.36, 0.84), (s * 0.94, 1.46, 0.84)], 0.010, CHROME, 1.0, 7))
         things += place([lathe([(0.001, 0.026), (0.05, 0.018), (0.078, 0.002), (0.080, -0.008), (0.072, -0.010), (0.001, -0.006)], 22, CHROME, 1.0)], (s * 0.945, 1.50, 0.845), (math.pi / 2, 0, 0))
         things.append(wire([(s * 0.10, 1.335, 0.955), (s * 0.30, 1.40, 0.952), (s * 0.46, 1.475, 0.948)], 0.007, DARK, 0.4, 6))
-    # Inside: a bench, the dash, the wheel and a gear stick.
     things.append(finish(surface('bench', blend(0.04, brick((0, 0.96, 0.12), (0.62, 0.10, 0.26), 0.08), brick((0, 1.20, -0.16), (0.62, 0.24, 0.08), 0.07)), (-0.7, 0.82, -0.28), (0.7, 1.48, 0.42), 0.03, 1400), lambda p, n: linear('#a5522f') * (0.75 + 0.25 * (math.sin(p[0] * 42) > -0.75)) * (0.9 + 0.2 * wobble(p, 9, 2)), 0.4, 0.3))
     things.append(slab((1.20, 0.20, 0.12), (0, 1.22, 0.79), enamel(DEEP, 3), 0.8, 0.03, cuts=(4, 1, 1)))
     hoop = Matrix.Translation((-0.32, 1.345, 0.52)) @ Matrix.Rotation(-0.75, 4, 'X')
@@ -138,19 +133,17 @@ def cab():
 
 def nose():
     things = [hull([(0.84, 0.58, 0.60, 1.225, 4.2), (1.05, 0.565, 0.60, 1.235, 4.0), (1.35, 0.53, 0.60, 1.235, 3.6), (1.62, 0.485, 0.60, 1.215, 3.3), (1.82, 0.445, 0.60, 1.185, 3.0), (1.96, 0.405, 0.61, 1.140, 2.9), (2.04, 0.355, 0.63, 1.085, 2.8), (2.075, 0.29, 0.67, 1.02, 2.7), (2.085, 0.20, 0.72, 0.95, 2.6)], enamel(BLUE, 6), 0.95)]
-    # The grille: chrome bars like a moustache, bent round a dark mouth.
     things.append(hull([(1.98, 0.385, 0.625, 0.985, 2.8), (2.07, 0.360, 0.640, 0.970, 2.7), (2.105, 0.29, 0.675, 0.935, 2.6), (2.115, 0.12, 0.76, 0.85, 2.4)], DARK, 0.3))
     for i in range(5):
         y = 0.672 + i * 0.066
         half = 0.385 * (1 - abs((i - 2) / 3.1) ** 2.6)
         things.append(wire([(x, y, 2.150 - 0.95 * x * x) for x in np.linspace(-half, half, 13)], [0.008] + [0.017] * 11 + [0.008], CHROME, 1.0, 8))
     things.append(wire([(math.cos(k / 40 * TAU) * 0.405, 0.805 + math.sin(k / 40 * TAU) * 0.198, 2.105 - 0.75 * (math.cos(k / 40 * TAU) * 0.405) ** 2) for k in range(40)], 0.021, CHROME, 1.0, 8, True))
-    # A ridge along the hood with a small carrot on the end, where others have a leaping deer.
     things.append(wire([(0, 1.238, 0.98), (0, 1.247, 1.35), (0, 1.226, 1.65), (0, 1.190, 1.86)], [0.008, 0.014, 0.014, 0.010], CHROME, 1.0, 8))
     things.append(wire([(0, 1.215, 1.80), (0, 1.232, 1.88), (0, 1.243, 1.96), (0, 1.248, 2.05)], [0.022, 0.030, 0.021, 0.004], CHROME, 1.0, 12))
     things += [wire([(0, 1.215, 1.80), (x, 1.258, 1.72), (x * 1.7, 1.272, 1.66)], [0.010, 0.013, 0.003], CHROME, 1.0, 7) for x in (-0.028, 0, 0.028)]
     for s in (-1, 1):
-        for i in range(4):  # louvres
+        for i in range(4):
             things.append(wire([(s * (0.545 - i * 0.004), 1.07 - i * 0.047, 1.08), (s * (0.505 - i * 0.004), 1.07 - i * 0.047, 1.45)], 0.010, CHROME, 1.0, 6))
     return things
 
@@ -180,7 +173,6 @@ def lamp(s):
 def bed():
     things = [slab((1.46, 0.07, 1.96), (0, 0.90, -1.28), grained(WOOD, 1, 2), 0.25, 0.01, cuts=(8, 1, 6), grain=0.6)]
     things += [slab((0.012, 0.006, 1.94), (-0.55 + i * 0.22, 0.937, -1.28), DARK, 0.1, 0) for i in range(6)]
-    # A steel sill, stakes and planks with a little air between them.
     for s in (-1, 1):
         things.append(slab((0.09, 0.13, 2.02), (s * 0.765, 0.905, -1.28), enamel(BLUE, 4 + s), 0.9, 0.025, cuts=(1, 2, 8)))
         for z in (-0.36, -1.28, -2.20):
@@ -193,7 +185,6 @@ def bed():
         for i in range(3):
             things.append(slab((1.50, 0.165, 0.036), (0, 1.06 + i * 0.215, z), grained((WOOD, '#c99257', '#bd8449')[i], i + seed), 0.25, 0.012, cuts=(9, 2, 1), grain=0.6))
     things += [slab((0.05, 0.62, 0.045), (x, 1.27, -2.302), '#6a625c', 0.5, 0.01, cuts=(1, 4, 1)) for x in (-0.42, 0.42)]
-    # Two slatted crates and a milk can. The rest is free for what you sell.
     for k, (x, z, turn, w) in enumerate(((-0.36, -0.66, 0.10, 0.56), (0.32, -0.70, -0.16, 0.52))):
         box = [slab((w, 0.02, 0.44), (0, 0.02, 0), grained('#a8743e', k), 0.2, 0.004, cuts=(4, 1, 3), grain=0.6)]
         for i in range(3):
@@ -226,13 +217,10 @@ def truck():
         things.append(wire([(-0.72, R, z), (0, R, z), (0.72, R, z)], 0.045, worn('#3b3533', 1), 0.3, 10))
     for s in (-1, 1):
         things += fender(s, True) + fender(s, False) + lamp(s)
-        # The running board, with ribs to step on.
         things.append(slab((0.27, 0.05, 1.16), (s * 0.835, 0.425, -0.09), enamel(BLUE, 5), 0.8, 0.018, cuts=(1, 1, 5)))
         things += [slab((0.020, 0.012, 1.02), (s * (0.75 + i * 0.042), 0.453, -0.09), DARK, 0.2, 0.004, cuts=(1, 1, 3)) for i in range(5)]
         things.append(wire([(s * 0.978, 0.44, -0.66), (s * 0.978, 0.44, 0.48)], 0.012, CHROME, 1.0, 7))
-        # Tail lamps.
         things += place([lathe([(0.001, -0.03), (0.052, -0.02), (0.060, 0.01), (0.054, 0.022), (0.048, 0.016)], 18, CHROME, 1.0), lathe([(0.050, 0.014), (0.036, 0.036), (0.001, 0.044)], 18, '#d8341f', 1.0)], (s * 0.70, 0.74, -2.31), (-math.pi / 2, 0, 0))
-    # A number plate, and the exhaust.
     things += [slab((0.36, 0.15, 0.014), (0, 0.72, -2.325), CREAM, 0.6, 0.012), slab((0.30, 0.10, 0.018), (0, 0.72, -2.328), '#3f8a46', 0.6, 0.008)]
     things += place([painted('OLD 1', 0.088, CREAM)], (0, 0.72, -2.34), (0, math.pi, 0))
     things.append(wire([(0.52, 0.36, -1.0), (0.52, 0.35, -1.9), (0.54, 0.34, -2.30)], 0.028, worn('#8a857f', 2), 0.6, 10))
@@ -249,4 +237,4 @@ def save(name, build, reach, floor, far):
 if __name__ == '__main__':
     bpy.ops.wm.read_factory_settings(use_empty=True)
     save('truck', truck, 0.30, 0.0, 0.2)
-    save('truck-wheel', lambda: wheel(1), 0.10, None, 0.2)  # turned round for the other side
+    save('truck-wheel', lambda: wheel(1), 0.10, None, 0.2)

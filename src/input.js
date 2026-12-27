@@ -1,5 +1,3 @@
-// Turns keyboard, mouse, touch and controller input into one set of actions.
-// Game code reads only this, never a device.
 const KEYS = {
   KeyW: 'forward', ArrowUp: 'forward', KeyS: 'back', ArrowDown: 'back',
   KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right',
@@ -8,7 +6,7 @@ const KEYS = {
 };
 const PAD = { 0: 'use', 7: 'use', 2: 'jump', 3: 'shop', 4: 'previous', 5: 'next', 10: 'run', 8: 'book', 9: 'pause', 12: 'bag' };
 const DEADZONE = 0.15;
-const PAD_TURN = 3.2; // radians per second at full push
+const PAD_TURN = 3.2;
 
 function stick(x = 0, y = 0) {
   const length = Math.hypot(x, y);
@@ -21,11 +19,11 @@ export class Input {
   device = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keyboard';
   move = { x: 0, y: 0 };
   look = { x: 0, y: 0 };
-  #held = new Map();     // action -> set of sources holding it down
-  #pressed = new Set();  // actions that went down since the last frame
+  #held = new Map();
+  #pressed = new Set();
   #padButtons = [];
   #mouse = { x: 0, y: 0 };
-  #cursor = 0.5; // where the mouse is across the window, from 0 to 1
+  #cursor = 0.5;
   #touchMove = { x: 0, y: 0 };
   #moveTouch = null;
   #lookTouch = null;
@@ -74,12 +72,9 @@ export class Input {
     }
   }
 
-  // Set true while playing, so menus keep normal keys.
   locksPointer = false;
-  // Set when the page may not lock the mouse. Moving it still looks around,
-  // and holding it near the left or right edge keeps turning.
   freeLook = false;
-  free = () => false; // true while the mouse is wanted for something else
+  free = () => false;
 
   async lockPointer() {
     if (this.device !== 'keyboard' || document.pointerLockElement === this.canvas) return;
@@ -87,14 +82,13 @@ export class Input {
       await this.canvas.requestPointerLock();
       this.freeLook = false;
     } catch {
-      this.freeLook = true; // the next click on the canvas tries again
+      this.freeLook = true;
     }
   }
 
   held(action) { return (this.#held.get(action)?.size ?? 0) > 0; }
   pressed(action) { return this.#pressed.has(action); }
 
-  // Drop everything held, so a button from a menu does not carry into play.
   reset() {
     this.#held.clear();
     this.#pressed.clear();

@@ -36,7 +36,6 @@ def jam():
     glass = lathe([(0.001, 0.012), (0.105, 0.012), (0.118, 0.03), (0.120, 0.10), (0.120, 0.185), (0.105, 0.215), (0.001, 0.216)], 40, lambda p, n: linear(PALE) * (0.86 + 0.24 * wobble(p, 18, 1)), 1.0)
     rest = [lathe([(0.10, 0.0), (0.124, 0.0), (0.124, 0.014), (0.10, 0.014)], 40, '#e6f1f2', 1.0), lathe([(0.088, 0.21), (0.096, 0.212), (0.096, 0.243), (0.001, 0.246)], 32, GOLD, 0.8)]
     rest += [cloth(0.108, 0.252, 0.032, RED, CREAM), wire([(math.cos(a) * 0.112, 0.222, math.sin(a) * 0.112) for a in np.linspace(0, TAU, 40)[:-1]], 0.0055, '#c89a5a', 0.2, 6, True)]
-    # The label, wrapped round the front.
     label = make('label', *loft([[(math.sin(a) * r, y, math.cos(a) * r) for r, y in ((0.119, 0.055), (0.1245, 0.055), (0.1245, 0.170), (0.119, 0.170))] for a in np.linspace(-0.72, 0.72, 20)]))
     rest.append(finish(label, '#fff3d8', 0.1, 0.3))
     rest += place(sized([words('JAM', 0.5, (0, 0, 0), RED, 0.012)], (0.15, 0.15, 0.10)), (0, 0.113, 0.1235))
@@ -47,7 +46,6 @@ def juice():
     inside = lathe([(0.001, 0.014), (0.070, 0.014), (0.082, 0.05), (0.095, 0.24), (0.001, 0.242)], 36, lambda p, n: linear(PALE) * (0.80 + 0.30 * min(1, max(0, p[1] / 0.24))), 1.0, grain=0)
     glass = [lathe([(0.001, 0.0), (0.076, 0.0), (0.078, 0.012), (0.001, 0.013)], 36, '#e4f3f5', 1.0), lathe([(0.093, 0.236), (0.099, 0.236), (0.103, 0.292), (0.099, 0.296), (0.094, 0.290)], 40, '#e4f3f5', 1.0)]
     straw = wire([(0.0, 0.05, -0.03), (0.035, 0.33, -0.045), (0.045, 0.40, -0.05), (0.095, 0.44, -0.05), (0.125, 0.455, -0.05)], 0.0095, lambda p, n: linear(RED if int((p[1] + p[0] * 0.6) / 0.022) % 2 else CREAM), 0.5, 10)
-    # A slice on the rim, a paper umbrella and two lumps of ice.
     slice_ = place([lathe([(0.001, -0.010), (0.058, -0.010), (0.062, 0), (0.058, 0.010), (0.001, 0.010)], 30, lambda p, n: linear('#f7a63a') if math.hypot(p[0], p[2]) > 0.052 else linear('#ffe39a') if math.hypot(p[0], p[2]) > 0.047 or (math.atan2(p[2], p[0]) / TAU * 8) % 1 < 0.10 else linear('#ffc04a'), 0.8)], (-0.095, 0.305, 0.02), (1.57, 0.3, 0))
     ribs = [[(math.cos(k / 48 * TAU) * r, y - 0.006 * math.cos(k / 48 * TAU * 8) * r / 0.09, math.sin(k / 48 * TAU) * r) for k in range(48)] for r, y in ((0.002, 0.03), (0.05, 0.015), (0.092, -0.012), (0.091, -0.016), (0.05, 0.010), (0.002, 0.025))]
     shade_ = place([finish(make('shade', *loft(ribs)), lambda p, n: linear((TEAL, '#ffd23f')[int((math.atan2(p[2], p[0]) / TAU + 1) * 8) % 2]), 0.2, 0.2, 0.6), wire([(0, 0.035, 0), (0, -0.16, 0)], 0.004, '#c89a5a', 0.2, 6)], (0.045, 0.385, 0.055), (0.5, 0, -0.35))

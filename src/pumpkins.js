@@ -1,5 +1,3 @@
-// It rains pumpkins, for fun: they bury the ranch, you wade through them, and after a while they are gone.
-// With WebGPU there are up to 10,000 (src/webgpu/pumpkins.js). Without it a few hundred, moved here one by one.
 import * as THREE from 'three';
 import { gpu } from './gpu.js';
 import { art } from './art.js';
@@ -7,15 +5,14 @@ import { height } from './place.js';
 import { shadowOnly, skinMaterial } from './models.js';
 import { cropMesh, cropMaterial } from './produce.js';
 
-const STAY = 55; // seconds
-const GONE = 2.5; // the last of them, while they shrink away
+const STAY = 55;
+const GONE = 2.5;
 const FEW = 420;
 const R = 0.3;
-const TOP = 4.5; // how high the things in the way reach
+const TOP = 4.5;
 const turned = new THREE.Quaternion();
 const axis = new THREE.Vector3();
 
-// The same rules as on the graphics card, only simpler.
 class Handful extends THREE.Group {
   size = { value: 1 };
   #matrix = new THREE.Matrix4();
@@ -84,13 +81,12 @@ class Handful extends THREE.Group {
 }
 
 export class PumpkinRain {
-  left = 0; // seconds until the last is gone
+  left = 0;
   #things = [];
 
   constructor(scene, renderer) { Object.assign(this, { scene, renderer }); }
 
   get on() { return this.left > 0; }
-  // How many there would be now. `step` is how much the computer can take, 0 is the most: see src/pace.js.
   many(step) { return gpu ? [10000, 10000, 7500, 5000, 3000, 2000][step] : FEW; }
 
   start({ x, y, z }, obstacles, step) {

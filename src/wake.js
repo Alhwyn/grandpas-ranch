@@ -1,12 +1,9 @@
-// How far the farm's color reaches. Every material that fades into the haze reads it (src/look.js), so it is
-// written straight into the programs rather than into each material.
 import { FARMS } from './place.js';
 import { gpu } from './gpu.js';
 
 export const wake = { x: 0, z: 0, reach: 1e4, grey: 0, ring: 0, vale: FARMS.map(() => 0), sky: 0 };
 let before = '';
 
-// Call it before drawing.
 export function paintWake(renderer, now = wake) {
   if (gpu) { gpu.wakeUp(now); return; }
   const { programs } = renderer.info;

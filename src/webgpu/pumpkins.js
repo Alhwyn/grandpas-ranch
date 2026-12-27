@@ -1,20 +1,18 @@
-// Pumpkins by the thousand, falling, bumping and rolling. All of it happens on the graphics card: it moves them, finds
-// which are in sight, and fills in by itself how many of each model to draw. Only WebGPU can do this.
 import * as THREE from 'three';
 import { storage, instanceIndex, uniform } from 'three/tsl';
 import { StorageBufferAttribute, IndirectStorageBufferAttribute } from 'three/webgpu';
 import { basics, height } from './wgsl.js';
 
-const R = 0.3; // metres from the middle to the skin
-const SIDE = 128, UP = 40, FULL = 6; // cells along and up, each as wide as a pumpkin, and how many fit in one
+const R = 0.3;
+const SIDE = 128, UP = 40, FULL = 6;
 const EDGE = SIDE * R - 2;
 const STEP = 1 / 240;
-export const THINGS = 48; // that stand in the way
+export const THINGS = 48;
 
 const shader = (n) => `
 struct Now { base: vec4f, you: vec4f, eye: vec4f, planes: array<vec4f, 6>, things: array<vec4f, ${THINGS}> };
 @group(0) @binding(0) var<uniform> now: Now;
-@group(0) @binding(1) var<storage, read_write> p: array<vec4f>; // where, and how big
+@group(0) @binding(1) var<storage, read_write> p: array<vec4f>;
 @group(0) @binding(2) var<storage, read_write> v: array<vec4f>;
 @group(0) @binding(3) var<storage, read_write> q: array<vec4f>;
 @group(0) @binding(4) var<storage, read_write> next: array<vec4f>;
@@ -34,7 +32,6 @@ fn slot(c: vec3i) -> u32 { return u32(c.x + c.z * ${SIDE} + c.y * ${SIDE * SIDE}
   let i = atomicAdd(&count[k], 1u);
   if (i < ${FULL}u) { inside[k * ${FULL}u + i] = g.x; }
 }
-// Falls, pushes away from whatever it touches, and rubs against it.
 @compute @workgroup_size(64) fn bump(@builtin(global_invocation_id) g: vec3u) {
   let i = g.x;
   if (i >= ${n}u) { return; }
@@ -66,7 +63,6 @@ fn slot(c: vec3i) -> u32 { return u32(c.x + c.z * ${SIDE} + c.y * ${SIDE * SIDE}
     f += up * (min(low, 0.25) * 6500.0 - dot(u, up) * 34.0) - (u - dot(u, up) * up) * 5.0;
     touch = 1.0;
   }
-  // You wade through them, and houses, trees and fences stand firm.
   let to = vec2f(a.x - now.you.x, a.z - now.you.z); let off = length(to);
   if (off < now.you.w + r0 && off > 0.001 && a.y < now.you.y + 2.0 + r0) { let w = vec3f(to.x, 0.0, to.y) / off; f += w * (min(now.you.w + r0 - off, 0.15) * 3000.0 - min(dot(u, w), 0.0) * 30.0); touch = 1.0; }
   for (var s = 0; s < i32(now.base.w); s++) {
@@ -75,20 +71,18 @@ fn slot(c: vec3i) -> u32 { return u32(c.x + c.z * ${SIDE} + c.y * ${SIDE * SIDE}
     let e = a.xz - o.xy; let d = length(e);
     if (d < o.z + r0 && d > 0.001) { let w = vec3f(e.x, 0.0, e.y) / d; f += w * (min(o.z + r0 - d, 0.1) * 3000.0 - dot(u, w) * 24.0); touch = 1.0; }
   }
-  let out = a.xz - now.base.xz; // and none get out of the grid
+  let out = a.xz - now.base.xz;
   f.x -= sign(out.x) * max(abs(out.x) - ${EDGE.toFixed(1)}, 0.0) * 400.0;
   f.z -= sign(out.y) * max(abs(out.y) - ${EDGE.toFixed(1)}, 0.0) * 400.0;
   var speed = (u + f * ${STEP}) * (1.0 - ${STEP} * mix(0.1, 0.9, touch));
   let s = length(speed);
   if (s > 17.0) { speed *= 17.0 / s; }
   next[i] = vec4f(a + speed * ${STEP}, p[i].w);
-  // It rolls the way it goes once it touches something.
   let spin = vec3f(speed.z, 0.0, -speed.x) / r0 * touch * ${STEP};
   let h = vec4f(spin * 0.5, 1.0); let e = q[i];
   q[i] = normalize(vec4f(h.w * e.xyz + e.w * h.xyz + cross(h.xyz, e.xyz), h.w * e.w - dot(h.xyz, e.xyz)));
 }
 @compute @workgroup_size(64) fn take(@builtin(global_invocation_id) g: vec3u) { let i = g.x; if (i >= ${n}u) { return; } v[i] = vec4f((next[i].xyz - p[i].xyz) / ${STEP}, 0.0); p[i] = next[i]; }
-// Which are in sight, and how finely each is drawn.
 @compute @workgroup_size(64) fn pick(@builtin(global_invocation_id) g: vec3u) {
   let i = g.x;
   if (i >= ${n}u) { return; }
@@ -99,7 +93,6 @@ fn slot(c: vec3i) -> u32 { return u32(c.x + c.z * ${SIDE} + c.y * ${SIDE * SIDE}
   lists[kind * ${n}u + atomicAdd(&draw[kind * 5u + 1u], 1u)] = i;
 }`;
 
-// The furthest ones: a squashed ball with ribs and a stub of a stem.
 function speck() {
   const g = new THREE.SphereGeometry(R * 1.1, 12, 6);
   const { position } = g.attributes;
@@ -121,11 +114,10 @@ function speck() {
 }
 
 export class PumpkinCloud extends THREE.Group {
-  #left = 0; // seconds not yet stepped through
+  #left = 0;
   #planes = new THREE.Frustum();
   #view = new THREE.Matrix4();
 
-  // `shapes` are the pumpkin's two finer models; `material` makes the material that seats each in its place.
   constructor(renderer, n, shapes, material, shadowOnly) {
     super();
     Object.assign(this, { renderer, n, device: renderer.backend.device });
@@ -148,7 +140,6 @@ export class PumpkinCloud extends THREE.Group {
       m.frustumCulled = false;
       this.add(m);
     });
-    // All of them darken the ground, in sight or not.
     const cast = new THREE.Mesh(all[2].clone(), place(instanceIndex));
     cast.count = n;
     cast.frustumCulled = false;
@@ -166,7 +157,6 @@ export class PumpkinCloud extends THREE.Group {
     for (const id of ['p', 'v', 'q', 'next', 'lists', 'draw']) this.buffers[id] = buffer(this[id]);
     const module = device.createShaderModule({ code: shader(n) });
     const names = ['now', 'p', 'v', 'q', 'next', 'count', 'inside', 'lists', 'draw'];
-    // Two sets, as a stage may only have eight lists at a time.
     const kit = (jobs, uses) => {
       const layout = device.createBindGroupLayout({ entries: uses.map((id) => ({ binding: names.indexOf(id), visibility: GPUShaderStage.COMPUTE, buffer: { type: id === 'now' ? 'uniform' : 'storage' } })) });
       const pipelines = device.createPipelineLayout({ bindGroupLayouts: [layout] });
@@ -176,7 +166,6 @@ export class PumpkinCloud extends THREE.Group {
     this.choose = kit([['pick', n]], ['now', 'p', 'lists', 'draw']);
   }
 
-  // High above a spot, spread out so that they come down one after the other.
   start(x, y, z, height, wide = 23) {
     const { n } = this;
     const p = new Float32Array(n * 4), v = new Float32Array(n * 4), q = new Float32Array(n * 4);
@@ -193,13 +182,11 @@ export class PumpkinCloud extends THREE.Group {
     this.now.set([x, y - 3, z], 0);
   }
 
-  // Once it is out of the scene.
   dispose() {
     for (const buffer of Object.values(this.buffers)) buffer.destroy();
-    for (const { material } of this.children) material.dispose(); // the shapes are shared with the crops
+    for (const { material } of this.children) material.dispose();
   }
 
-  // `things` are { x, z, r } that stand in the way, nearest first.
   update(dt, you, camera, things) {
     const { now, device, buffers } = this;
     const near = things.slice(0, THINGS);
@@ -210,7 +197,7 @@ export class PumpkinCloud extends THREE.Group {
     this.#planes.setFromProjectionMatrix(this.#view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem);
     this.#planes.planes.forEach(({ normal, constant }, k) => now.set([normal.x, normal.y, normal.z, constant], 12 + k * 4));
     near.forEach(({ x, z, r, top }, k) => now.set([x, z, r, top], 36 + k * 4));
-    this.#left = Math.min(this.#left + dt, STEP * 9); // a slow computer sees them fall slowly
+    this.#left = Math.min(this.#left + dt, STEP * 9);
     const steps = Math.floor(this.#left / STEP);
     this.#left -= steps * STEP;
     device.queue.writeBuffer(buffers.now, 0, now);

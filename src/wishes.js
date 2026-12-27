@@ -1,4 +1,3 @@
-// What one neighbour at a time is hoping for. Wishes never run out of time and never ask for a crop you cannot grow.
 import { CROPS, LUCK, FULL, GIANT, short } from './economy.js';
 import { nameOf } from './people.js';
 
@@ -8,11 +7,10 @@ const KINDS = {
   golden: { of: [1, 2, 3], worth: LUCK[1].worth * 2, fits: (item) => item.luck > 0, word: 'golden', why: ['is asking someone to marry them', 'wants something shiny for the mantel', 'has a wedding on Sunday'] },
   giant: { of: [1, 1, 1], worth: LUCK[1].worth * GIANT * FULL, fits: (item) => Boolean(item.giant), word: 'giant', why: ['told everyone they once saw one. Nobody believes it', 'is building a float for the parade'] },
 };
-const PAYS = 5; // times what the truck would give
+const PAYS = 5;
 
 const any = (list) => list[Math.floor(Math.random() * list.length)];
 
-// `growing` lists the fruit in the fields now, since nobody can be sure of getting more of it.
 export function newWish(game, growing) {
   const kinds = ['any', 'big', 'big'];
   if (game.lucky) kinds.push('golden');

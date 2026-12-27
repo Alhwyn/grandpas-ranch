@@ -1,4 +1,3 @@
-// A full-screen panel whose buttons and sliders work with a mouse, touch, keyboard or controller.
 export class Menu {
   #index = 0;
   #stickHeld = false;
@@ -28,7 +27,6 @@ export class Menu {
 
   refocus() { this.focus(this.#index); }
 
-  // Mouse, touch and Tab work through the page itself; this is for a controller.
   update(input) {
     const { x, y } = input.move;
     const pushed = Math.hypot(x, y) > 0.6;

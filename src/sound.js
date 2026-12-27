@@ -1,27 +1,23 @@
-// The sounds: real recordings cut by art/sounds.py, played with a little variation so no two are quite the same.
 import { settings } from './settings.js';
 
 const files = import.meta.glob('./sound/*.mp3', { query: '?url', import: 'default', eager: true });
-// Lines read aloud, one file each, and when each word of them begins, in seconds.
 const voices = import.meta.glob('./voice/*.mp3', { query: '?url', import: 'default', eager: true });
 export { default as wordTimes } from './voice/times.json';
 const LOOPS = ['day', 'rain', 'snow', 'tin-roll', 'pod-hover', 'drone-fly'];
-// How loud each thing in the story is.
 const TOLD = { chuckle: 0.55, blossom: 0.8, sign: 0.45, drain: 0.5, cups: 0.6, letter: 0.7, ember: 0.45, falling: 0.9, maw: 0.7, inhale: 0.5, gulp: 0.8, burp: 0.75 };
-const EDGE = 0.1; // seconds at each end of a loop that are only there to spare its seam
+const EDGE = 0.1;
 const any = (list) => list[Math.floor(Math.random() * list.length)];
 
 async function bytes(url) {
-  // The one-file build carries its files as data addresses, which some hosts will not fetch.
   if (url.startsWith('data:')) return Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0)).buffer;
   return (await fetch(url)).arrayBuffer();
 }
 
 export class Sound {
-  #takes = {}; // name: decoded takes
+  #takes = {};
   #last = {};
   #recent = 0;
-  #heard = {}; // how loud each loop that follows something is
+  #heard = {};
 
   resume() {
     if (!this.context) {
@@ -52,10 +48,9 @@ export class Sound {
     source.connect(gain).connect(side).connect(this.master);
     source.start();
     if (name === 'day' && !this.told) gain.gain.setTargetAtTime(0.5, this.context.currentTime, 1.5);
-    if (name === `tale-${this.told}`) this.scene(this.told); // the story began before it was ready
+    if (name === `tale-${this.told}`) this.scene(this.told);
   }
 
-  // Turns a loop up or down and to one side, as what makes it moves about.
   follow(name, volume, pan) {
     if (!this[name] || (Math.abs(volume - (this.#heard[name] ?? 0)) < 0.01 && (volume || !this.#heard[name]))) return;
     this.#heard[name] = volume;
@@ -72,7 +67,6 @@ export class Sound {
 
   update(dt) { this.#recent = Math.max(0, this.#recent - dt * 24); }
 
-  // Plays one take, never the same twice in a row. `vary` is how far the speed may drift.
   play(name, { volume = 1, rate = 1, vary = 0.06, delay = 0, pan = 0, to = this.master } = {}) {
     const takes = this.#takes[name];
     if (!takes) return null;
@@ -85,8 +79,6 @@ export class Sound {
     return source;
   }
 
-  // ---- The field ----
-
   plant() { this.play('plant', { volume: 0.8 }); }
   dig() { this.play('plant', { volume: 1.3, rate: 0.85 }); this.play('tear', { volume: 0.7, rate: 0.75, delay: 0.12 }); }
   scoop() { this.play('plant', { volume: 0.55, rate: 0.95, vary: 0.12 }); }
@@ -94,22 +86,18 @@ export class Sound {
   pat() { this.play('step', { volume: 0.45, rate: 1.25, vary: 0.12 }); }
   knock() { this.play('thump', { volume: 0.6, rate: 1.5, vary: 0.15 }); this.play('drop', { volume: 0.7, rate: 0.8 }); }
   water() { this.play('splash', { volume: 0.8 }); }
-  // A hand closes round the leaves and pulls.
   strain() { this.play('tug', { volume: 0.8 }); }
   grab() { this.play('grab', { volume: 0.7 }); }
-  // It comes away: out of the earth with its roots, or off the stem. A bigger one sounds deeper.
   pick(root, grown = 0) {
     const rate = 1.08 - grown * 0.22;
     this.play(root ? 'pull' : 'pluck', { volume: 1.1 + grown * 0.2, rate });
   }
-  // It lands in the basket.
   drop(grown = 0) { if (this.#allow()) this.play('basket', { volume: 0.8, rate: 1.1 - grown * 0.25, vary: 0.1 }); }
   ripe() { this.play('grab', { volume: 0.5, rate: 1.25 }); this.play('chime', { volume: 0.22, rate: 1.3 }); }
   tug() { this.play('tug', { volume: 1.1, rate: 0.85 }); }
   giant() { this.play('giant', { volume: 1.2, vary: 0.03 }); }
   lucky(level) { this.play('golden', { volume: 0.5 + level * 0.2, rate: 1 + level * 0.04, vary: 0.02 }); }
   glint(step) { this.play('chime', { volume: 0.16, rate: 0.9 + (step % 8) * 0.07 }); }
-  // Reads a line aloud and quiets the guitar under it. One line at a time: a new one, or null, stops the last.
   async read(id) {
     const turn = this.turn = (this.turn ?? 0) + 1;
     this.reading?.fade.gain.setTargetAtTime(0, this.context.currentTime, 0.06);
@@ -128,9 +116,8 @@ export class Sound {
     this.reading = { source, fade };
     this.#under();
   }
-  // The sound of a place in the story, under the voice. One melts into the next; null brings back the ranch.
   scene(name) {
-    if (name === 'turn') name = 'bloom'; // the same quiet garden
+    if (name === 'turn') name = 'bloom';
     this.place = name ? this[`tale-${name}`] : null;
     if (!this.context) return;
     const now = this.context.currentTime;
@@ -140,21 +127,16 @@ export class Sound {
     this.#under();
   }
   #under() { this.place?.gain.setTargetAtTime(this.reading ? 0.36 : 0.62, this.context.currentTime, this.reading ? 0.3 : 0.9); }
-  // One thing that happens in the story. `or` is played if there is no recording of it.
   tale(name, or) {
     if (!this.#takes[name]) return or?.();
     if (name !== 'inhale') return this.play(name, { volume: TOLD[name], vary: 0.02 });
-    // This one lasts until `breathed`.
     const breath = this.breath = new GainNode(this.context, { gain: 1 });
     breath.connect(this.master);
     this.play(name, { volume: TOLD.inhale, vary: 0, to: breath });
   }
   breathed() { this.breath?.gain.setTargetAtTime(0, this.context.currentTime, 0.08); }
-  // Quiets the guitar while something loud goes on.
   hush(quiet) { this.tunes?.gain.setTargetAtTime(quiet ? 0 : settings.music, this.context.currentTime, 0.35); }
   step(path) { this.play(path ? 'path' : 'step', { volume: 0.42, vary: 0.1 }); }
-
-  // ---- Weather ----
 
   raining(amount) {
     if (!this.rain) return;
@@ -162,18 +144,13 @@ export class Sound {
     if (!this.told) this.day?.gain.setTargetAtTime(0.5 * (1 - Math.min(1, amount) * 0.7), this.context.currentTime, 2);
   }
   snowing(amount) { this.snow?.gain.setTargetAtTime(amount * 0.8, this.context.currentTime, 1.5); }
-  // Louder and sooner the closer it hit.
   thunder(far) { this.play(far < 22 ? 'strike' : 'thunder', { volume: Math.max(0.2, 1.2 - far / 70), rate: far < 22 ? 1 : 0.85, delay: Math.min(1.4, far / 60) }); }
-  // It starts as the star sets off, and is loudest as it lands.
   star() { this.play('star', { vary: 0 }); }
   ice() { if (this.#allow()) this.play('frost', { volume: 0.7 }); }
   bird() { this.play('bird', { volume: 0.5 + Math.random() * 0.5, vary: 0.08 }); }
 
-  // ---- Everything else ----
-
   stamp() { this.play('stamp'); this.play('thump', { volume: 0.5 }); }
   plop() { this.play('pop', { volume: 1.1, rate: 0.8 }); }
-  // What an animal says. A rabbit only rustles, and a dragon breathes out.
   call(kind) {
     this.play(kind);
   }
@@ -188,13 +165,11 @@ export class Sound {
   click() { this.play('drop', { volume: 0.5, rate: 1.3 }); }
 
   free() { return this.#allow(); }
-  // A few sounds a moment is plenty when the whole crew is busy.
   #allow() { return this.#recent < 5 && Boolean(++this.#recent); }
 }
 
-// Two guitar tunes, taking turns, with room in between to hear the birds.
 const TUNES = ['morning', 'porch'];
-const REST = [14, 30]; // seconds
+const REST = [14, 30];
 
 export class Music {
   #next = 0;
@@ -204,7 +179,7 @@ export class Music {
     this.#wait -= dt;
     if (this.#wait > 0) return;
     const playing = sound.play(TUNES[this.#next % TUNES.length], { vary: 0, volume: 1.6, to: sound.tunes });
-    if (!playing) { this.#wait = 0.5; return; } // still being read
+    if (!playing) { this.#wait = 0.5; return; }
     this.#next++;
     this.#wait = playing.buffer.duration + REST[0] + Math.random() * (REST[1] - REST[0]);
   }

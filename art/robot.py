@@ -62,8 +62,6 @@ def hose(points, r, tone, ribs, seed=0):
     return wire(along, radii, worn(tone, seed), 0.35, 12)
 
 
-# ---- The first robot, out of whatever the barn had: a milk churn, a lunch box, a wheel and two tractor lamps ----
-
 def old_wheel():
     """The wheelbarrow wheel it balances on, turning about x."""
     r = 0.235
@@ -89,7 +87,6 @@ def old_body():
     things = [lathe(churn, 40, rusty('#b4bcbe', 0.52, 0.61, 1), 0.75)]
     for y, r in ((0.655, 0.232), (0.905, 0.236)):
         things.append(wire([(math.cos(k / 40 * TAU) * r, y, math.sin(k / 40 * TAU) * r) for k in range(40)], 0.0125, worn('#8c9698', 3), 0.75, 7, True))
-    # A painted heart plate on the chest, with a pressure gauge and a small bulb.
     chest = lambda x, y, d=0.0: (x, y, math.sqrt(max(0, 0.240 ** 2 - x * x)) + d)
     rows = []
     for d, grow in ((-0.02, 1.0), (0.010, 1.0), (0.016, 0.94), (0.016, 0.05)):
@@ -114,22 +111,18 @@ def old_body():
     for i, tone in enumerate(('#ffd23f', '#e9563a')):
         at = chest(0.075, 0.823 - i * 0.052, 0.018)
         things += place([lathe([(0.001, 0), (0.021, 0), (0.021, 0.010), (0.016, 0.012), (0.014, 0.020), (0.001, 0.026)], 14, lambda p, n, tone=tone: linear(tone) if math.hypot(p[0], p[2]) < 0.017 else linear(STEEL), 0.9)], at, (math.pi / 2, 0.32, 0))
-    # A patch, bolted on where the churn once leaked.
     patch = [[(math.cos(a) * r, y, math.sin(a) * r) for a, y in ((0.10, 0.60), (0.42, 0.59), (0.45, 0.70), (0.08, 0.715))] for r in (0.225, 0.247)]
     things.append(finish(make('patch', *loft(patch)), rusty('#c98a3c', 0.1, 0.2, 4), 0.55))
     for a, y in ((0.13, 0.617), (0.39, 0.609), (0.41, 0.684), (0.12, 0.698)):
         things.append(bolt((math.cos(a) * 0.247, y, math.sin(a) * 0.247), 0.008, (math.cos(a), 0, math.sin(a))))
-    # The fork that holds the wheel, with a spring down the middle.
     for s in (-1, 1):
         things.append(wire([(s * 0.10, 0.60, 0), (s * 0.115, 0.50, 0), (s * 0.115, 0.36, 0), (s * 0.108, 0.215, 0)], [0.030, 0.026, 0.022, 0.026], worn(RED, 3 + s), 0.75, 10))
         things.append(bolt((s * 0.125, 0.235, 0), 0.028, (s, 0, 0), GOLD))
-        # Shoulders: a cog each side.
         cog = gear(0.060, 0.030, 11, worn(GOLD, 5), 0.8)
         things += place([cog], (s * 0.246, 0.945, 0), (0, math.pi / 2, 0))
         things.append(wire([(s * 0.17, 0.945, 0), (s * 0.275, 0.945, 0)], 0.022, DARK, 0.6, 10))
     things.append(wire([(math.cos(k / 7 * TAU) * 0.055, 0.525 + k * 0.0011, math.sin(k / 7 * TAU) * 0.055) for k in range(43)], 0.010, STEEL, 0.8, 6))
     things.append(slab((0.25, 0.035, 0.09), (0, 0.548, 0), worn(RED, 6), 0.7, 0.012, cuts=(4, 1, 1)))
-    # The apple crate on its back.
     y0, z0 = 0.70, -0.38
     for i in range(3):
         y = y0 + 0.045 + i * 0.085
@@ -139,7 +132,6 @@ def old_body():
             things.append(slab((0.016, 0.070, 0.29), (s * 0.212, y, z0), grained('#b57f48', i + 8, 2), 0.25, 0.005, cuts=(1, 1, 3), grain=0.6))
     things.append(slab((0.42, 0.016, 0.29), (0, y0, z0), grained('#a8703f', 2), 0.2, 0.004, cuts=(5, 1, 3), grain=0.6))
     things += [slab((0.030, 0.27, 0.030), (s * 0.195, y0 + 0.13, z0 + z), grained('#94602f', 3, 1), 0.25, 0.006, cuts=(1, 3, 1), grain=0.5) for s in (-1, 1) for z in (-0.125, 0.125)]
-    # Leather straps to the churn, and an exhaust that puffs.
     for s in (-1, 1):
         things.append(wire([(s * 0.13, 0.93, z0 + 0.15), (s * 0.125, 0.985, -0.17), (s * 0.12, 1.005, -0.05), (s * 0.13, 0.975, 0.12), (s * 0.14, 0.90, 0.195)], 0.012, '#6b3a24', 0.35, 6))
     things.append(wire([(0.14, 0.99, -0.13), (0.17, 1.06, -0.18), (0.175, 1.18, -0.19), (0.175, 1.27, -0.19)], [0.022, 0.024, 0.020, 0.026], rusty('#8f8a84', 1.0, 1.05, 7), 0.6, 12))
@@ -151,10 +143,8 @@ def old_head():
     box = lambda p, n: worn(CREAM, 1)(p, n)
     shell = brick((0, 0.215, 0.0), (0.225, 0.150, 0.155), 0.075)
     things = [finish(surface('head', shell, (-0.28, 0.02, -0.21), (0.28, 0.41, 0.21), 0.014, 4200), box, 0.85)]
-    # A red band where the lid closes.
     band = [((abs(c) ** 5 + abs(s) ** 5) ** -0.2, c, s) for c, s in ((math.cos(k / 56 * TAU), math.sin(k / 56 * TAU)) for k in range(56))]
     things.append(wire([(c * q * 0.226, 0.322, s * q * 0.156) for q, c, s in band], 0.0095, worn(RED, 2), 0.85, 7, True))
-    # The face: lamp rims, a brow over each, rosy cheeks and a slot for a smile.
     for s in (-1, 1):
         rim = [lathe([(0.001, -0.02), (0.070, -0.02), (0.086, 0.010), (0.090, 0.040), (0.082, 0.050), (0.074, 0.044), (0.070, 0.024), (0.001, 0.018)], 30, lambda p, n: linear('#2a2422') if math.hypot(p[0], p[2]) < 0.071 else linear(STEEL) * (0.95 + 0.2 * wobble(p, 20, 3)), 0.9)]
         things += place(rim, (s * 0.105, 0.225, 0.150), (math.pi / 2, 0, 0))
@@ -164,13 +154,11 @@ def old_head():
         lid = hood + hood[:1]
         faces = [(i * 13 + k, i * 13 + k + 1, (i + 1) * 13 + k + 1, (i + 1) * 13 + k) for i in range(4) for k in range(12)]
         things.append(finish(make('hood', [p for row in lid for p in row], faces + [(0, 13, 26, 39), (12, 25, 38, 51)]), worn(RED, 7 + s), 0.85))
-        # Cheeks and ears: a bolt through a rubber washer.
         things += place([lathe([(0.001, 0), (0.021, 0), (0.017, 0.004), (0.001, 0.006)], 18, '#ee8f78', 0.5)], (s * 0.172, 0.130, 0.148), (math.pi / 2, s * 0.25, 0))
         ear = [lathe([(0.001, 0), (0.062, 0), (0.066, 0.018), (0.054, 0.030), (0.040, 0.030), (0.036, 0.046), (0.022, 0.056), (0.001, 0.058)], 22, lambda p, n: linear(TEAL) if p[1] < 0.031 else linear(GOLD), 0.8)]
         things += place(ear, (s * 0.222, 0.215, 0), (0, 0, -s * math.pi / 2))
     smile = [(x, 0.098 + 2.6 * x * x, 0.157) for x in np.linspace(-0.066, 0.066, 11)]
     things.append(wire(smile, [0.004] + [0.0085] * 9 + [0.004], '#4a2a26', 0.3, 7))
-    # A whisk for an aerial, and a neck like a bellows.
     things.append(wire([(0.222 + 0.030, 0.235, 0), (0.262, 0.33, -0.004), (0.258, 0.42, -0.01)], 0.006, STEEL, 0.85, 6))
     for i in range(5):
         a = i / 5 * math.pi
@@ -206,8 +194,6 @@ def old_arm():
     return things
 
 
-# ---- What the factory makes of it later: the same friend, made for it ----
-
 SHELL, GLASS, SKY = '#fbf4e4', '#17202c', '#2fb8c4'
 
 
@@ -242,13 +228,11 @@ def new_body():
     """An egg of a body that floats. Its foot is the ground."""
     things = [rounds(bulge(0.468, 0.640, 0.232, 0.470, 0.640, 7), SKY), rounds(bulge(0.645, 0.930, 0.232, 0.647, 0.930, 13), smooth_shell), rounds(bulge(0.935, 1.075, 0.232, 0.937, 1.072, 8), smooth_shell)]
     things.append(rounds([(q, q * 0.88, y) for q, y in ((0.10, 0.46), (0.178, 0.60), (0.207, 0.66), (0.207, 0.90), (0.183, 0.95), (0.08, 1.06))], '#39454f', 0.6, 30))
-    # A round window on the chest, like the old gauge.
     disk = [lathe([(0.001, -0.03), (0.082, -0.03), (0.086, 0.002), (0.080, 0.014), (0.070, 0.014), (0.067, 0.004)], 44, worn(GOLD, 1), 1.0), lathe([(0.067, 0.000), (0.055, 0.008), (0.030, 0.013), (0.001, 0.015)], 36, GLASS, 1.0)]
     things += place(disk, (0, 0.80, 0.199), (math.pi / 2, 0, 0))
     for s in (-1, 1):
         things += place([lathe([(0.001, -0.02), (0.050, -0.02), (0.056, 0.006), (0.050, 0.020), (0.040, 0.022), (0.034, 0.012), (0.001, 0.012)], 28, worn(GOLD, 2), 1.0)], (s * 0.212, 0.905, 0), (0, 0, -s * (math.pi / 2 - 0.35)))
     things.append(lathe([(0.001, 0.480), (0.074, 0.475), (0.092, 0.452), (0.082, 0.428), (0.058, 0.420), (0.001, 0.420)], 34, '#39454f', 0.8))
-    # A smooth bin on its back, held by two struts.
     at = -0.345
     things.append(rounds([(0.150, 0.080, 0.700, at), (0.180, 0.108, 0.706, at), (0.196, 0.122, 0.730, at), (0.205, 0.130, 0.80, at), (0.211, 0.135, 0.915, at)], '#efe7d6', 1.0, 48, 5))
     things.append(rounds([(0.211, 0.135, 0.915, at), (0.222, 0.146, 0.920, at), (0.226, 0.150, 0.940, at), (0.220, 0.144, 0.958, at), (0.200, 0.124, 0.960, at), (0.192, 0.116, 0.945, at), (0.182, 0.108, 0.74, at), (0.120, 0.06, 0.73, at)], SKY, 1.0, 48, 5))
@@ -260,10 +244,10 @@ def new_head():
     """A smooth helmet with a dark glass face. A sprout grows on top."""
     wide, tall, deep, y = 0.245, 0.190, 0.200, 0.215
 
-    def slice_(t, grow=1.0):  # t: 0 at the very front, pi at the back
+    def slice_(t, grow=1.0):
         return math.sin(t) * grow, math.cos(t) * deep * grow
     around = 60
-    face = 0.98  # where the shell gives way to glass
+    face = 0.98
 
     def turned(rows, color, gloss=1.0):
         rings = [[(math.cos(k / around * TAU) * q * wide, y + math.sin(k / around * TAU) * q * tall, z) for k in range(around)] for q, z in rows]

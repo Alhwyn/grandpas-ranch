@@ -1,4 +1,3 @@
-// The tree that grows from grandpa's last seed. It gets bigger as the valley wakes, and carries a light for every farm.
 import * as THREE from 'three';
 import { TREE, FARMS, height } from './place.js';
 import { trees, leafMaterial, sculpture, foliage, join, part, puff } from './models.js';
@@ -6,7 +5,6 @@ import { art } from './art.js';
 
 const BLOSSOM = ['#ffb92e', '#ff6f91', '#ffe08a'].map((c) => new THREE.Color(c));
 
-// A soft round glow that always faces you.
 let halo = null;
 export function glow(size, color = '#ffd98a', opacity = 0.8) {
   if (!halo) {
@@ -36,12 +34,11 @@ export function lastSeed(size = 1) {
 }
 
 export class Tree extends THREE.Group {
-  size = 0; // what is shown, on its way to what it should be
+  size = 0;
   time = 0;
 
   constructor(scene) {
     super();
-    // The trunk of the round trees, under many small blossoms.
     const bark = trees.round.near.clone();
     const own = bark.attributes.leaf;
     const index = [...bark.index.array];
@@ -73,7 +70,6 @@ export class Tree extends THREE.Group {
     scene.add(this);
   }
 
-  // `woke`: planted. `won` farms awake, from 0 to 5.
   #aim({ woke, debt }) { return woke ? 0.34 + debt.won * 0.075 + (debt.done ? 0.2 : 0) : 0; }
 
   settle(game) { this.size = this.#aim(game); this.#show(game, 1); }
@@ -88,7 +84,6 @@ export class Tree extends THREE.Group {
   #show(game, step) {
     this.visible = this.size > 0.004;
     this.block.r = this.size * 1.2;
-    // Springs up a little, as things do that have waited long.
     this.scale.set(this.size, this.size * (1 + 0.02 * Math.sin(this.time * 1.7)), this.size);
     this.wood.rotation.z = 0.012 * Math.sin(this.time * 0.9);
     this.lights.forEach((lamp, i) => {

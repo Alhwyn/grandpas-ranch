@@ -1,14 +1,11 @@
-// The whole look in one place: a bright blue summer day with clean, warm sun.
-// Change the colours here to restyle the world. The menus' colours are at the
-// top of style.css.
 import * as THREE from 'three';
 
 export const LOOK = {
   skyHigh: '#1f74dc',
   skyMid: '#6db8f5',
-  haze: '#d3e6ef', // horizon and distance
-  hazeSun: '#fff0cf', // the same, looking towards the sun
-  ridges: ['#a9c6de', '#7fa9c4', '#5b8f96'], // far to near
+  haze: '#d3e6ef',
+  hazeSun: '#fff0cf',
+  ridges: ['#a9c6de', '#7fa9c4', '#5b8f96'],
   cloud: ['#cfdff0', '#ffffff'],
   fillSky: '#b4cdf5',
   fillGround: '#8a8a5c',
@@ -54,15 +51,12 @@ const c = (hex) => {
 };
 export const glsl = c;
 
-// Distance fades to a haze that glows towards the sun, matching the sky.
 const warm = new THREE.Color(LOOK.hazeSun);
 const plain = new THREE.Color(LOOK.haze);
 export const hazeGLSL = `
 vec3 hazeToward(vec3 haze, float sunward) {
   return mix(haze, haze * vec3(${['r', 'g', 'b'].map((k) => (warm[k] / plain[k]).toFixed(4))}), pow(max(sunward, 0.0), 3.0) * 0.85);
 }`;
-// Where the land is awake. Color reaches `uWake.z` metres from the point `uWake.xy`; past that it is greyer by `uWake.w`,
-// except round the farms in `uVale` (x, z, how awake). `uRing` lights up the edge as it travels. See src/wake.js.
 const wakeGLSL = `
 uniform vec4 uWake;
 uniform float uRing;

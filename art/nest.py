@@ -25,8 +25,6 @@ def feather(at, out, down, size, color, thick=0.22, gloss=0.25):
     return finish(make('feather', *loft(rings)), color, gloss, 0.5, 0.15)
 
 
-# ---- Eggs and the nest ----
-
 def speckled():
     spots = [(np.array((math.cos(i * GOLDEN) * math.sin(b), math.cos(b), math.sin(i * GOLDEN) * math.sin(b))), 0.10 + 0.14 * ((i * 37) % 10) / 10) for i in range(70) for b in (math.acos(1 - 2 * (i + 0.5) / 70),)]
 
@@ -48,7 +46,6 @@ def golden():
     rows = [(max(0.0008, 0.20 * math.sin(t) * (1.05 - 0.16 * (1 - math.cos(t)) / 2)), 0.26 - math.cos(t) * 0.26) for t in np.linspace(0, math.pi, 40)]
     gold = lambda p, n: linear('#ffc02e') * (0.90 + 0.18 * wobble(p, 9, 1))
     things = [lathe(rows, 60, gold, 1.0)]
-    # Scales, for whatever is inside.
     for row in range(11):
         b = 0.22 + row * 0.262
         count = max(4, round(17 * math.sin(b)))
