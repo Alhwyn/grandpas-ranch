@@ -60,9 +60,24 @@ const around = (n, r, y, more = {}) => Array.from({ length: n }, (_, i) => ({ at
 // Hanging by the stem from the crown of a tree in art/fruits.py. `long` is how far the fruit reaches below it.
 const hanging = (n, long, s = 1, high = 1.18, wide = 0.56, deep = 0.5) => Array.from({ length: n }, (_, i) => {
   const h = 0.42 - 1.15 * ((i + 0.5) / n);
-  const r = Math.sqrt(1 - h * h) * wide * 0.98;
-  return { at: [cos(i * TURN + 0.5) * r, high + h * deep - long * s, sin(i * TURN + 0.5) * r], turn: [0, i * 2.1, 0], s };
+  const r = Math.sqrt(1 - h * h) * wide * 0.9;
+  const a = i * TURN + 0.5;
+  return { at: [cos(a) * r, high + h * deep - long * s, sin(a) * r], turn: [0, i * 2.1, 0], s, twig: { a, r, high, top: high + h * deep } };
 });
+// The twig that holds it: out of the middle of the crown, over, and down to the stem.
+const BARK = new THREE.Color('#6d7a34');
+function twig({ a, r, high, top }, sides) {
+  const at = (k, y) => new THREE.Vector3(cos(a) * r * k, y, sin(a) * r * k);
+  const path = new THREE.CatmullRomCurve3([at(0.45, top * 0.7 + high * 0.3 + 0.06), at(0.8, top + 0.075), at(0.97, top + 0.05), at(1, top - 0.02)]);
+  const g = new THREE.TubeGeometry(path, sides * 2, 0.0085, sides);
+  const n = g.attributes.position.count;
+  const fill = (list, Kind) => new THREE.BufferAttribute(new Kind(Array.from({ length: n * 3 }, (_, i) => list[i % 3])), 3, Kind !== Float32Array);
+  g.deleteAttribute('uv');
+  g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(g.attributes.normal.array, (v) => Math.round(v * 127)), 3, true));
+  g.setAttribute('color', fill(BARK.toArray(), Float32Array));
+  g.setAttribute('skin', fill([50, 80, 40], Uint8Array));
+  return g;
+}
 
 // `tall` is where the fruit sits, for the sparkle and the pick.
 // Each comes as [near, far]: the far ones have about a quarter of the triangles.
@@ -70,7 +85,8 @@ const hanging = (n, long, s = 1, high = 1.18, wide = 0.56, deep = 0.5) => Array.
 const grown = (id, tall, list, shares = id) => {
   const small = art[`${id}-small`] ? `${id}-small` : id;
   const tiny = art[`${small}-tiny`];
-  return { plant: [art[`${shares}-plant`], art[`${shares}-plant-far`]], fruit: [art[small], art[`${small}-far`]].map((g) => bear(g, list)), tall,
+  const twigs = (sides) => list.flatMap((one) => (one.twig ? [twig(one.twig, sides)] : []));
+  return { plant: [art[`${shares}-plant`], art[`${shares}-plant-far`]], fruit: [art[small], art[`${small}-far`]].map((g, i) => join(bear(g, list), twigs(i ? 3 : 5))), tall,
     tiny: tiny && [art[`${shares}-plant-tiny`], bear(tiny, list)] }; // for the neighboring farms
 };
 export const plants = {
@@ -101,6 +117,30 @@ export const plants = {
   papaya: grown('papaya', 1, Array.from({ length: 8 }, (_, i) => ({ at: [cos(i * TURN) * 0.125, 0.78 - Math.floor(i / 3) * 0.17, sin(i * TURN) * 0.125], turn: [0.12 * sin(i * TURN), i, -0.12 * cos(i * TURN)], s: 0.85 }))),
   pomegranate: grown('pomegranate', 1, hanging(8, 0.05, 1, 1.0), 'apple'),
 };
+
+// How a fruit lies in a basket: long ones on their side, round ones on their base. `thick` is half its height that way.
+const lying = {};
+function rest(id) {
+  if (lying[id]) return lying[id];
+  const { position } = light[id][0].attributes;
+  const out = [];
+  const up = [];
+  for (let i = 0; i < position.count; i++) { out.push(Math.hypot(position.getX(i), position.getZ(i))); up.push(position.getY(i)); }
+  // Without the odd leaf or stem that sticks out.
+  const [round, low, high] = [[out, 0.85], [up, 0.05], [up, 0.9]].map(([list, k]) => list.sort((a, b) => a - b)[Math.floor(k * list.length)]);
+  const flat = high - low > round * 2.3;
+  return lying[id] = { flat, thick: flat ? round : (high - low) / 2, middle: (low + high) / 2 };
+}
+const leaning = new THREE.Vector3();
+// Puts fruit `i` down in a basket whose floor is at `at`, `dx`, `dz` from its middle, or in the hollows of the layer below.
+export function lay(dummy, id, size, i, [x, floor, z], [dx, dz], layer = 0) {
+  const { flat, thick, middle } = rest(id);
+  dummy.rotation.set(flat ? 1.42 + 0.12 * sin(i * 2.3) : 0.22 * sin(i * 2.3), (flat ? Math.atan2(-dx, -dz) + 0.5 * sin(i * 2.9) : i * 2.2), 0.14 * cos(i * 1.9), 'YXZ');
+  dummy.scale.setScalar(size);
+  leaning.set(0, middle * size, 0).applyEuler(dummy.rotation);
+  dummy.position.set(x + dx, floor + thick * size * (0.96 + layer * 1.5), z + dz).sub(leaning);
+  dummy.updateMatrix();
+}
 
 export const { soil } = art;
 export const weed = join(
