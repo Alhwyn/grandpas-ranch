@@ -37,6 +37,7 @@ import { Sound, Music, wordTimes } from './sound.js';
 import { Heaven, BASE, atHome, cups } from './heaven.js';
 import { World } from './world.js';
 import { gpu, gpuRenderer, able, BROKEN } from './gpu.js';
+import { PumpkinRain } from './pumpkins.js';
 import { takePictures } from './pictures.js';
 import { LOOK } from './look.js';
 import { tune, TuningPanel } from './tuning.js';
@@ -96,6 +97,7 @@ const COIN = CROPS.length;
 const drops = new Bits(scene, 420, new THREE.IcosahedronGeometry(1, 1).scale(1, 1.5, 1));
 const pickups = new Pickups(scene, [...CROPS.map(({ id }) => light[id][0]), coin], new THREE.MeshLambertMaterial({ vertexColors: true }));
 const garden = new Garden(scene, game);
+const pumpkins = new PumpkinRain(scene, renderer);
 
 const number = (n) => Math.floor(n).toLocaleString('en-US');
 const colors = Object.fromEntries(Object.entries({ soil: LOOK.soil[1], water: '#bfe6f0', leaf: LOOK.leaf[1], gold: '#ffd76a', dust: '#e6c999', smoke: '#f3e6da', bow: '#f7a8d0', spark: '#fff2a0', star: '#d59bff', heart: '#ff6f7d' }).map(([k, c]) => [k, new THREE.Color(c)]));
@@ -1894,6 +1896,8 @@ function showMenu() {
   $('#play').textContent = started ? 'Resume' : fresh() ? 'Open the book' : 'Back to the ranch';
   $('#restart').hidden = fresh();
   $('#tell').hidden = fresh();
+  $('#pumpkins').hidden = !started && fresh();
+  $('#pumpkins').textContent = pumpkins.on ? 'Stop the pumpkin rain' : 'Make it rain pumpkins';
   $('#options').hidden = false;
   menu.show();
 }
@@ -1969,6 +1973,10 @@ $('#open-tips').addEventListener('click', () => { sound.page(); showTips($('#tip
 $('#open-story').addEventListener('click', () => tellStory(openBook));
 $('#tell').addEventListener('click', () => tellStory(showMenu));
 $('#ending').addEventListener('click', () => ascend(true));
+$('#pumpkins').addEventListener('click', () => {
+  if (pumpkins.on) pumpkins.stop(); else pumpkins.start(player.position, player.obstacles, settings.looks === 'ultra' ? 0 : smoothness.step);
+  play();
+});
 
 // Everything you carry: your tools, what is in the basket, the seeds at hand, and the box with the rest of them.
 const satchel = new Menu($('#bag'));
@@ -2906,6 +2914,8 @@ function tick(dt) {
     drops.update(dt);
     pickups.update(dt);
     world.update(dt, camera, at);
+    pumpkins.update(playing ? dt : 0, player.position, camera);
+    smoothness.brief = pumpkins.on;
     nextSmoke -= dt;
     if (nextSmoke < 0) {
       nextSmoke = 0.25;
@@ -3009,7 +3019,7 @@ if (import.meta.env.DEV) {
     get flight() { return flight; },
     worth, cart, tractor, sprinklers, climb, hop,
     get shot() { return shot; },
-    weather,
+    weather, pumpkins,
     hold: () => { running = false; },
     get task() { return task; }, span, skill, alone, get aimed() { return aimed; }, get prize() { return prize; }, sound, music, turnedUp, bedPrice,
     draw: () => { if (story.playing) { draw(); return; } wake.vale = world.free.value; paintWake(renderer); freshShadows(); world.look(camera); for (const x of world.scatters) x.update(world.frustum, camera.position); garden.draw(0, camera.position, world.frustum); renderer.render(scene, camera); },

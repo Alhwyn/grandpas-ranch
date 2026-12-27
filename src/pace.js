@@ -23,6 +23,8 @@ export class Pace {
   #skip = 60; // frames to pass over while things settle
   #good = 0; // seconds of steady frames
   #failed = new Map(); // how often each step proved too much
+  #before = null; // the step to go back to, see `brief`
+  #failedBefore = null;
   fps = 60;
 
   // `apply(step)` puts a step into effect. `start` is where to begin when nothing is known yet.
@@ -51,6 +53,16 @@ export class Pace {
   // After a pause, a menu or a hidden tab the first frames say nothing.
   rest(frames = 30) { this.#times = []; this.#skip = frames; }
 
+  // For something heavy that is soon over: the picture may get lighter, but goes back after and nothing is remembered.
+  set brief(on) {
+    if (on === (this.#before !== null)) return;
+    if (on) { this.#before = this.step; this.#failedBefore = new Map(this.#failed); return; }
+    const step = this.#before;
+    this.#failed = this.#failedBefore;
+    this.#before = null;
+    if (step !== this.step && settings.looks === 'auto') this.go(step);
+  }
+
   // `ms` since the last frame.
   frame(ms) {
     if (this.#skip-- > 0 || ms > 400) return;
@@ -65,12 +77,12 @@ export class Pace {
     if (middle > SLOW) {
       this.#failed.set(this.step, (this.#failed.get(this.step) ?? 0) + 1);
       if (this.step < STEPS.length - 1) { this.go(this.step + (middle > 30 ? 2 : 1)); this.#keep(); }
-      else if (this.#failed.get(this.step) === 3) this.tooMuch();
+      else if (this.#before === null && this.#failed.get(this.step) === 3) this.tooMuch();
     } else if (middle < FINE) {
       this.#good += total / 1000;
       // Tries for a finer picture now and then, and gives up on one that failed twice.
       if (this.#good > 14 && this.step > this.#best && (this.#failed.get(this.step - 1) ?? 0) < 2) { this.go(this.step - 1); this.#keep(); }
     } else this.#good = 0;
   }
-  #keep() { settings.step = this.step; saveSettings(); }
+  #keep() { if (this.#before !== null) return; settings.step = this.step; saveSettings(); }
 }
