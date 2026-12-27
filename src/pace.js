@@ -26,8 +26,10 @@ export class Pace {
   fps = 60;
 
   // `apply(step)` puts a step into effect. `start` is where to begin when nothing is known yet.
-  constructor(apply, start) {
+  // `tooMuch()` is called when even the lightest step stays too slow.
+  constructor(apply, start, tooMuch = () => {}) {
     this.apply = apply;
+    this.tooMuch = tooMuch;
     this.step = settings.step ?? start;
   }
 
@@ -63,6 +65,7 @@ export class Pace {
     if (middle > SLOW) {
       this.#failed.set(this.step, (this.#failed.get(this.step) ?? 0) + 1);
       if (this.step < STEPS.length - 1) { this.go(this.step + (middle > 30 ? 2 : 1)); this.#keep(); }
+      else if (this.#failed.get(this.step) === 3) this.tooMuch();
     } else if (middle < FINE) {
       this.#good += total / 1000;
       // Tries for a finer picture now and then, and gives up on one that failed twice.
