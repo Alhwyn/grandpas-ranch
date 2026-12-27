@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CROPS, isNight } from './economy.js';
 import { CART } from './place.js';
-import { light, cropMesh } from './produce.js';
+import { light, lay, cropMesh } from './produce.js';
 import { sculpture } from './models.js';
 import { art } from './art.js';
 import { Person } from './ranch.js';
@@ -16,7 +16,6 @@ export const SHOWN = { blueberry: 0.62, lemon: 0.62, apple: 0.6, banana: 0.52, p
 
 export class SeedCart {
   #dummy = new THREE.Object3D();
-  #spot = new THREE.Vector3();
 
   // `on.fresh()` hears of a new morning.
   constructor(scene, game, material, on) {
@@ -70,11 +69,8 @@ export class SeedCart {
       const [y, z] = SHELVES[Math.floor(k / 3)];
       const many = Math.min(EACH, left);
       for (let i = 0; i < many; i++) {
-        this.#spot.set(-0.51 + (k % 3) * 0.51 + (i % 2 ? 0.075 : -0.075) * (many > 1), y + 0.055, z + (i < 2 ? 0.045 : -0.05));
-        d.position.copy(this.#spot).applyMatrix4(this.model.matrixWorld);
-        d.rotation.set(0.35 * Math.sin(i * 2.3 + k), CART.turn + i * 1.7, 0.4 * Math.cos(i * 1.9 + k));
-        d.scale.setScalar(SHOWN[id]);
-        d.updateMatrix();
+        lay(d, id, SHOWN[id], i + k, [-0.51 + (k % 3) * 0.51, y + (many > 2 ? 0.066 : 0.036), z], [(i % 2 ? 0.075 : -0.075) * (many > 1), i < 2 ? -0.055 : 0.05]);
+        d.matrix.premultiply(this.model.matrixWorld);
         mesh.setMatrixAt(i, d.matrix);
         mesh.setLuck(i, 0);
       }

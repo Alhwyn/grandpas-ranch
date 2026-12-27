@@ -27,7 +27,7 @@ import { fur } from './beast.js';
 import { Book } from './book.js';
 import { Kitchen } from './kitchen.js';
 import { newWish, fits, wishText } from './wishes.js';
-import { items, light, cropMesh, cropMaterial } from './produce.js';
+import { lay, items, light, cropMesh, cropMaterial } from './produce.js';
 import { Pace } from './pace.js';
 import { CRATES, Person, coin } from './ranch.js';
 import { mesh, sculpture } from './models.js';
@@ -215,11 +215,17 @@ function drawStock() {
     const count = Math.min(9, list.length);
     const [cx, cy, cz] = CRATES[k];
     for (let i = 0; i < count; i++) {
+      if (isFruit(k)) { // six on the floor of the basket, the back row first, three in the hollows between them
+        const top = i > 5;
+        lay(dummy, CROPS[k].id, SIZES[CROPS[k].id] * 0.92, i + k, [cx, cy + (count > 5 ? 0.04 : 0), cz], top ? [[-0.065, 0.02], [0.07, -0.02], [0, 0.05]][i - 6] : [((i % 3) - 1) * 0.12, i < 3 ? -0.062 : 0.062], Number(top));
+        dummy.matrix.premultiply(world.stand.matrixWorld);
+        for (const m of shelves[k]) { m.setMatrixAt(i, dummy.matrix); m.setLuck(i, looks(list[i])); }
+        continue;
+      }
       const wide = ['pumpkin', 'watermelon', 'sunflower'].includes(CROPS[k].id);
-      const upright = wide || isFruit(k);
       spot.set(cx + ((i % 3) - 1) * (wide ? 0.14 : 0.13), cy + 0.05 + Math.floor(i / 6) * 0.07, cz - 0.16 + (Math.floor(i / 3) % 2) * 0.24).applyMatrix4(world.stand.matrixWorld);
       dummy.position.copy(spot);
-      dummy.rotation.set(0.25 * Math.sin(i * 2), i * 1.9, upright ? 0 : 0.9 + Math.sin(i) * 0.3);
+      dummy.rotation.set(0.25 * Math.sin(i * 2), i * 1.9, wide ? 0 : 0.9 + Math.sin(i) * 0.3);
       dummy.scale.setScalar(SIZES[CROPS[k].id] * 0.92);
       dummy.updateMatrix();
       for (const m of shelves[k]) { m.setMatrixAt(i, dummy.matrix); m.setLuck(i, looks(list[i])); }

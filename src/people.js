@@ -16,8 +16,12 @@ export const favorite = (game, n) => known(game).reduce((best, i) => (random(n, 
 const COUNTER = { x: STAND.x + 2.4, z: STAND.z - 2.1 }; // by the till
 const LINE = 9;
 const CROWD_LINE = 12;
-// Where people stand at each till. The keeper is a step behind it.
-export const TILLS = [2.3, -2.3, -5.6, 5.6].map((x, i) => ({ x: STAND.x + 2.4, z: i ? STAND.z - x : COUNTER.z, back: { x: STAND.x - (i > 1 ? 0.25 : 0.35), z: STAND.z - x } }));
+// Where people stand at each till. The keeper is a step behind it, at its place in WAY.
+export const TILLS = [2.3, -2.3, -5.6, 5.6].map((x, i) => ({ x: STAND.x + 2.4, z: i ? STAND.z - x : COUNTER.z }));
+// The way along behind the counter, from one end of the stand to the other: between the counter and the shelves, and
+// round the back of the fruit tables and their posts. Each is [along, how far back]; WAY_TO is where each till is on it.
+const WAY = [[-5.6, -0.25], [-5.5, -1.1], [-3.35, -1.1], [-2.85, -0.55], [-2.3, -0.34], [2.3, -0.34], [2.85, -0.55], [3.35, -1.1], [5.5, -1.1], [5.6, -0.25]].map(([x, z]) => ({ x: STAND.x + z, z: STAND.z - x }));
+const WAY_TO = [5, 4, 0, 9];
 // With more than one till the rest wait in a winding line a few steps back.
 const queueSpot = (j) => { const row = Math.floor(j / 7); const k = j % 7; return { x: STAND.x + 4.1 + row * 1.25, z: COUNTER.z - 0.4 + (row % 2 ? 6 - k : k) * 1.05 }; };
 const lineSpot = (i) => (i < 6 ? { x: COUNTER.x + (i ? 0.35 : 0), z: COUNTER.z + i * 1.05 } : { x: COUNTER.x + 1.7, z: COUNTER.z + (11 - i) * 1.05 });
@@ -197,7 +201,7 @@ export class Visitors {
 // Seconds a helper needs for one bed.
 export const TASK = { planter: 1.9, picker: 1.35, waterer: 1.3 };
 export const DEED = { waterer: 'water', picker: 'pick', planter: 'plant' };
-const HOME = { keeper: [STAND.x - 1.1, STAND.z - 1.6], waterer: [2, 3], picker: [12, 2] };
+const HOME = { waterer: [2, 3], picker: [12, 2] };
 const LOAD = 14;
 
 export class Crew {
@@ -213,8 +217,10 @@ export class Crew {
         const n = this.workers.filter((w) => w.job === id).length;
         const person = new Person(look[n], id);
         Object.assign(person, { job: id, name: who[n], load: [], target: -1, rest: 0.5 + n * 0.4, n });
-        const [x, z] = HOME[id];
-        person.position.set(x + n * 0.9, height(x, z), z + n * 1.4);
+        let x, z;
+        if (id === 'keeper') { person.at = person.from = WAY_TO[n]; ({ x, z } = WAY[person.at]); } // behind the counter from the start
+        else { x = HOME[id][0] + n * 0.9; z = HOME[id][1] + n * 1.4; }
+        person.position.set(x, height(x, z), z);
         this.scene.add(person);
         this.workers.push(person);
         // Glad to be here.
@@ -241,10 +247,13 @@ export class Crew {
     // Each keeper looks after one buyer at a time, whichever till they are at.
     if (!this.on.buyers().includes(w.buyer)) w.buyer = this.on.buyers().find((p) => !p.keeper?.buyer || p.keeper.buyer !== p || p.keeper === w) ?? null;
     if (w.buyer) w.buyer.keeper = w;
-    const post = w.buyer ? TILLS[w.buyer.till].back : w.post ?? { x: HOME.keeper[0], z: HOME.keeper[1] + w.n * 2.2 };
-    if (w.buyer) w.post = post;
-    const there = walk(w, post.x, post.z, 2.6 * bustle(this.game), dt);
-    if (!there) return;
+    if (w.buyer) w.post = WAY_TO[w.buyer.till];
+    const post = w.post ?? WAY_TO[w.n];
+    // From one point of the way to the next, turning back at once if the next buyer is behind them.
+    if (w.at !== w.from && Math.sign(post - w.at) === Math.sign(w.from - w.at)) [w.at, w.from] = [w.from, w.at];
+    const there = walk(w, WAY[w.at].x, WAY[w.at].z, 2.6 * bustle(this.game), dt);
+    if (there) { w.from = w.at; w.at += Math.sign(post - w.at); }
+    if (!there || w.from !== post) return;
     w.face(1, 0, dt);
     if (w.rest <= 0 && w.buyer && this.on.serve(w.buyer)) { w.rest = 1.5 / bustle(this.game); w.reach = 1; w.buyer = null; }
   }
