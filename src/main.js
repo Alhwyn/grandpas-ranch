@@ -2851,6 +2851,7 @@ porch.table.visible = Boolean(game.flown);
 robots.sync(true);
 folk.sync(true);
 pets.sync();
+neighbors.sync();
 kitchen.draw();
 showStand();
 drawLoad();
