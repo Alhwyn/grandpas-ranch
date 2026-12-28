@@ -29,6 +29,7 @@ import { Kitchen } from './kitchen.js';
 import { newWish, fits, wishText } from './wishes.js';
 import { lay, items, light, cropMesh, cropMaterial } from './produce.js';
 import { Pace } from './pace.js';
+import { follow } from './progress.js';
 import { CRATES, Person, coin } from './ranch.js';
 import { mesh, sculpture } from './models.js';
 import { Player } from './player.js';
@@ -2682,6 +2683,7 @@ function build(dt) {
 
 function tick(dt) {
   input.poll(dt);
+  follow(game, started, playing);
   if (story.playing) {
     if (input.pressed('pad0')) { if ($('#bill').hidden) story.go(); else sign(); }
     if (input.pressed('pad9') || input.pressed('pad1')) endStory();
