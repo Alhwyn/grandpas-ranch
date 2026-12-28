@@ -1,6 +1,10 @@
 (() => {
   const me = new URLSearchParams(location.search).get('player');
   if (!me) return;
+  for (const name of ['getItem', 'setItem', 'removeItem']) {
+    const real = Storage.prototype[name];
+    Storage.prototype[name] = function (key, ...more) { return real.call(this, key.startsWith('ranch') ? `${key}-${me}` : key, ...more); };
+  }
   const LAG = 40;
   const JITTER = 15;
   const WRONG = me === 'Ben' ? 450 : 0;
@@ -11,13 +15,26 @@
   const TICK = 1000 / 30;
   let ticking = 0;
   let line = null;
+  const store = () => JSON.parse(localStorage.getItem('shared') ?? '{}');
+  const shared = {
+    async get(name) { return store()[name] ?? null; },
+    async set(name, value) { localStorage.setItem('shared', JSON.stringify({ ...store(), [name]: value })); },
+    async delete(name) { const all = store(); delete all[name]; localStorage.setItem('shared', JSON.stringify(all)); },
+  };
+  const keeper = new BroadcastChannel('keeper');
+  if (me === 'Keeper') keeper.onmessage = async ({ data }) => { if (data.serve) { await serve(data.serve); keeper.postMessage({ served: data.serve }); } };
   async function serve(code) {
+    let queue = Promise.resolve();
+    const next = (work) => { queue = queue.then(work).catch((error) => { window.wrong = error.stack; console.error(error); }); };
     const { default: server } = await import('/server/room.js');
     line?.close();
     line = new BroadcastChannel(`server-${code}`);
     const room = {
       code,
+      shared,
+      max: kept()[code].max,
       memory: {},
+      remove({ id }) { keep({ ...kept(), [code]: { ...kept()[code], players: kept()[code].players.filter((one) => one.id !== id) } }); walks.postMessage({ type: 'shut', from: id }); },
       get players() { return kept()[code]?.players ?? []; },
       now: () => Date.now(),
       send(message, { to } = {}) {
@@ -34,12 +51,13 @@
       walks.postMessage({ type: 'stream', from: null, body: bytes.slice().buffer });
     };
     window.served = room;
-    line.onmessage = ({ data }) => {
+    line.onmessage = ({ data }) => next(() => {
       room.memory = JSON.parse(JSON.stringify(room.memory));
-      if (data.gone) server.leave?.(room, { id: data.from }); else server.message(room, { id: data.from, name: data.from }, JSON.parse(data.text));
-    };
+      const player = { id: data.from, name: data.from };
+      return data.came ? server.join?.(room, player) : data.gone ? server.leave?.(room, player) : server.message(room, player, JSON.parse(data.text));
+    });
     clearInterval(ticking);
-    ticking = setInterval(() => server.tick(room), TICK);
+    ticking = setInterval(() => next(() => room.players.length && server.tick(room)), TICK);
   }
 
   class Room {
@@ -69,6 +87,7 @@
     #fire(type, ...all) { for (const then of this.#heard.get(type) ?? []) then(...all); }
     #take({ type, from, body }) {
       if (this.status === 'closed') return;
+      if (type === 'shut') { if (from === me) this.drop('removed'); return; }
       if (type === 'stream') this.#fire('stream', new Uint8Array(body), from);
       else this.#fire(type, { id: from, name: from });
     }
@@ -84,26 +103,34 @@
       return true;
     }
     async invite() { return { link: `${location.origin}/?room=${this.code}`, copied: true }; }
-    leave() {
+    came() { this.#server.postMessage({ from: me, came: true }); }
+    leave() { if (this.status !== 'closed') this.drop('left'); }
+    drop(code) {
+      this.vanish();
+      this.#fire('close', { code });
+    }
+    vanish() {
       const rooms = kept();
-      rooms[this.code].players = rooms[this.code].players.filter(({ id }) => id !== me);
+      if (rooms[this.code]) rooms[this.code].players = rooms[this.code].players.filter(({ id }) => id !== me);
       keep(rooms);
       this.tell('leave');
       this.#server.postMessage({ from: me, gone: true });
       this.status = 'closed';
-      this.#fire('close', { code: 'left' });
     }
   }
   const enter = (code) => {
     const rooms = kept();
+    if (window.offline) throw wrong('room_unreachable');
+    if (localStorage.getItem('old') === code) throw wrong('room_needs_update');
     if (!rooms[code]) throw wrong('room_not_found');
     if (!rooms[code].players.some(({ id }) => id === me)) {
       if (rooms[code].players.length >= rooms[code].max) throw wrong('room_full');
       rooms[code].players.push({ id: me, name: me });
       keep(rooms);
     }
-    const room = new Room(code);
+    const room = window.entered = new Room(code);
     room.listen();
+    room.came();
     room.tell('join');
     return room;
   };
@@ -112,7 +139,13 @@
     track() {},
     getLaunch: async () => ({ room: new URLSearchParams(location.search).get('room') }),
     rooms: {
-      async create({ max }) { keep({ ...kept(), TEST22: { max, players: [] } }); await serve('TEST22'); return enter('TEST22'); },
+      async create({ max }) {
+        const code = localStorage.getItem('next') ?? 'TEST22';
+        keep({ ...kept(), [code]: { max, players: [] } });
+        if (localStorage.getItem('keeper')) await new Promise((then) => { keeper.onmessage = ({ data }) => data.served === code && then(); keeper.postMessage({ serve: code }); });
+        else await serve(code);
+        return enter(code);
+      },
       async join(code) { return enter(code); },
     },
   };

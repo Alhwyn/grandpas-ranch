@@ -15,16 +15,16 @@ export class Shared {
   #walked = { at: [0, 0, 0], weed: -1, since: LATEST };
   #field = { mow: new Set(), plant: new Set(), wait: 0 };
 
-  constructor(game, garden, stock, cast, room, on) { Object.assign(this, { game, garden, stock, cast, room, tell: on }); }
+  constructor(game, garden, stock, cast, room, me, on) { Object.assign(this, { game, garden, stock, cast, room, me, tell: on }); }
 
-  open(basket, sky) {
+  open(basket, sky, tie) {
     const rows = this.garden.plots.flatMap((plot, i) => (plot.crop >= 0 ? [rowOf(plot, i)] : []));
     for (const part of chunks(rows)) this.#send({ t: 'lay', rows: part });
     for (const part of crates(this.stock)) this.#send({ t: 'lay', crates: part });
-    this.#send({ t: 'open', game: shared(this.game), basket: basket.map(flat), sky });
+    this.#send({ t: 'open', game: shared(this.game), basket: basket.map(flat), sky, ...tie });
   }
 
-  hello() { this.#send({ t: 'hello' }); }
+  hello(key) { this.#send({ t: 'hello', key }); }
 
   close() {
     this.on = false;
@@ -73,12 +73,13 @@ export class Shared {
   hear(message) {
     if (message.t === 'lay') { this.#laid.push(...message.rows ?? []); this.#shelved.push(...message.crates ?? []); }
     else if (message.t === 'farm') this.#start(message);
+    else if (message.t === 'over') this.tell.over(message.why);
     else if (message.t === 'new' && this.on) this.#news(message);
   }
 
   #shelve(list) { for (const [crop, items] of list) this.stock[crop].splice(0, this.stock[crop].length, ...items.map(itemOf)); }
 
-  #start({ game, basket, people, world }) {
+  #start({ game, basket, people, world, owner, home }) {
     const first = !this.on;
     this.on = true;
     if (first) this.tell.started();
@@ -92,8 +93,9 @@ export class Shared {
     this.#shelved = [];
     count(this.game);
     this.cast.show(people);
-    this.tell.ready(basket.map(itemOf), first);
+    this.tell.ready(basket.map(itemOf), first, owner);
     this.tell.world(world, true);
+    if (home) this.tell.home();
   }
 
   #news({ rows, game, by, got, run, sold, crates: shelves, people, events = [], stocked, cooked, basket, world, mown, gave, left, refused }) {
@@ -109,7 +111,7 @@ export class Shared {
       return [row[0], old, plot];
     });
     for (const one of seen) if (one) this.#notice(...one, by, helped.has(one[0]));
-    if (by && by === this.room().me.id) for (const i of [...this.#asked.keys()]) if (rows.some((row) => row[0] === i) || !rows.length) this.#free(i);
+    if (by && by === this.me()) for (const i of [...this.#asked.keys()]) if (rows.some((row) => row[0] === i) || !rows.length) this.#free(i);
     if (was && !was.woke && this.game.woke) this.tell.woke();
     if (was && this.game.beds > was.beds) this.tell.dug(was.beds, by);
     if (got) this.tell.got(got.map(([i, item, bits]) => ({ i, item: itemOf(item), fresh: STAMPS.filter(({ bit }) => bits.includes(bit)) })), run);
@@ -130,7 +132,7 @@ export class Shared {
 
   #notice(i, old, plot, by, helped) {
     const { garden, tell } = this;
-    const mine = by === this.room().me.id;
+    const mine = by === this.me();
     if (old.crop >= 0 && old.age >= 1 && (plot.crop < 0 || plot.left < old.left)) {
       garden.bounce(i, 1);
       if (!mine && !helped) tell.gone(i, old);

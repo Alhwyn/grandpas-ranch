@@ -58,6 +58,20 @@ export class Farm {
 
   hand(id) { return this.kept.hands[id] ??= { basket: [], run: 0, at: 0 }; }
 
+  move(from, to) {
+    const { hands } = this.kept;
+    if (from === to || !hands[from]) return;
+    hands[to] = hands[from];
+    delete hands[from];
+  }
+
+  close(owner) {
+    count(this.game);
+    for (const id of Object.keys(this.kept.hands)) this.staff.left(id);
+    const others = Object.entries(this.kept.hands).filter(([id]) => id !== owner);
+    this.staff.put([...others.flatMap(([, hand]) => hand.basket.splice(0)), ...this.staff.loads.flatMap((load) => load.splice(0))], true);
+  }
+
   rows(which = () => true) { return this.kept.plots.flatMap((plot, i) => (plot.crop >= 0 && which(plot) ? [rowOf(plot, i)] : [])); }
 
   here(id, { at, weed }) {
