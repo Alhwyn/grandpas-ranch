@@ -15,7 +15,7 @@ export class Shared {
     const rows = this.garden.plots.flatMap((plot, i) => (plot.crop >= 0 ? [rowOf(plot, i)] : []));
     for (const part of chunks(rows)) this.#send({ t: 'lay', rows: part });
     for (const part of crates(this.stock)) this.#send({ t: 'lay', crates: part });
-    this.#send({ t: 'open', game: shared(this.game), basket: basket.map(flat) });
+    this.#send({ t: 'open', game: { ...shared(this.game), plain: this.game.plain }, basket: basket.map(flat) });
   }
 
   hello() { this.#send({ t: 'hello' }); }

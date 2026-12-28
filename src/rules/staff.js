@@ -1,5 +1,5 @@
 import { BLOOM, height } from '../place.js';
-import { ROOM, has, worth } from '../economy.js';
+import { JOBS, ROOM, has, worth } from '../economy.js';
 import { EMPTY, GROWING } from './beds.js';
 import { Crew, Visitors } from './people.js';
 import { Robots } from './robots.js';
@@ -120,7 +120,7 @@ export class Staff {
     this.#workers().forEach((w, k) => { w.load = loads[k] ?? []; });
   }
 
-  #workers() { return [...this.crew.workers, ...this.robots.all, ...(this.bloom ? [this.bloom] : [])]; }
+  #workers() { return [...JOBS.flatMap(({ id }) => this.crew.workers.filter(({ job }) => job === id)), ...this.robots.all, ...(this.bloom ? [this.bloom] : [])]; }
   get loads() { return this.#workers().map(({ load }) => load); }
 
   #hire() {

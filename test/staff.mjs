@@ -105,5 +105,16 @@ const looks = (sent, id) => {
   check('its messages stay small', world.biggest < 16000, `${world.biggest} bytes`);
   check('crops known', CROPS.length === world.farm.stock.length);
 }
+{
+  const world = open({ beds: 16, jobs: { keeper: 1, waterer: 1, picker: 1 } }, { code: 'ORDER' });
+  world.wait(1);
+  world.farm.game.jobs.waterer = 2;
+  world.wait(1);
+  world.farm.loads.forEach((load) => { load.length = 0; });
+  world.farm.loads[3].push(itemOf(carrot));
+  world.restart();
+  world.wait(60);
+  check('a restart gives each helper their own load back', world.farm.loads.every((load) => !load.length) && world.farm.stock[0].length + world.farm.game.served > 0, `${world.farm.stock[0].length} in the crate`);
+}
 console.log(failed ? `${failed} failed` : 'all passed');
 process.exit(failed ? 1 : 0);
