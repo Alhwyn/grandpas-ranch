@@ -8,7 +8,7 @@ let failed = 0;
 const check = (what, ok, more = '') => { if (!ok) failed++; console.log(ok ? 'ok  ' : 'FAIL', what, more); };
 const carrot = [0, 0, 0, 1, 1, 0, 1];
 const names = ['ann', 'ben'];
-const open = (change, { basket = [], crates = [], ripe = [], code }) => {
+const open = (change, { basket = [], crates = [], ripe = [], sky, code }) => {
   let time = 1e6;
   let sent = [];
   let streams = [];
@@ -24,7 +24,7 @@ const open = (change, { basket = [], crates = [], ripe = [], code }) => {
   const say = (id, message) => { sent = []; server.message(room, { id }, JSON.parse(JSON.stringify(message))); return sent; };
   say('ann', { t: 'lay', rows: ripe.map((i) => rowOf(beds.plots[i], i)) });
   say('ann', { t: 'lay', crates });
-  const first = say('ann', { t: 'open', game, basket });
+  const first = say('ann', { t: 'open', game, basket, sky });
   const wait = (seconds) => { sent = []; streams = []; for (let k = 0; k < seconds * 30; k++) { time += 1000 / 30; server.tick(room); } return { sent, streams }; };
   const restart = () => { room.memory = { ...JSON.parse(JSON.stringify(room.memory)), turn: -1 }; };
   return { room, first, say, wait, restart, get farm() { return room.memory.farm; }, get biggest() { return biggest; } };
@@ -93,7 +93,7 @@ const looks = (sent, id) => {
   check('the dish is on the table', farm.game.dishes.length + events(sent, 'ann', 'served').length >= 1 && farm.game.pot.length === 0);
 }
 {
-  const world = open({ beds: 16, fields: 6, earned: 1e6, money: 0, known: 60, served: 30, jobs: { keeper: 4, waterer: 4, picker: 4 }, robots: 5, barn: 2, shop: 3, folk: ['bloom', 'pepper', 'crier'] }, { ripe: Array.from({ length: 96 }, (_, i) => i), code: 'BUSY' });
+  const world = open({ beds: 16, fields: 6, earned: 1e6, money: 0, known: 60, served: 30, jobs: { keeper: 4, waterer: 4, picker: 4 }, robots: 5, barn: 2, shop: 3, folk: ['bloom', 'pepper', 'crier'], animals: ['hen', 'duck', 'rabbit', 'pig', 'sheep', 'cow', 'dragon', 'cat', 'rooster', 'dog', 'goat', 'horse'], debt: { won: 5, heard: 5, done: false }, lands: newGame().lands.map((land) => ({ ...land, met: true, gave: true, pulled: 63, open: true, sown: true })) }, { ripe: Array.from({ length: 96 }, (_, i) => i), code: 'BUSY' });
   world.wait(60);
   const start = performance.now();
   const { sent, streams } = world.wait(300);
@@ -104,6 +104,71 @@ const looks = (sent, id) => {
   check('and small to keep', JSON.stringify(world.room.memory).length < 250000, `${Math.round(JSON.stringify(world.room.memory).length / 1000)} KB`);
   check('its messages stay small', world.biggest < 16000, `${world.biggest} bytes`);
   check('crops known', CROPS.length === world.farm.stock.length);
+}
+{
+  const world = open({ fields: 2, beds: 16, earned: 100, known: 10, seeds: 7, animals: ['sheep', 'dog', 'duck', 'rabbit', 'goat', 'dragon', 'pig', 'hen', 'rooster', 'horse'], nest: { id: 'cat', egg: 'egg-golden', left: 20 }, jobs: { keeper: 0, waterer: 1, picker: 0 }, machines: { sprinkler: 0, tractor: 1, harvester: 1 } }, { ripe: BEDS.slice(0, 16), code: 'HERD', sky: ['sun', 30] });
+  const { say, wait, farm } = world;
+  check('animals are there for both', names.every((id) => [...looks(world.first, id).values()].filter(([, kind]) => kind === 'pet').length === 10));
+  const id = (who) => [...looks(world.first, 'ben').values()].find(([, kind, look]) => kind === 'pet' && look === who)[0];
+  say('ann', { t: 'here', at: [0, 8, 0], weed: -1 });
+  for (const plot of farm.plots.slice(16, 28)) Object.assign(plot, { crop: 7, age: 0.1, left: 1, size: 1 });
+  const { sent, streams } = wait(160);
+  const deeds = new Set(events(sent, 'ben', 'pet').map(([, what]) => what));
+  check('animals do their work', ['grow', 'gold', 'butt', 'coins', 'seed', 'crow', 'fetch'].every((what) => deeds.has(what)) && events(sent, 'ben', 'sprayed').length > 0, [...deeds].join());
+  check('the egg hatches for both', names.every((one) => events(sent, one, 'hatched').length === 1) && farm.game.animals.includes('cat') && !farm.game.nest);
+  const skies = sent.filter(({ to, world: seen }) => to === 'ben' && seen).map(({ world: { sky } }) => sky);
+  check('the weather turns for both', skies[0] === 'rain' && skies.includes('bow'), skies.join());
+  const money = farm.game.money;
+  const pats = [say('ann', { t: 'pat', who: id('sheep') }), say('ben', { t: 'pat', who: id('sheep') })].flatMap((all) => events(all, 'ann', 'pet')).filter(([, what]) => what === 'gave');
+  check('the wool is given once', pats.length === 1 && farm.game.money === money + pats[0][3], `$${pats[0]?.[3]}`);
+  say('ann', { t: 'ride', what: 'horse' });
+  say('ben', { t: 'ride', what: 'horse' });
+  say('ann', { t: 'ride', what: 'tractor' });
+  check('one rides the horse, and nothing else', farm.seats.horse === 'ann' && farm.seats.tractor === null);
+  say('ben', { t: 'ride', what: 'tractor' });
+  check('the other drives', farm.seats.tractor === 'ben');
+  say('ann', { t: 'here', at: [20, 5, 1], weed: -1 });
+  const last = wait(2).streams.at(-1);
+  const horse = unpackPlaces(last).places.get(id('horse'));
+  check('the horse goes where Ann rides', horse.x === 20 && horse.z === 5);
+  Object.assign(farm.plots, farm.plots.map((plot, i) => (i < 16 ? Object.assign(plot, { crop: 0, age: 1, over: 1, part: -1, left: 1 }) : plot)));
+  check('only the driver mows', say('ann', { t: 'mow', at: [0] }).every(({ mown }) => !mown) && farm.plots[0].crop === 0);
+  farm.hands.ben = { basket: Array.from({ length: 105 }, () => itemOf(carrot)), run: 0, at: 0 };
+  const crate = farm.stock[0].length;
+  const mown = say('ben', { t: 'mow', at: Array.from({ length: 16 }, (_, i) => i) }).find((message) => message.to === 'ben' && message.mown).mown;
+  check('the harvester holds a hundred more, the rest goes to the stand', mown.length === 16 && farm.hands.ben.basket.length === 110 && farm.stock[0].length === crate + 11, `${farm.hands.ben.basket.length} held`);
+  world.room.players = [{ id: 'ann' }];
+  server.leave(world.room, { id: 'ben' });
+  check('who leaves gives up the seat', world.room.memory.farm.seats.tractor === null && world.room.memory.farm.seats.horse === 'ann');
+  check('streams stay small', streams.every((one) => one.byteLength < 1024));
+}
+{
+  const lands = newGame().lands.map((land, i) => (i ? land : { ...land, met: true, gave: true, given: 10, crop: 0, pulled: 7 }));
+  const { say, wait, farm, first, restart } = open({ fields: 6, seeds: 3, debt: { won: 2, heard: 2, done: false }, earned: 1e6, lands }, { basket: Array.from({ length: 6 }, () => carrot), crates: [[0, [carrot, carrot, carrot]]], code: 'NEAR' });
+  check('neighbors are there for both', names.every((id) => [...looks(first, id).values()].filter(([, kind]) => kind === 'neighbor').length === 2));
+  const met = say('ben', { t: 'meet', who: 1 });
+  check('a neighbor greets the one who asks', events(met, 'ben', 'say')[0]?.[2][0] === 'kofi-ask' && farm.game.lands[1].met);
+  const { sent: gave } = { sent: say('ann', { t: 'meet', who: 1 }) };
+  check('gifts come from the basket and the crates', gave.some(({ to, gave: given, basket }) => to === 'ann' && given && !basket.length) && farm.stock[0].length === 1 && farm.game.lands[1].gave, `${farm.stock[0].length} left`);
+  say('ann', { t: 'here', at: [60, -5, 0], weed: 3 });
+  say('ann', { t: 'weed', who: 3 });
+  say('ann', { t: 'weed', who: 3 });
+  check('Ann pulls a clump', farm.game.lands[0].pulled === 15);
+  const { sent } = wait(40);
+  check('the neighbor pulls the rest', events(sent, 'ben', 'pulled').length === 2 && events(sent, 'ben', 'opened').length === 1 && farm.game.lands[0].open);
+  const [plot] = [96];
+  say('ann', { t: 'plant', at: [plot], seed: 0 });
+  check('that field takes seeds', farm.plots[plot].crop === 0 && farm.game.lands[0].sown);
+  Object.assign(farm.plots[plot], { age: 1, over: 1, wait: 20 });
+  const tended = wait(40).sent;
+  check('the neighbor picks it and brings it to the stand', events(tended, 'ben', 'took').length === 1 && events(tended, 'ben', 'unload').length === 1);
+  farm.hands.ann.basket = [itemOf(carrot), itemOf(carrot)];
+  const before = farm.stock[0].length;
+  const drop = say('ann', { t: 'leave', who: 0 });
+  check('a basket left with a neighbor reaches the stand', farm.stock[0].length === before + 2 && drop.some(({ to, left }) => to === 'ann' && left === 0) && !drop.some(({ to, left }) => to === 'ben' && left !== undefined));
+  check('odd asks change nothing', [{ t: 'meet' }, { t: 'meet', who: 'x' }, { t: 'leave', who: 9 }, { t: 'weed', who: -4 }, { t: 'weed' }, { t: 'pat' }, { t: 'ride' }, { t: 'ride', what: 'constructor' }, { t: 'rise' }, { t: 'mow' }, { t: 'here', at: [NaN, 1, 2] }, { t: 'here' }, { t: 'hush' }, { t: 'hush', who: 1, left: 'x' }].every((ask) => { try { say('ben', ask); return true; } catch (e) { console.log(ask, e.message); return false; } }));
+  restart();
+  check('neighbors outlive a restart', [...looks(wait(1).sent, 'ben').values()].filter(([, kind]) => kind === 'neighbor').length === 2);
 }
 console.log(failed ? `${failed} failed` : 'all passed');
 process.exit(failed ? 1 : 0);

@@ -12,6 +12,7 @@ const WIDE = GAP * 1.1;
 const REEL = GAP * 1.75;
 const BROAD = 1.45;
 const AHEAD = 0.9;
+const SEAT = 0.66;
 
 export class Sprinklers {
   #time = 0;
@@ -49,6 +50,7 @@ export class Sprinklers {
 
 export class Tractor {
   riding = false;
+  led = null;
   speed = 0;
   yaw = PARK.yaw;
   #rolled = 0;
@@ -99,7 +101,7 @@ export class Tractor {
     this.riding = false;
   }
 
-  near(p) { return this.owned && !this.riding && Math.hypot(p.x - this.model.position.x, p.z - this.model.position.z) < 3.4; }
+  near(p) { return this.owned && !this.riding && !this.led && Math.hypot(p.x - this.model.position.x, p.z - this.model.position.z) < 3.4; }
 
   drive(dt, input, player) {
     const { x, y } = input.move;
@@ -114,6 +116,19 @@ export class Tractor {
     this.game.tractor = { x: player.position.x, z: player.position.z, yaw: this.yaw };
     this.#rolled += Math.abs(this.speed) * dt;
     if (Math.abs(this.speed) > 0.6) this.#work();
+  }
+
+  follow({ position, rotation }, dt) {
+    const yaw = rotation.y - Math.PI;
+    const turn = Math.atan2(sin(yaw - this.yaw), cos(yaw - this.yaw));
+    const [fx, fz] = [sin(rotation.y), cos(rotation.y)];
+    const [x, z] = [position.x + fx * SEAT, position.z + fz * SEAT];
+    const went = this.led ? (x - this.model.position.x) * fx + (z - this.model.position.z) * fz : 0;
+    this.speed += (went / Math.max(dt, 0.001) - this.speed) * Math.min(1, dt * 8);
+    this.steer = (this.steer ?? 0) + (Math.max(-0.45, Math.min(0.45, turn / Math.max(dt, 0.001) * 0.24)) - (this.steer ?? 0)) * Math.min(1, dt * 6);
+    this.model.position.set(x, height(x, z), z);
+    this.yaw = yaw;
+    this.#rolled += Math.abs(this.speed) * dt;
   }
 
   #work() {
@@ -133,16 +148,17 @@ export class Tractor {
     this.model.visible = this.owned;
     if (!this.owned) return;
     this.#time += dt;
-    if (!this.riding) this.speed = 0;
+    const runs = this.riding || Boolean(this.led);
+    if (!runs) this.speed = 0;
     this.driver.visible = this.riding;
     this.driver.top.rotation.z = -(this.steer ?? 0) * 0.12;
     this.front.visible = this.game.machines.harvester > 0;
     this.model.rotation.y = this.yaw + Math.PI;
-    const shiver = this.riding ? 1 : 0;
+    const shiver = runs ? 1 : 0;
     this.body.position.y = shiver * sin(this.#time * 46) * 0.006 + sin(this.#rolled * 2.1) * 0.016;
     this.body.rotation.z = sin(this.#rolled * 1.3) * 0.012 + (this.steer ?? 0) * this.speed * 0.006;
     this.body.rotation.x = shiver * sin(this.#time * 39) * 0.0025;
-    this.reel.rotation.x += this.riding ? (1.2 + Math.abs(this.speed) * 0.9) * dt : 0;
+    this.reel.rotation.x += runs ? (1.2 + Math.abs(this.speed) * 0.9) * dt : 0;
     for (const hub of this.wheels) {
       hub.wheel.rotation.x += this.speed * dt / hub.r;
       if (hub.steers) hub.rotation.y = this.steer ?? 0;

@@ -1,9 +1,12 @@
-import { BLOOM, height } from '../place.js';
+import { BLOOM, CLUMPS, FARMS, height } from '../place.js';
 import { ROOM, has, worth } from '../economy.js';
 import { EMPTY, GROWING } from './beds.js';
 import { Crew, Visitors } from './people.js';
 import { Robots } from './robots.js';
 import { Stove } from './stove.js';
+import { BUILD, Herd } from './herd.js';
+import { Hosts } from './hosts.js';
+import { Sky } from './sky.js';
 
 const NOBODY = { x: 1e6, z: 1e6 };
 const TIRES = 2.2;
@@ -11,6 +14,9 @@ const TURN = Math.PI * 2;
 const HEAD = 3;
 const EACH = 7;
 const FULL = 145;
+const CROWED = 30;
+const AWAY = 6;
+const HUSH = 40;
 
 class Body {
   position = { x: 0, y: 0, z: 0, set(x, y, z) { Object.assign(this, { x, y, z }); } };
@@ -37,6 +43,20 @@ class Body {
   bring(load) { this.gift = Boolean(load); }
   pack() {}
 }
+
+class Pet extends Body {
+  scale = { setScalar() {} };
+  time = 0;
+  bow = 0;
+  grown = 1;
+  work = 0;
+
+  constructor(who) { super('pet', who); Object.assign(this, { who, build: BUILD[who] }); }
+
+  animate(dt) { super.animate(dt); this.time += dt; }
+}
+
+const tenth = (v) => Math.round(v * 10) / 10;
 
 export function packPlaces(all, now) {
   const list = all.slice(0, FULL);
@@ -65,13 +85,16 @@ export class Staff {
   all = new Map();
   events = [];
   crates = new Set();
+  jumped = new Set();
+  here = new Map();
+  #crowed = 0;
   #next = 1;
   #told = new Map();
   #crowd = 100;
   #fresh = true;
 
-  constructor(game, beds, stock, loads = {}) {
-    Object.assign(this, { game, beds, stock });
+  constructor(game, beds, stock, { loads = [], sky, seats }) {
+    Object.assign(this, { game, beds, stock, seats });
     const bodies = {
       person: (n, job) => new Body(job ?? 'guest', n),
       robot: (sleek) => Object.assign(new Body('robot', Number(sleek)), { sleek }),
@@ -89,6 +112,7 @@ export class Staff {
         game.visits += items.length;
         if (!dish) this.crates.add(items[0].crop);
         this.events.push(['served', person.id, price, items.length, Number(Boolean(lucky)), Number(Boolean(fond))]);
+        this.herd.sold();
       },
     });
     const on = {
@@ -111,6 +135,44 @@ export class Staff {
     this.crew = new Crew(bodies, game, beds, on);
     this.robots = new Robots(bodies, game, beds, on);
     this.bodies = bodies;
+    this.sky = new Sky(game, beds, {
+      change() {},
+      struck: (x, z, y) => this.events.push(['struck', ...[x, y, z].map(tenth)]),
+      falling: (x, z, y) => this.events.push(['falling', ...[x, y, z].map(tenth)]),
+      landed() {},
+      marked() {},
+    });
+    this.sky.set(sky.kind, sky.left);
+    const pet = (what) => (one, value) => this.events.push(['pet', what, one.id, value ?? 0]);
+    const jump = (what) => (one, i) => { this.jumped.add(i); pet(what)(one, i); };
+    this.herd = new Herd({ ...bodies, animal: (who) => new Pet(who) }, game, beds, {
+      hatched: (who, egg) => this.events.push(['hatched', who, egg]),
+      water: (i) => { beds.water(i); this.events.push(['sprayed', i]); },
+      gave: pet('gave'),
+      grow: jump('grow'),
+      gold: jump('gold'),
+      butt: jump('butt'),
+      coins: pet('coins'),
+      seed: pet('seed'),
+      crow: (one) => { if (this.crew.workers.length) this.#crowed = CROWED; pet('crow')(one); },
+      fetch: (one) => { if (game.stand) this.visitors.crowd(3); pet('fetch')(one); },
+      petted: pet('petted'),
+    });
+    const land = (what) => (one, value) => this.events.push([what, one.land, value]);
+    this.hosts = new Hosts({
+      ...bodies,
+      person: (who) => new Body('neighbor', FARMS.findIndex((farm) => farm.who === who)),
+      crate: (x, y, z) => ({ position: { x, y, z } }),
+    }, game, beds, {
+      ...on,
+      starts() {},
+      ends() {},
+      speak: land('speak'),
+      say: land('say'),
+      told: (i) => this.events.push(['told', i]),
+      pulled: (n) => this.events.push(['pulled', n]),
+      opened: (i) => this.events.push(['opened', i]),
+    });
     this.stove = new Stove(game, stock, {
       took: (crop) => this.crates.add(crop),
       done: ({ id, tint }) => this.events.push(['cooked', id, tint]),
@@ -120,17 +182,58 @@ export class Staff {
     this.#workers().forEach((w, k) => { w.load = loads[k] ?? []; });
   }
 
-  #workers() { return [...this.crew.workers, ...this.robots.all, ...(this.bloom ? [this.bloom] : [])]; }
+  #workers() { return [...this.crew.workers, ...this.robots.all, ...this.hosts.all, ...(this.bloom ? [this.bloom] : [])]; }
   get loads() { return this.#workers().map(({ load }) => load); }
 
   #hire() {
     this.crew.sync(true);
     this.robots.sync(true);
+    this.herd.sync();
+    this.hosts.sync();
     if (this.bloom || !has(this.game, 'bloom')) return;
     this.bloom = Object.assign(new Body('bloom', 1), { load: [], target: -1, rest: 0, n: 0 });
     this.bloom.position.set(BLOOM[0], height(...BLOOM), BLOOM[1]);
     this.bodies.add(this.bloom);
   }
+
+  near = ({ position }) => {
+    let best = NOBODY;
+    let far = Infinity;
+    for (const one of this.here.values()) {
+      const d = Math.hypot(one.x - position.x, one.z - position.z);
+      if (d < far) { far = d; best = one; }
+    }
+    return best;
+  };
+
+  get horse() { return this.herd.all.find(({ who }) => who === 'horse'); }
+
+  walked(id, x, z, yaw, weed) {
+    this.here.set(id, { x, z, yaw, weed });
+    if (this.seats.tractor === id) this.game.tractor = { x, z, yaw };
+    if (this.seats.horse !== id || !this.horse) return;
+    this.horse.position.set(x, height(x, z), z);
+    this.horse.rotation.y = yaw + Math.PI;
+  }
+
+  ride(id, what) {
+    if (this.seats.tractor === id || this.seats.horse === id || this.seats[what]) return;
+    if (what === 'tractor' ? !this.game.machines.tractor : what !== 'horse' || !(this.horse?.grown >= 1)) return;
+    this.seats[what] = id;
+  }
+
+  rise(id) {
+    for (const what of ['tractor', 'horse']) if (this.seats[what] === id) this.seats[what] = null;
+    if (!this.seats.horse && this.herd.ridden) { this.herd.ridden.idle = AWAY; this.herd.ridden = null; }
+  }
+
+  empty(ids) { for (const id of [...this.here.keys(), ...Object.values(this.seats)]) if (id && !ids.includes(id)) this.left(id); }
+  left(id) { this.here.delete(id); this.rise(id); }
+
+  talk(land, take) { const host = this.hosts.all[land]; if (host) this.hosts.talk(host, take); }
+  hush(land, left) { const host = this.hosts.all[land]; if (host) host.talking = Math.min(HUSH, Math.max(0, left)); }
+  weed(n) { if (this.hosts.weeding(Math.floor(n / CLUMPS.length)) && this.hosts.left(Math.floor(n / CLUMPS.length)).includes(n)) this.hosts.pull(n); }
+  pat(who) { const pet = this.all.get(who); if (pet instanceof Pet && pet !== this.herd.ridden && !pet.cheer) this.herd.pat(pet); }
 
   serve(person) { return Boolean(person?.dish || this.stock[person?.crop]?.length) && this.visitors.serve(person); }
 
@@ -150,8 +253,13 @@ export class Staff {
     const { game } = this;
     this.#hire();
     this.visitors.update(dt, game.stand);
-    this.crew.update(dt);
-    this.robots.update(dt, NOBODY);
+    this.#crowed -= dt;
+    this.crew.update(this.#crowed > 0 ? dt * 2 : dt);
+    this.robots.update(dt, this.near);
+    this.herd.ridden = this.seats.horse ? this.horse ?? null : null;
+    this.herd.update(dt, this.near);
+    this.hosts.update(dt, this.near, [...this.here.values()].map(({ weed }) => weed));
+    if (game.stand) this.sky.update(dt, false);
     if (this.bloom) { this.bloom.rest -= dt; this.crew.tend(this.bloom, dt, BLOOM); }
     this.stove.update(dt);
     if (!game.stand || game.served < 16 || (this.#crowd -= dt) > 0) return;
@@ -161,6 +269,8 @@ export class Staff {
   }
 
   #doing(one) {
+    if (one.kind === 'pet') return one === this.herd.ridden ? '' : one.mood ?? '';
+    if (one.kind === 'neighbor') return one.doing ? (this.game.lands[one.land].open ? one.doing : 'weeder') : '';
     if (one.kind !== 'robot') return one.doing ?? '';
     if (!one.done || one.target < 0) return '';
     const state = this.beds.state(one.target);
@@ -169,7 +279,8 @@ export class Staff {
 
   row(one) {
     const doing = this.#doing(one);
-    return [one.id, one.kind, one.look, doing, doing ? one.target : -1, one.want, one.bored, Number(one.gift), one.kind === 'robot' ? one.load.slice(-5).map(({ crop, size }) => [crop, Math.round(size * 100) / 100]) : 0];
+    const [busy, full] = one.kind === 'neighbor' ? [Number(one.chatting ?? 0), one.wave] : one.kind === 'pet' ? [0, Number(one.full)] : [one.bored, Number(one.gift)];
+    return [one.id, one.kind, one.look, doing, doing ? one.target : -1, one.want, busy, full, one.kind === 'robot' ? one.load.slice(-5).map(({ crop, size }) => [crop, Math.round(size * 100) / 100]) : 0];
   }
 
   rows() { return [...this.all.values()].map((one) => this.row(one)); }
@@ -189,10 +300,12 @@ export class Staff {
     }
     const { events } = this;
     const crates = [...this.crates];
+    const jumped = [...this.jumped];
     this.events = [];
     this.crates.clear();
+    this.jumped.clear();
     const fresh = this.#fresh;
     this.#fresh = false;
-    return { rows, gone, cues, events, crates, ...(fresh ? { fresh } : {}) };
+    return { rows, gone, cues, events, crates, jumped, ...(fresh ? { fresh } : {}) };
   }
 }

@@ -3,6 +3,8 @@ import { CROPS, RUN, bedPrice, count, isFruit, newGame, pace, supply, worth } fr
 import { Beds, RIPE } from './beds.js';
 import { Staff } from './staff.js';
 
+const BIN = 100;
+const SKIES = ['sun', 'rain', 'storm', 'snow', 'bow', 'stars'];
 export const OWN = ['seed', 'plain', 'belt', 'told', 'read', 'time', 'step', 'guide'];
 const CHUNK = 150;
 const MOST = 60;
@@ -26,13 +28,14 @@ const changed = (was, plot) => was.crop !== plot.crop || (plot.crop >= 0 && (plo
 export class Farm {
   #looks;
   #game;
+  #world;
 
-  static fresh(game, rows, basket, id, shelves = []) {
+  static fresh(game, rows, basket, id, shelves = [], sky = []) {
     const { plots } = new Beds(newGame());
     for (const row of rows) if (plots[row[0]]) Object.assign(plots[row[0]], plotOf(row));
     const stock = CROPS.map(() => []);
     for (const [crop, items] of shelves) stock[crop]?.push(...items.map(itemOf));
-    return { game: { ...shared(newGame()), ...shared(game), plain: game.plain ?? 0 }, plots, stock, loads: [], hands: { [id]: { basket: basket.map(itemOf), run: 0, at: 0 } } };
+    return { game: { ...shared(newGame()), ...shared(game), plain: game.plain ?? 0 }, plots, stock, loads: [], sky: { kind: SKIES.includes(sky[0]) ? sky[0] : 'sun', left: Math.min(300, Math.max(0, Number(sky[1]) || 60)) }, seats: { tractor: null, horse: null }, hands: { [id]: { basket: basket.map(itemOf), run: 0, at: 0 } } };
   }
 
   constructor(kept) {
@@ -41,7 +44,7 @@ export class Farm {
     this.beds = new Beds(kept.game);
     for (const plot of kept.plots) Object.defineProperty(plot, 'busy', { value: null, writable: true, enumerable: false });
     this.beds.plots = kept.plots;
-    this.staff = new Staff(kept.game, this.beds, kept.stock, kept.loads);
+    this.staff = new Staff(kept.game, this.beds, kept.stock, kept);
     this.#looks = kept.plots.map(looksOf);
     this.#game = this.#written();
   }
@@ -49,11 +52,33 @@ export class Farm {
   #written() { return Object.fromEntries(Object.entries(shared(this.game)).map(([key, value]) => [key, JSON.stringify(value)])); }
   #open(i) { return Number.isInteger(i) && i >= 0 && i < PLOTS && this.beds.opened(i) && this.beds.in(null).includes(i); }
 
+  get world() { return { sky: this.staff.sky.kind, ...this.kept.seats }; }
+
   hand(id) { return this.kept.hands[id] ??= { basket: [], run: 0, at: 0 }; }
 
   rows(which = () => true) { return this.kept.plots.flatMap((plot, i) => (plot.crop >= 0 && which(plot) ? [rowOf(plot, i)] : [])); }
 
-  act(id, { t, at, seed, dish, who }, now) {
+  here(id, { at, weed }) {
+    if (Array.isArray(at) && at.length === 3 && at.every(Number.isFinite)) this.staff.walked(id, ...at, Number.isInteger(weed) ? weed : -1);
+  }
+
+  #holds(id) { return supply(this.game, 'carry') + (this.kept.seats.tractor === id && this.game.machines.harvester ? BIN : 0); }
+
+  #take(id) {
+    const hand = this.hand(id);
+    return (crop, many) => {
+      const held = [...hand.basket, ...this.kept.stock[crop] ?? []].filter((item) => item.crop === crop).sort((a, b) => worth(a) - worth(b)).slice(0, many);
+      for (const item of held) {
+        const mine = hand.basket.includes(item);
+        const list = mine ? hand.basket : this.kept.stock[crop];
+        list.splice(list.indexOf(item), 1);
+        if (!mine) this.staff.crates.add(crop);
+      }
+      return held.length;
+    };
+  }
+
+  act(id, { t, at, seed, dish, who, what }, now) {
     const { beds, game } = this;
     const list = Array.isArray(at) ? at.slice(0, MOST).filter((i) => this.#open(i)) : [];
     if (t === 'plant') {
@@ -62,11 +87,31 @@ export class Farm {
       for (const i of list) beds.sow(i, seed);
     } else if (t === 'water') { for (const i of list) if (beds.plots[i].crop >= 0 && beds.plots[i].age < 1) beds.water(i); }
     else if (t === 'pick') return this.#pick(id, list, now);
+    else if (t === 'mow') return this.kept.seats.tractor === id ? this.#mow(id, list, now) : null;
     else if (t === 'dig') { if (game.earned && beds.next >= 0 && beds.next === at?.[0] && game.money >= bedPrice(game)) beds.dig(); }
     else if (t === 'sell') return this.#sell(id);
     else if (t === 'wake') game.woke = true;
     else if (t === 'serve') { count(game); this.staff.serve(this.staff.all.get(who)); }
-    else if (t === 'stock' && game.stand) {
+    else if (t === 'pat') this.staff.pat(who);
+    else if (t === 'weed') this.staff.weed(who);
+    else if (t === 'ride') this.staff.ride(id, what);
+    else if (t === 'rise') { this.here(id, { at }); this.staff.rise(id); }
+    else if (t === 'meet') {
+      count(game);
+      const { basket } = this.hand(id);
+      const many = basket.length;
+      this.staff.talk(who, this.#take(id));
+      return basket.length === many ? null : { gave: true, basket: basket.map(flat) };
+    } else if (t === 'leave') {
+      const host = this.staff.hosts.all[who];
+      const hand = this.hand(id);
+      if (!host || !game.lands[who].open || !hand.basket.length) return null;
+      count(game);
+      this.staff.put(hand.basket, true);
+      hand.basket = [];
+      host.hello = 0.8;
+      return { left: who, basket: [] };
+    } else if (t === 'stock' && game.stand) {
       const hand = this.hand(id);
       const many = hand.basket.length;
       hand.basket = this.staff.put(hand.basket);
@@ -85,7 +130,7 @@ export class Farm {
     if (now - hand.at > RUN.time * 1000) hand.run = 0;
     const got = [];
     for (const i of list) {
-      if (beds.state(i) !== RIPE || hand.basket.length >= supply(game, 'carry')) continue;
+      if (beds.state(i) !== RIPE || hand.basket.length >= this.#holds(id)) continue;
       const giant = beds.isGiant(i);
       if (giant && !beds.tug(i)) continue;
       const at = giant ? beds.plots[i].part : i;
@@ -102,6 +147,30 @@ export class Farm {
       got.push([at, flat(item), fresh.map(({ bit }) => bit)]);
     }
     return got.length ? { got, run: hand.run } : null;
+  }
+
+  #mow(id, list, now) {
+    const { beds, game } = this;
+    const hand = this.hand(id);
+    count(game);
+    if (now - hand.at > RUN.time * 1000) hand.run = 0;
+    const got = [];
+    for (const i of list) {
+      if (beds.state(i) !== RIPE) continue;
+      const giant = beds.isGiant(i);
+      const at = giant ? beds.plots[i].part : i;
+      const { item, fresh } = beds.gather(i);
+      item.more = 1 + Math.min(RUN.most, hand.run++ * RUN.each);
+      hand.at = now;
+      game.bestRun = Math.max(game.bestRun, hand.run);
+      if (giant) game.giants++;
+      if (item.grown >= 1) game.full++;
+      if (item.luck) game.lucky++;
+      const kept = hand.basket.length < this.#holds(id);
+      if (kept) hand.basket.push(item); else this.staff.put([item], true);
+      got.push([at, flat(item), fresh.map(({ bit }) => bit), Number(kept)]);
+    }
+    return got.length ? { mown: got, run: hand.run } : null;
   }
 
   #sell(id) {
@@ -124,22 +193,26 @@ export class Farm {
       this.staff.update(Math.min(STEP, left));
     }
     this.kept.loads = this.staff.loads;
+    this.kept.sky = { kind: this.staff.sky.kind, left: this.staff.sky.left };
     if (this.game.stand) this.game.clock += seconds;
   }
 
   changes(asked = false) {
+    const { crates, events, jumped, ...people } = this.staff.changes();
     const rows = [];
     this.kept.plots.forEach((plot, i) => {
-      if (!changed(this.#looks[i], plot)) return;
+      if (!changed(this.#looks[i], plot) && !jumped.includes(i)) return;
       this.#looks[i] = looksOf(plot);
       rows.push(rowOf(plot, i));
     });
-    const { crates, events, ...people } = this.staff.changes();
+    const world = JSON.stringify(this.world);
+    const turned = world === this.#world ? {} : { world: this.world };
+    this.#world = world;
     const moved = Number(Boolean(people.fresh)) + people.rows.length + people.gone.length + people.cues.length > 0;
-    if (!rows.length && !asked && !crates.length && !events.length) return moved ? { rows, crates, people } : null;
+    if (!rows.length && !asked && !crates.length && !events.length && !turned.world) return moved ? { rows, crates, people } : null;
     const now = this.#written();
     const game = Object.fromEntries(Object.keys(now).filter((key) => now[key] !== this.#game[key]).map((key) => [key, this.game[key]]));
     this.#game = now;
-    return { rows, game, crates, events, ...(moved ? { people } : {}) };
+    return { rows, game, crates, events, ...turned, ...(moved ? { people } : {}) };
   }
 }

@@ -20,7 +20,7 @@ function show(room, farm, id) {
   const say = (message) => room.send(message, { to: id });
   for (const rows of chunks(farm.rows())) say({ t: 'lay', rows });
   for (const list of crates(farm.kept.stock)) say({ t: 'lay', crates: list });
-  say({ t: 'farm', game: shared(farm.game), basket: farm.hand(id).basket.map(flat), people: farm.staff.rows() });
+  say({ t: 'farm', game: shared(farm.game), basket: farm.hand(id).basket.map(flat), people: farm.staff.rows(), world: farm.world });
 }
 
 function tell(room, farm, by, answer) {
@@ -32,7 +32,7 @@ function tell(room, farm, by, answer) {
     const say = (message) => room.send({ t: 'new', by, ...message }, { to: id });
     for (const rows of rest) say({ rows });
     for (const list of shelves) say({ rows: [], crates: list });
-    say({ rows: first, game: news.game, people: news.people, events: news.events?.length ? news.events : undefined, ...(id === by ? answer : answer?.sold ? { sold: answer.sold } : {}) });
+    say({ rows: first, game: news.game, people: news.people, world: news.world, events: news.events?.length ? news.events : undefined, ...(id === by ? answer : answer?.sold ? { sold: answer.sold } : {}) });
   }
 }
 
@@ -46,7 +46,11 @@ function grow(room, farm, now) {
 }
 
 export default {
-  leave(room) { if (!room.players.length) live.delete(room.code); },
+  leave(room, player) {
+    const farm = farmOf(room);
+    farm?.staff.left(player.id);
+    if (!room.players.length) live.delete(room.code); else if (farm) tell(room, farm);
+  },
 
   message(room, player, message) {
     const { memory } = room;
@@ -59,7 +63,7 @@ export default {
     }
     if (message?.t === 'open' && !memory.farm) {
       const { rows = [], crates: shelves = [] } = memory.laid?.by === player.id ? memory.laid : {};
-      memory.farm = Farm.fresh(message.game, rows, message.basket, player.id, shelves);
+      memory.farm = Farm.fresh(message.game, rows, message.basket, player.id, shelves, message.sky);
       memory.at = room.now();
       delete memory.laid;
       live.delete(room.code);
@@ -70,6 +74,8 @@ export default {
     }
     const farm = farmOf(room);
     if (!farm) return;
+    if (message?.t === 'here') { farm.here(player.id, message); return; }
+    if (message?.t === 'hush') { farm.staff.hush(message.who, Number(message.left) || 0); return; }
     if (message?.t === 'open' || message?.t === 'hello') { show(room, farm, player.id); return; }
     tell(room, farm, player.id, farm.act(player.id, message ?? {}, room.now()));
   },
@@ -84,6 +90,7 @@ export default {
     }
     if (now - (room.memory.synced ?? 0) < SYNC) return;
     room.memory.synced = now;
+    farm.staff.empty(room.players.map(({ id }) => id));
     for (const rows of chunks(farm.rows((plot) => plot.over < 1))) room.send({ t: 'new', rows });
   },
 };

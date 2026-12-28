@@ -4,6 +4,7 @@ const EVERY = 1 / 15;
 const KEEP = 1440;
 const SIZE = 13;
 const DEEDS = [null, 'water', 'plant', 'pick'];
+const SEATS = [null, 'tractor', 'horse'];
 const TURN = Math.PI * 2;
 
 const SORRY = {
@@ -14,7 +15,7 @@ const SORRY = {
 };
 export const sorry = (error) => SORRY[error?.code] ?? 'Playing together didn\'t work. Try again in a moment.';
 
-export function pack({ x, y, z, yaw, speed, doing, done, away }, now) {
+export function pack({ x, y, z, yaw, speed, doing, done, away, seat }, now) {
   const view = new DataView(new ArrayBuffer(SIZE));
   view.setUint8(0, 1);
   view.setUint16(1, Math.round(now) % 65536);
@@ -23,7 +24,7 @@ export function pack({ x, y, z, yaw, speed, doing, done, away }, now) {
   view.setInt16(7, Math.round(z * 200));
   view.setUint8(9, Math.round(((yaw % TURN) + TURN) % TURN / TURN * 256) % 256);
   view.setUint8(10, Math.min(255, Math.round(speed * 10)));
-  view.setUint8(11, Math.max(0, DEEDS.indexOf(doing)) | (away ? 128 : 0));
+  view.setUint8(11, Math.max(0, DEEDS.indexOf(doing)) | Math.max(0, SEATS.indexOf(seat)) << 2 | (away ? 128 : 0));
   view.setUint8(12, Math.round(Math.min(1, Math.max(0, done)) * 255));
   return new Uint8Array(view.buffer);
 }
@@ -41,6 +42,7 @@ export function unpack(bytes) {
     yaw: view.getUint8(9) / 256 * TURN,
     speed: view.getUint8(10) / 10,
     doing: DEEDS[flags & 3],
+    seat: SEATS[flags >> 2 & 3] ?? null,
     away: Boolean(flags & 128),
     done: view.getUint8(12) / 255,
   };

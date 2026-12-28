@@ -1,11 +1,9 @@
 import * as THREE from 'three';
-import { MARKS, WEATHER, has, dusk } from './economy.js';
-import { FIELDS, FIELD, HILL, plotX, plotZ } from './place.js';
+import { dusk } from './economy.js';
+import { FALL, Sky } from './rules/sky.js';
 
 const BOLTS = 3;
 const METEORS = 5;
-const FALL = 1.1;
-const any = (list) => list[Math.floor(Math.random() * list.length)];
 const glow = (color, opacity = 1) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, fog: false, toneMapped: false, depthWrite: false, blending: THREE.AdditiveBlending });
 
 function boltShape() {
@@ -29,15 +27,12 @@ function boltShape() {
   return new THREE.BufferGeometry().setFromPoints(points);
 }
 
-export class Weather {
-  kind = 'sun';
-  left = 140;
-  #next = 0;
+export class Weather extends Sky {
   #flash = 0;
-  #spot = new THREE.Vector3();
 
   constructor(scene, game, garden, world, on) {
-    Object.assign(this, { game, garden, world, on });
+    super(game, garden, on);
+    this.world = world;
     this.bolts = Array.from({ length: BOLTS }, () => {
       const group = new THREE.Group();
       const shape = boltShape();
@@ -65,34 +60,9 @@ export class Weather {
     });
   }
 
-  set(kind, left) { this.kind = kind; this.left = left; this.#next = 2.5; }
-
-  #turn() {
-    const { game } = this;
-    if (this.kind === 'rain' || this.kind === 'storm') { this.set('bow', WEATHER.bow.time); this.on.change('bow'); return; }
-    if (this.kind !== 'sun') { this.set('sun', (80 + Math.random() * 60) * (has(game, 'gale') ? 0.4 : 1)); return; }
-    const kinds = ['rain', 'snow', 'storm', 'stars'];
-    const fresh = kinds.find((kind) => !game.skies.includes(kind));
-    const pool = kinds.flatMap((kind) => (kind === game.skies.at(-1) ? [] : Array(WEATHER[kind].often).fill(kind)));
-    const kind = fresh ?? any(pool);
-    game.skies = [...game.skies.filter((k) => k !== kind), kind];
-    this.set(kind, WEATHER[kind].time);
-    this.on.change(kind);
-  }
-
   update(dt, away) {
-    this.left -= dt;
-    if (this.left <= 0) { if (away) this.set('sun', 100); else this.#turn(); }
-    const { garden, world, kind } = this;
-    garden.raining = kind === 'rain' || kind === 'storm';
-    garden.rainbow = kind === 'bow';
-    garden.touching = { rain: 1, storm: 1, snow: 2 }[kind] ?? 0;
-    if (kind === 'storm' || kind === 'stars') {
-      this.#next -= dt;
-      if (this.#next <= 0 && this.left > 1.5) {
-        if (kind === 'storm') { this.#next = 3 + Math.random() * 2.5; this.strike(); } else { this.#next = 2.2 + Math.random() * 2; this.fall(); }
-      }
-    }
+    super.update(dt, away);
+    const { world, kind } = this;
     this.#show(dt);
     const step = (from, to, rate) => from + Math.max(-rate * dt, Math.min(rate * dt, to - from));
     const aim = { grey: { rain: 1, storm: 1.25, snow: 0.72 }[kind] ?? 0, bow: kind === 'bow' ? 1 : 0, snow: kind === 'snow' ? 1 : 0, dusk: Math.max(kind === 'stars' ? 1 : 0, dusk(this.game)) };
@@ -107,43 +77,21 @@ export class Weather {
     if (moved) world.relight();
   }
 
-  #target() {
-    const planted = [];
-    for (const i of this.garden.in()) if (this.garden.plots[i].crop >= 0) planted.push(i);
-    return planted.length && Math.random() < 0.8 ? any(planted) : -1;
-  }
-  #place(i, spot) {
-    if (i >= 0) return spot.set(plotX(i), 0.7, plotZ(i));
-    const [x, z] = any([...FIELDS.slice(this.game.fields), [HILL.x + 14, HILL.z + 22], [-16, -14]]);
-    return spot.set(x + (Math.random() - 0.5) * FIELD * 2, 0, z + (Math.random() - 0.5) * FIELD * 2);
-  }
-
-  mark(i, mark) {
-    const before = this.garden.plots[i].marks;
-    if (this.garden.mark(i, mark)) this.on.marked(i, mark, before);
-  }
-
-  strike(i = this.#target()) {
-    const at = this.#place(i, this.#spot);
+  bolt(x, y, z) {
     const bolt = this.bolts.find((b) => b.life <= 0) ?? this.bolts[0];
-    bolt.position.copy(at);
+    bolt.position.set(x, y, z);
     bolt.rotation.y = Math.random() * 6.28;
     bolt.life = 0.42;
     this.#flash = 1;
-    if (i >= 0) this.mark(i, MARKS.shocked.bit);
-    this.on.struck(at.x, at.z);
   }
 
-  fall(i = this.#target()) {
-    const meteor = this.meteors.find((m) => m.time < 0);
-    if (!meteor) return;
-    this.#place(i, meteor.to = new THREE.Vector3());
+  star(x, y, z) {
+    const meteor = this.meteors.find((m) => m.time < 0) ?? this.meteors[0];
+    meteor.to = new THREE.Vector3(x, y, z);
     const a = -1.9 + (Math.random() - 0.5) * 0.7;
     meteor.from = meteor.to.clone().add(new THREE.Vector3(Math.cos(a) * 34, 44, Math.sin(a) * 34));
     meteor.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), meteor.from.clone().sub(meteor.to).normalize());
-    meteor.plot = i;
     meteor.time = 0;
-    this.on.falling(meteor.to.x, meteor.to.z);
   }
 
   #show(dt) {
@@ -161,10 +109,7 @@ export class Weather {
       meteor.visible = t < 1;
       meteor.position.lerpVectors(meteor.from, meteor.to, t * t * 0.35 + t * 0.65);
       meteor.children[0].rotation.y += dt * 9;
-      if (t < 1) continue;
-      meteor.time = -1;
-      if (meteor.plot >= 0 && this.garden.plots[meteor.plot].crop >= 0) this.mark(meteor.plot, MARKS.starlit.bit);
-      this.on.landed(meteor.to.x, meteor.to.z);
+      if (t >= 1) meteor.time = -1;
     }
   }
 }

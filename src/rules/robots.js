@@ -32,9 +32,9 @@ export class Robots {
     this.all.length = 0;
   }
 
-  update(dt, player) {
+  update(dt, near) {
     const quick = supply(this.game, 'tune');
-    for (const robot of this.all) this.#work(robot, dt, quick, player);
+    for (const robot of this.all) this.#work(robot, dt, quick, near(robot));
   }
 
   #work(robot, dt, quick, player) {

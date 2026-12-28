@@ -2,20 +2,26 @@ import { STAMPS, count } from './economy.js';
 import { chunks, crates, flat, itemOf, plotOf, rowOf, shared } from './rules/farm.js';
 
 const PATIENCE = 1.5;
+const STEP = 0.4;
+const SOON = 0.25;
+const LATEST = 3;
+const BATCH = 0.08;
 
 export class Shared {
   on = false;
   #laid = [];
   #asked = new Map();
   #shelved = [];
+  #walked = { at: [0, 0, 0], weed: -1, since: LATEST };
+  #field = { mow: new Set(), plant: new Set(), wait: 0 };
 
   constructor(game, garden, stock, cast, room, on) { Object.assign(this, { game, garden, stock, cast, room, tell: on }); }
 
-  open(basket) {
+  open(basket, sky) {
     const rows = this.garden.plots.flatMap((plot, i) => (plot.crop >= 0 ? [rowOf(plot, i)] : []));
     for (const part of chunks(rows)) this.#send({ t: 'lay', rows: part });
     for (const part of crates(this.stock)) this.#send({ t: 'lay', crates: part });
-    this.#send({ t: 'open', game: shared(this.game), basket: basket.map(flat) });
+    this.#send({ t: 'open', game: shared(this.game), basket: basket.map(flat), sky });
   }
 
   hello() { this.#send({ t: 'hello' }); }
@@ -35,11 +41,33 @@ export class Shared {
   }
 
   ask(t, at = [], more = {}) {
-    for (const i of t === 'plant' || t === 'pick' ? at : []) {
+    for (const i of ['plant', 'pick', 'mow'].includes(t) ? at : []) {
       this.garden.plots[i].busy = 'asked';
       this.#asked.set(i, PATIENCE);
     }
     this.#send({ t, at, ...more });
+  }
+
+  walk(dt, at, weed) {
+    if (!this.on) return;
+    const last = this.#walked;
+    last.since += dt;
+    const moved = weed !== last.weed || Math.hypot(at[0] - last.at[0], at[1] - last.at[1]) > STEP;
+    if (last.since < (moved ? SOON : LATEST)) return;
+    this.#walked = { at, weed, since: 0 };
+    this.#send({ t: 'here', at, weed });
+  }
+  hush(who, left) { if (this.on) this.#send({ t: 'hush', who, left }); }
+
+  over(t, i) { if (!this.#asked.has(i)) this.#field[t].add(i); }
+  work(dt, seed) {
+    const field = this.#field;
+    if ((field.wait -= dt) > 0) return;
+    field.wait = BATCH;
+    if (field.mow.size) this.ask('mow', [...field.mow]);
+    if (field.plant.size) this.ask('plant', [...field.plant], { seed });
+    field.mow.clear();
+    field.plant.clear();
   }
 
   hear(message) {
@@ -50,7 +78,7 @@ export class Shared {
 
   #shelve(list) { for (const [crop, items] of list) this.stock[crop].splice(0, this.stock[crop].length, ...items.map(itemOf)); }
 
-  #start({ game, basket, people }) {
+  #start({ game, basket, people, world }) {
     const first = !this.on;
     this.on = true;
     if (first) this.tell.started();
@@ -65,9 +93,10 @@ export class Shared {
     count(this.game);
     this.cast.show(people);
     this.tell.ready(basket.map(itemOf), first);
+    this.tell.world(world, true);
   }
 
-  #news({ rows, game, by, got, run, sold, crates: shelves, people, events = [], stocked, cooked, basket }) {
+  #news({ rows, game, by, got, run, sold, crates: shelves, people, events = [], stocked, cooked, basket, world, mown, gave, left }) {
     const { plots } = this.garden;
     const was = game ? { woke: this.game.woke, beds: this.game.beds, dishes: this.game.dishes } : null;
     const helped = new Set(events.filter(([what]) => what === 'took').map(([, , i]) => i));
@@ -87,9 +116,13 @@ export class Shared {
     if (sold) this.tell.sold(sold, by);
     if (shelves) { this.#shelve(shelves); this.tell.stock(); }
     if (people) this.cast.hear(people);
-    for (const [what, ...more] of events) this.tell[what](...more);
+    for (const [what, ...more] of events) this.tell[what](...more, by);
     if (was && was.dishes !== this.game.dishes) this.tell.table();
     if (stocked !== undefined) this.tell.stocked(basket.map(itemOf));
+    if (world) this.tell.world(world, false);
+    if (mown) this.tell.mown(mown.map(([i, item, bits, kept]) => ({ i, item: itemOf(item), kept, fresh: STAMPS.filter(({ bit }) => bits.includes(bit)) })), run);
+    if (gave) this.tell.gave(basket.map(itemOf));
+    if (left !== undefined) this.tell.leaves(left);
     if (cooked !== undefined) this.tell.brewed(cooked, basket.map(itemOf));
   }
 
@@ -109,6 +142,7 @@ export class Shared {
     }
     if (plot.wet && !old.wet && !mine && by) tell.watered(i);
     if (plot.tug > old.tug) garden.bounce(i, 1);
+    if (plot.marks !== old.marks) { garden.bounce(i, 1); if (plot.part < 0 || plot.part === i) tell.marked(i, plot); }
     if (old.age < 1 && plot.age >= 1) { garden.bounce(i, 1); tell.grew.ripe(i); }
     if (plot.luck > old.luck && plot.part === old.part) { garden.bounce(i, 1); tell.grew.lucky(i, plot); }
     if (plot.part >= 0 && old.part < 0) { garden.bounce(i, 1); if (plot.part === i) tell.grew.giant(i, plot); }

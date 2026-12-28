@@ -1,6 +1,7 @@
-import { height } from './place.js';
+import { FARMS, height } from './place.js';
 import { JOBS, ROBOTS, supply } from './economy.js';
 import { TASK } from './rules/people.js';
+import { spends } from './rules/hosts.js';
 import { unpackPlaces } from './rules/staff.js';
 import { around, mix, since } from './friends.js';
 
@@ -9,6 +10,7 @@ const KEPT = 30;
 const JUMP = 6;
 const RETIMED = 250;
 const ROBOT_WORK = 1.05;
+const WORKED = 1.5;
 const KEEPERS = JOBS.map(({ id }) => id);
 
 export class Cast {
@@ -40,6 +42,7 @@ export class Cast {
     for (const id of gone) this.#remove(id);
   }
 
+  who(body) { return [...this.all.values()].find((one) => one.body === body)?.id; }
   body(id) { return this.all.get(id)?.body; }
 
   moved(bytes, now = performance.now()) {
@@ -72,7 +75,7 @@ export class Cast {
   #move(one, from, to, f, dt) {
     const { body } = one;
     const end = to ?? from;
-    if (!end) return;
+    if (!end || body.held) return;
     const start = from && Math.hypot(end.x - from.x, end.z - from.z) < JUMP ? from : end;
     const x = mix(start.x, end.x, f);
     const z = mix(start.z, end.z, f);
@@ -91,6 +94,8 @@ export class Cast {
   #work(one, dt) {
     const { body, doing, target } = one;
     const robot = one.kind === 'robot';
+    if (one.kind === 'pet') return;
+    if (one.kind === 'neighbor') { this.#host(one, dt); return; }
     if (!robot) body.doing = doing || null;
     if (!doing) { body.done = 0; return; }
     const before = body.done;
@@ -103,27 +108,52 @@ export class Cast {
     if (!robot && before < 0.84 && body.done >= 0.84) this.on.ends(body);
   }
 
+  #host({ body, doing, target }, dt) {
+    body.doing = doing === 'weeder' ? 'picker' : doing || null;
+    if (!doing) { body.done = 0; return; }
+    const before = body.done;
+    body.done = Math.min(1, before + dt / spends(doing));
+    if (doing === 'weeder') this.on.tugged(target, body.done);
+    else if (doing === 'picker') this.garden.plots[target].pull = body.done;
+    else if (body.done < 1) this.on.pouring(target, body);
+    else if (before < 1) this.on.watered(target);
+    if (before < 1 && body.done >= 1) this.on.ends(body);
+  }
+
   #look([id, kind, look, doing, target, want, bored, gift, load]) {
     if (this.all.has(id) && this.all.get(id).key !== `${kind}-${look}`) this.#remove(id);
     const one = this.all.get(id) ?? this.#add(id, kind, look);
     const { body } = one;
+    if (kind === 'pet') {
+      if (doing !== one.doing) Object.assign(body, { mood: doing, work: doing === 'work' ? WORKED : 0 });
+      body.full = Boolean(gift);
+      Object.assign(one, { doing });
+      return;
+    }
     if (doing && (doing !== one.doing || target !== one.target)) {
       body.done = 0;
-      if (kind !== 'robot') body.doing = doing;
+      if (kind !== 'robot') body.doing = doing === 'weeder' ? 'picker' : doing;
       this.on.starts(body);
     }
     Object.assign(one, { doing, target, want });
+    if (kind === 'neighbor') { Object.assign(body, { chatting: Boolean(bored), wave: gift }); return; }
     body.bored = bored;
     if (kind === 'guest') this.on.want(body, ...(want ?? [null]));
     if (Boolean(gift) !== Boolean(body.gift)) body.bring(gift ? this.bodies.sack() : null);
     if (kind === 'robot') body.pack(load.map(([crop, size]) => ({ crop, size })));
   }
 
+  #body(kind, look) {
+    if (kind === 'robot') return this.bodies.robot(Boolean(look));
+    if (kind === 'pet') return this.bodies.animal(look);
+    return kind === 'neighbor' ? this.bodies.person(FARMS[look].who) : this.bodies.person(look, kind === 'guest' ? undefined : kind);
+  }
+
   #add(id, kind, look) {
     const key = `${kind}-${look}`;
     const spare = this.#spare.get(key);
     this.#spare.delete(key);
-    const body = spare ?? (kind === 'robot' ? this.bodies.robot(Boolean(look)) : this.bodies.person(look, kind === 'guest' ? undefined : kind));
+    const body = spare ?? this.#body(kind, look);
     const job = KEEPERS.includes(kind) ? kind : null;
     if (job) Object.assign(body, { job });
     if (kind === 'robot') body.name = ROBOTS.who[this.robots.length];
@@ -132,6 +162,8 @@ export class Cast {
     this.all.set(id, one);
     this.bodies.add(body);
     if (kind === 'bloom') this.on.bloom(body);
+    if (kind === 'pet') this.on.pet(body);
+    if (kind === 'neighbor') this.on.neighbor(body, look);
     return one;
   }
 
