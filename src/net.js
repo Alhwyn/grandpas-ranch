@@ -56,6 +56,8 @@ export class Together {
   busy = false;
   guest = false;
   back = false;
+  code = null;
+  before = null;
   me = null;
   #last = null;
   #wait = 0;
@@ -71,6 +73,7 @@ export class Together {
   async visit(code) {
     this.guest = true;
     this.back = false;
+    this.code = code;
     await this.#enter(() => window.patch.rooms.join(code));
   }
 
@@ -80,8 +83,9 @@ export class Together {
     const own = tied('own');
     this.back = Boolean(own);
     await this.#enter(async () => {
-      try { if (own) return await window.patch.rooms.join(own.code); } catch (error) { if (!CLOSED.includes(error?.code)) throw error; }
+      try { if (own?.code) return await window.patch.rooms.join(own.code); } catch (error) { if (!CLOSED.includes(error?.code)) throw error; }
       this.back = false;
+      this.before = own;
       const room = await window.patch.rooms.create({ max: MOST, listed: false, keep: KEEP });
       tie('own', { code: room.code, key: own?.key ?? crypto.randomUUID(), again: Boolean(own) });
       return room;

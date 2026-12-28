@@ -26,6 +26,21 @@ const looksOf = ({ crop, age, wet, luck, size, left, over, part, marks, tug }) =
 const changed = (was, plot) => was.crop !== plot.crop || (plot.crop >= 0 && (plot.age < was.age || (plot.age >= 1 && was.age < 1) || was.wet !== plot.wet || was.luck !== plot.luck || was.size !== plot.size
   || was.left !== plot.left || was.part !== plot.part || was.marks !== plot.marks || was.tug !== plot.tug || was.full !== plot.over >= 1));
 
+const plain = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const filled = (base, value) => (value === undefined ? base : plain(base) && plain(value) ? { ...base, ...value } : value);
+export function renewed(kept) {
+  const base = { ...shared(newGame()), plain: 0 };
+  const game = { ...kept.game, ...Object.fromEntries(Object.entries(base).map(([key, value]) => [key, filled(value, kept.game[key])])) };
+  game.lands = base.lands.map((land, i) => ({ ...land, ...kept.game.lands?.[i] }));
+  const { plots } = new Beds(newGame());
+  return {
+    loads: [], sky: { kind: 'sun', left: 60 }, hands: {}, ...kept, game,
+    plots: plots.map((plot, i) => ({ ...plot, ...kept.plots[i] })),
+    stock: CROPS.map((_, k) => kept.stock?.[k] ?? []),
+    seats: { tractor: null, horse: null, ...kept.seats },
+  };
+}
+
 export class Farm {
   #looks;
   #game;

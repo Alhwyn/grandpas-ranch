@@ -112,8 +112,8 @@ export class Moments {
 
   land(id, ended) {
     const { flight } = this.kept;
+    if (ended && this.kept.flew?.includes(id)) this.game.flown = true;
     if (!flight?.aboard.includes(id)) return;
-    if (ended && flight.wait <= 0) this.game.flown = true;
     flight.aboard = flight.aboard.map((one) => (one === id ? null : one));
     if (!flight.aboard.some(Boolean)) this.kept.flight = null;
   }
@@ -126,6 +126,8 @@ export class Moments {
     }
     if ([...here].every((id) => flight.aboard.includes(id))) flight.wait = Math.min(flight.wait, SOON);
     flight.wait -= dt;
-    if (flight.wait <= 0) this.sky.set('sun', 200);
+    if (flight.wait > 0) return;
+    this.kept.flew = [...new Set([...this.kept.flew ?? [], ...flight.aboard.filter(Boolean)])];
+    this.sky.set('sun', 200);
   }
 }

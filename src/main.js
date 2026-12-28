@@ -347,7 +347,7 @@ function nameTag(name) {
 }
 const friends = new Friends(scene, nameTag);
 const together = new Together({
-  entered() { if (together.guest) farm.hello(); else if (farm.on && !(lost && !together.back)) farm.hello(store.tied('own')?.key); else shareFarm(); },
+  entered() { expect(); if (together.guest) farm.hello(); else if (farm.on && !(lost && !together.back)) farm.hello(store.tied('own')?.key); else shareFarm(); },
   heard: (message) => farm.hear(message),
   joined({ name }) { toast(`${name} came to the farm`, 'friend'); },
   left({ name }) { toast(`${name} went home`, 'friend'); },
@@ -377,6 +377,10 @@ const cast = new Cast(bodies, game, garden, {
 const farm = new Shared(game, garden, stock, cast, () => together.room, () => together.me, {
   started: startSharing,
   home() {
+    if (left) return;
+    lost = null;
+    save();
+    farm.ask('kept', [], { key: store.tied('own')?.key });
     store.tie('own', null);
     together.leave();
   },
@@ -595,7 +599,17 @@ function remember() {
   if (!together.room || !together.guest) return;
   store.tie('visit', structuredClone({ code: together.room.code, name: host, at: Date.now(), own: habits(), seen }));
 }
+let expected = null;
+function expect() {
+  const asked = expected = {};
+  setTimeout(() => {
+    if (expected !== asked || !together.room) return;
+    together.forget();
+    lose('silent');
+  }, 10000);
+}
 function welcome(first, owner) {
+  expected = null;
   const found = lost;
   lost = null;
   if (left) left.lost = false;
@@ -606,9 +620,11 @@ function welcome(first, owner) {
     remember();
   } else if (first && found && game.earned > earnedThen) toast(`While you were away, your friends earned $${number(game.earned - earnedThen)}`, 'gold', 9);
   if (found && !first) toast('You are back on the farm', 'friend');
+  if (game.told.ended && !game.flown) farm.ask('land', [], { what: 'ended' });
 }
 function lose(why) {
   homing = 0;
+  expected = null;
   if (!left) {
     if (flight) land();
     if (tractor.riding) hop();
@@ -630,7 +646,7 @@ async function find() {
     if (wait) await new Promise((then) => { setTimeout(then, wait * 1000); });
     if (lost !== search) return;
     try {
-      if (together.guest) await together.visit(store.tied('visit')?.code ?? ''); else await together.open();
+      if (together.guest) await together.visit(together.code); else await together.open();
       return;
     } catch (error) {
       if (lost !== search) return;
@@ -645,7 +661,7 @@ async function find() {
     }
   }
   search.trying = false;
-  if (left || story.playing || menu.open) { showParty(); return; }
+  if (left || story.playing || menu.open || sheet.open) { showParty(); return; }
   if (playing) stop();
   showMenu();
 }
@@ -657,7 +673,15 @@ function giveUp() {
   showParty();
 }
 function over(why) {
-  if (!together.guest) { together.forget(); lose('moved'); return; }
+  if (!together.guest) {
+    const { code } = together.room;
+    const own = store.tied('own');
+    if (why === 'older') store.tie('own', together.before);
+    else if (why === 'moved' && own?.code === code) store.tie('own', { ...own, code: null, again: true });
+    together.forget();
+    lose(why);
+    return;
+  }
   store.tie('visit', null);
   toast(why === 'home' ? `${host ?? 'Your friend'} took the farm home` : 'The farm has moved. Ask your friend for a new invite link', 'bad', 9);
   together.leave();
@@ -674,8 +698,15 @@ function bringHome() {
   }, 8000);
 }
 function leaveFarm() {
-  if (lost) giveUp();
-  else if (together.guest) { remember(); together.leave(); }
+  if (lost && together.guest) giveUp();
+  else if (lost) {
+    menu.hide();
+    paper('Play alone?', 'You go on from how you last saw the farm. What your friends did since then stays behind, and you can\'t get it back later.', [['No, wait for the farm', stay], ['Yes, play alone', () => { stay(); giveUp(); }]]);
+    asking = true;
+  } else if (!farm.on) {
+    const { guest } = together;
+    if (guest) together.leave(); else { together.forget(); lose('silent'); }
+  } else if (together.guest) { remember(); together.leave(); }
   else if (together.others.length) {
     menu.hide();
     paper('Take the farm home?', `${together.others.map(({ name }) => name).join(' and ')} can't go on without you if you do. To let your friends keep farming, close the game instead. You get everything they did when you come back.`, [['No, leave it open', stay], ['Yes, take it home', () => { stay(); bringHome(); }]]);
@@ -798,7 +829,7 @@ function showParty() {
   $('#invite').textContent = busy ? 'Opening the farm gate...' : room ? 'Copy invite link' : 'Co-op';
   $('#visit').hidden = !able || Boolean(room || lost || busy || !last) || started || $('#options').hidden;
   $('#visit').textContent = `Back to ${last?.name ? `${last.name}'s` : 'your friend\'s'} farm`;
-  $('#part').hidden = !(lost ? !lost.trying : room && farm.on) || $('#options').hidden;
+  $('#part').hidden = !(lost ? !lost.trying && (guest || !['joined_again', 'older'].includes(lost.why)) : room) || $('#options').hidden;
   $('#part').disabled = busy;
   $('#part').textContent = lost ? guest ? 'Go home to your ranch' : 'Play alone' : guest ? 'Leave co-op' : others.length ? 'Take the farm home' : 'Play alone';
   $('#tell').hidden = Boolean(room || lost) || fresh();
@@ -813,12 +844,14 @@ function showParty() {
 function missing() {
   if (lost.trying) return together.guest ? 'You lost touch with the farm. Looking for it...' : 'Your farm is open to your friends. Looking for it...';
   if (lost.why === 'joined_again') return 'You opened this farm in another tab. Play there, or come back to it here.';
+  if (lost.why === 'older') return 'This page runs an older version of the game. Reload it to get back to your farm.';
   if (lost.why === 'moved') return 'This farm is open somewhere else now.';
   if (lost.why === 'room_full') return `The farm is full right now. ${MOST} people can share one.`;
   return together.guest ? 'The farm can\'t be reached right now. Your own ranch is safe and waits for you.' : 'Your farm can\'t be reached right now. If you play alone, you go on from how you last saw it, without what your friends do from here.';
 }
 function playName() {
   const { able, room, guest } = together;
+  if (lost?.why === 'older') return 'Reload the page';
   if (lost) return lost.trying ? 'Looking for the farm...' : 'Back to the farm';
   if (homing) return 'Bringing the farm home...';
   if (room && !farm.on) return 'Opening the farm gate...';
@@ -2338,7 +2371,7 @@ function comeDown() {
   world.relight();
   camera.fov = left.fov;
   land();
-  if (early || left.lost || lost) {
+  if (early || left.lost) {
     player.position.copy(left.at);
     player.yaw = left.yaw;
     player.pitch = left.pitch;
@@ -2481,7 +2514,11 @@ function stop() {
 }
 
 function play() {
-  if (lost) { if (!menu.open) showMenu(); return; }
+  if (lost) {
+    for (const screen of [shop, sheet, album, satchel]) screen.hide();
+    if (!menu.open) showMenu();
+    return;
+  }
   const first = !started;
   playing = started = true;
   for (const screen of [menu, shop, sheet, album, satchel]) screen.hide();
@@ -2754,7 +2791,7 @@ $('#options').addEventListener('click', () => {
   $('#options').hidden = true;
   menu.refocus();
 });
-$('#play').addEventListener('click', () => { if (lost) find(); else play(); });
+$('#play').addEventListener('click', () => { if (lost?.why === 'older') location.reload(); else if (lost) find(); else play(); });
 $('#close-shop').addEventListener('click', play);
 $('#leave-shop').addEventListener('click', play);
 $('#restart').addEventListener('click', () => {
@@ -3597,7 +3634,7 @@ renderer.setAnimationLoop((now) => {
 });
 
 if (import.meta.env.DEV) {
-  window.__game = { held: hold, together, friends, farm, leaveFarm, bringHome, get lost() { return lost; },
+  window.__game = { held: hold, together, friends, farm, leaveFarm, bringHome, get lost() { return lost; }, get paper() { return $('#paper h1').textContent; },
     game, seen, player, garden, input, renderer, camera, world, visitors, team, cast, crowd, folk, pets, speak, kitchen, cook, basket, stock, tick, play, letter, takeOff, land, story, tellStory, endStory, sign, tree, wake, paid, offers, pictures, scene, THREE,
     openBook, buy: shopFor, seen, goal: () => goal(game, seen, input.device), openShop, look, choose, drawStock, hasCrew, ready,
     get playing() { return playing; },

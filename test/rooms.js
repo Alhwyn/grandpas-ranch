@@ -19,6 +19,7 @@
   const shared = {
     async get(name) { return store()[name] ?? null; },
     async set(name, value) { localStorage.setItem('shared', JSON.stringify({ ...store(), [name]: value })); },
+    async update(name, change) { const next = change(await this.get(name)); if (next !== undefined) await this.set(name, next); return next; },
     async delete(name) { const all = store(); delete all[name]; localStorage.setItem('shared', JSON.stringify(all)); },
   };
   const keeper = new BroadcastChannel('keeper');

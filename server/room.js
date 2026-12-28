@@ -1,4 +1,5 @@
-import { Farm, chunks, crates, flat, shared } from '../src/rules/farm.js';
+import patch from '../patch.json' with { type: 'json' };
+import { Farm, chunks, crates, flat, renewed, shared } from '../src/rules/farm.js';
 import { packPlaces } from '../src/rules/staff.js';
 
 const STEP = 100;
@@ -7,6 +8,7 @@ const ROWS = 400;
 const STORED = 120000;
 const KEY = /^[\w-]{16,64}$/;
 const nameOf = (key) => `farm-${key}`;
+const { version } = patch;
 const live = new Map();
 
 function farmOf(room) {
@@ -48,25 +50,45 @@ function grow(room, farm, now) {
   return true;
 }
 
+const older = (one, other) => {
+  const [a, b] = [one, other].map((version) => String(version).split('.').map(Number));
+  const k = a.findIndex((part, n) => part !== b[n]);
+  return k >= 0 && a[k] < b[k];
+};
+const record = ({ code, memory }) => ({ v: 1, version, room: code, at: memory.at, owner: memory.owner, farm: memory.farm });
+
 async function keep(room) {
   const { memory } = room;
   if (!memory.farm || !memory.key || memory.over) return;
   memory.stored = room.now();
+  let moved = false;
   try {
-    const was = await room.shared.get(nameOf(memory.key));
-    if (was ? was.room !== room.code : memory.put) {
-      memory.over = 'moved';
-      live.delete(room.code);
-      room.send({ t: 'over', why: memory.over });
-      return;
-    }
-    await room.shared.set(nameOf(memory.key), { v: 1, room: room.code, at: memory.at, owner: memory.owner, farm: memory.farm });
+    await room.shared.update(nameOf(memory.key), (was) => {
+      moved = was ? was.room !== room.code : Boolean(memory.put);
+      return moved ? undefined : record(room);
+    });
     memory.put = true;
-  } catch (error) { console.log('farm not stored', error?.code ?? error?.message); }
+  } catch (error) { console.log('farm not stored', error?.code ?? error?.message); return; }
+  if (!moved) return;
+  memory.over = 'moved';
+  live.delete(room.code);
+  room.send({ t: 'over', why: memory.over });
 }
 
 async function found(room, key) {
-  try { return await room.shared.get(nameOf(key)); } catch { return null; }
+  let old = null;
+  let why = null;
+  const take = (was) => {
+    old = was ?? null;
+    why = was && older(version, was.version) ? 'older' : null;
+    return was && !why ? { ...was, version, room: room.code } : undefined;
+  };
+  for (const last of [false, true]) {
+    try { await room.shared.update(nameOf(key), take); return { old, why }; } catch (error) {
+      console.log('farm not read', error?.code ?? error?.message);
+      if (last) return { old: null, why: 'busy' };
+    }
+  }
 }
 
 function claim(room, farm, player, key) {
@@ -88,16 +110,17 @@ async function home(room, player) {
   live.delete(room.code);
   show(room, new Farm(memory.farm), player.id, { home: true });
   for (const { id } of room.players) if (id !== player.id) room.send({ t: 'over', why: 'home' }, { to: id });
-  try { await room.shared.delete(nameOf(memory.key)); } catch (error) { console.log('farm not cleared', error?.code ?? error?.message); }
+  try { await room.shared.update(nameOf(memory.key), (was) => (was && was.room !== room.code ? undefined : record(room))); } catch (error) { console.log('farm not stored', error?.code ?? error?.message); }
 }
 
 export default {
   join(room, player) {
-    const { owner } = room.memory;
-    if (owner && player.id !== owner && room.players.length >= room.max && !room.players.some(({ id }) => id === owner)) room.remove(player, 'full');
+    const { memory } = room;
+    if (memory.owner && room.players.length >= room.max && !room.players.some(({ id }) => id === memory.owner)) memory.spare = player.id;
   },
 
   async leave(room, player) {
+    if (room.memory.spare === player.id) delete room.memory.spare;
     const farm = farmOf(room);
     farm?.staff.left(player.id);
     if (room.players.length) { if (farm) tell(room, farm); return; }
@@ -107,6 +130,11 @@ export default {
 
   async message(room, player, message) {
     const { memory } = room;
+    if (message?.t === 'kept') {
+      if (memory.over !== 'home' || message.key !== memory.key) return;
+      try { await room.shared.delete(nameOf(memory.key)); } catch (error) { console.log('farm not cleared', error?.code ?? error?.message); }
+      return;
+    }
     if (!room.players.some(({ id }) => id === player.id)) return;
     if (memory.over) {
       if (!['open', 'hello', 'home'].includes(message?.t)) return;
@@ -124,20 +152,22 @@ export default {
     if (message?.t === 'open' && !memory.farm) {
       const { rows = [], crates: shelves = [] } = memory.laid?.by === player.id ? memory.laid : {};
       const key = KEY.test(message.key) ? message.key : null;
-      const old = key && message.back ? await found(room, key) : null;
-      memory.farm = old?.farm ?? Farm.fresh(message.game, rows, message.basket, player.id, shelves, message.sky);
+      const { old, why } = key && message.back ? await found(room, key) : {};
+      if (why) { room.send({ t: 'over', why }, { to: player.id }); return; }
+      memory.farm = old ? renewed(old.farm) : Farm.fresh(message.game, rows, message.basket, player.id, shelves, message.sky);
       memory.at = old?.at ?? room.now();
-      Object.assign(memory, { key, owner: old?.owner ?? player.id, stored: room.now() });
+      Object.assign(memory, { key, owner: old?.owner ?? player.id, put: Boolean(old), stored: room.now() });
       delete memory.laid;
       live.delete(room.code);
       const farm = farmOf(room);
       claim(room, farm, player, key);
       farm.changes();
       for (const { id } of room.players) show(room, farm, id);
-      if (old) {
-        try { await room.shared.set(nameOf(key), { ...old, room: room.code }); memory.put = true; } catch (error) { console.log('farm not claimed', error?.code ?? error?.message); }
-      }
       return;
+    }
+    if (memory.spare === player.id) {
+      delete memory.spare;
+      if (!memory.key || message?.key !== memory.key) { room.remove(player, 'full'); return; }
     }
     const farm = farmOf(room);
     if (!farm) return;

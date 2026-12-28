@@ -1,5 +1,6 @@
 import server from '../server/room.js';
-import { newGame } from '../src/economy.js';
+import { CROPS, PARTS, newGame } from '../src/economy.js';
+import { PLOTS } from '../src/place.js';
 
 let failed = 0;
 const check = (what, ok, more = '') => { if (!ok) failed++; console.log(ok ? 'ok  ' : 'FAIL', what, more); };
@@ -10,6 +11,12 @@ const shared = {
   down: false,
   async get(name) { if (this.down) throw new Error('down'); return structuredClone(stored.get(name) ?? null); },
   async set(name, value) { if (this.down) throw new Error('down'); stored.set(name, JSON.parse(JSON.stringify(value))); },
+  fails: 0,
+  async update(name, change) {
+    if (this.fails > 0) { this.fails--; throw new Error('down'); }
+    const next = change(await this.get(name));
+    if (next !== undefined) await this.set(name, next);
+  },
   async delete(name) { stored.delete(name); },
 };
 const open = (code) => {
@@ -74,24 +81,71 @@ const farmFor = (sent, id) => sent.find((m) => m.t === 'farm' && (!m.to || m.to 
   const home = await b.say('ann', { t: 'home', key: KEY });
   check('the owner can', farmFor(home, 'ann')?.home === true && home.some(({ t, to, why }) => t === 'over' && to === 'ben' && why === 'home'));
   check('what a friend carried goes to the stand', b.farm.stock[0].length === crates + 1, `${b.farm.stock[0].length} in the crate`);
-  check('nothing is left behind', stored.size === 0);
+  check('the farm is stored until its owner has it', stored.get(`farm-${KEY}`)?.farm.stock[0].length === crates + 1);
   const { money: last } = b.farm.game;
   await b.wait(20);
   await b.say('ben', { t: 'sell' });
   check('a closed farm stands still', b.farm.game.money === last);
   check('a lost answer can be asked for again', farmFor(await b.say('ann', { t: 'open', key: KEY, game: newGame(), basket: [] }), 'ann')?.home === true);
+  await b.say('ben', { t: 'kept', key: 'x'.repeat(36) });
+  check('only the owner says it arrived', stored.size === 1);
+  await b.say('ann', { t: 'kept', key: KEY });
+  check('nothing is left behind', stored.size === 0);
+}
+{
+  const a = await start('FFF666', { money: 900 });
+  await a.go('ann');
+  shared.fails = 2;
+  const b = await start('GGG777', { money: 1 }, { back: true });
+  check('no old farm opens when the store can\'t be read', !b.farm && Boolean(b.room.players.length));
+  const again = farmFor(await b.say('ann', { t: 'open', key: KEY, back: true, game: { ...newGame(), money: 1 }, basket: [] }), 'ann');
+  check('and the next try finds the newer one', again?.game.money === 900);
+  await b.wait(130);
+  check('which stays open', !b.room.memory.over && stored.get(`farm-${KEY}`).room === 'GGG777');
+  await b.go('ann');
+  const kept = stored.get(`farm-${KEY}`);
+  stored.set(`farm-${KEY}`, { ...kept, version: '99.0.0' });
+  const c = open('HHH888');
+  await c.come('ann');
+  const sent = await c.say('ann', { t: 'open', key: KEY, back: true, game: newGame(), basket: [] });
+  check('an older page can\'t take the farm', sent.some(({ t, why }) => t === 'over' && why === 'older') && !c.farm && stored.get(`farm-${KEY}`).room === 'GGG777');
+  const small = structuredClone(kept);
+  small.version = '0.1.2';
+  small.farm.stock.length = 3;
+  small.farm.plots.length = 40;
+  for (const name of ['sky', 'seats', 'moments', 'loads']) delete small.farm[name];
+  delete small.farm.game.tools;
+  delete small.farm.game.lands;
+  stored.set(`farm-${KEY}`, small);
+  const d = await start('III999', {}, { back: true });
+  await d.wait(3);
+  check('a farm from an older version is brought up to date', d.farm.game.money === 900 && d.farm.stock.length === CROPS.length && d.farm.plots.length === PLOTS && d.farm.game.lands.length === 5 && Boolean(d.farm.game.tools));
+  stored.clear();
+}
+{
+  const a = await start('JJJ111', { parts: PARTS.length, debt: { won: 5, heard: 5, done: true }, jobs: { waterer: 1, keeper: 1, picker: 1 } });
+  await a.say('ann', { t: 'board' });
+  await a.wait(25);
+  await a.go('ann');
+  await a.come('ann');
+  await a.say('ann', { t: 'hello', key: KEY });
+  await a.say('ann', { t: 'land', what: 'ended' });
+  check('an ending seen while the connection dropped counts', a.farm.game.flown === true, JSON.stringify(a.farm.moments));
 }
 {
   const a = await start('CCC333');
   for (const id of ['ben', 'cy', 'dee']) await a.come(id);
   check('four fit', a.room.players.length === 4);
   await a.go('ann');
-  const sent = await a.come('eve');
+  await a.come('eve');
+  const sent = await a.say('eve', { t: 'hello' });
   check('the owner\'s place stays free', sent.some(({ to, removed }) => to === 'eve' && removed === 'full') && a.room.players.length === 3);
-  await a.come('ann');
-  check('so the owner always gets in', a.room.players.length === 4);
+  await a.come('ann-signed-in');
+  const back = await a.say('ann-signed-in', { t: 'open', key: KEY, game: newGame(), basket: [] });
+  check('so the owner always gets in', a.room.players.length === 4 && farmFor(back, 'ann-signed-in')?.owner === 'ann-signed-in');
 }
 {
+  stored.clear();
   const a = await start('DDD444');
   a.room.memory.farm.hands.ann = { basket: [{ crop: 0, luck: 0, marks: 0, size: 1, grown: 1, more: 1 }], run: 0, at: 0 };
   a.room.memory.turn = -1;
