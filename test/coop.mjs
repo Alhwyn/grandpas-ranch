@@ -184,7 +184,7 @@ const tap = async (page) => {
   await page.evaluate(() => { const key = (type) => dispatchEvent(new KeyboardEvent(type, { code: 'KeyE', bubbles: true })); __game.tick(0.5); key('keydown'); __game.tick(0.05); __game.tick(0.05); key('keyup'); });
   await go(14);
 };
-const beside = (page, who) => page.evaluate((who) => { const { x, z } = __game.pets.all.find((one) => one.who === who).position; Object.assign(__game.player.position, { x: x + 1.4, z }); Object.assign(__game.player, { yaw: Math.PI / 2, pitch: 0 }); __game.player.velocity.set(0, 0, 0); }, who);
+const beside = (page, who) => page.evaluate((who) => { const pet = __game.pets.all.find((one) => one.who === who); const { x, z } = pet.position; const sides = Array.from({ length: 8 }, (_, i) => ({ x: x + Math.cos(i * Math.PI / 4) * 1.4, z: z + Math.sin(i * Math.PI / 4) * 1.4 })); Object.assign(__game.player.position, sides.find((side) => __game.pets.near(side) === pet) ?? sides[0]); Object.assign(__game.player, { yaw: Math.PI / 2, pitch: 0 }); __game.player.velocity.set(0, 0, 0); }, who);
 await remake((farm) => {
   Object.assign(farm.game, { animals: ['sheep', 'dog', 'duck', 'horse', 'pig'], machines: { sprinkler: 0, tractor: 1, harvester: 1 }, tractor: { x: 0, z: 8, yaw: 0 }, fields: 2, seeds: 3, jobs: { keeper: 0, waterer: 0, picker: 0 }, robots: 0 });
   farm.game.debt.won = 2;
