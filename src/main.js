@@ -33,6 +33,8 @@ import { follow } from './progress.js';
 import { CRATES, Person, coin } from './ranch.js';
 import { mesh, sculpture } from './models.js';
 import { Player } from './player.js';
+import { Together, sorry } from './net.js';
+import { Friends } from './friends.js';
 import { Bits, Pickups } from './effects.js';
 import { Sound, Music, wordTimes } from './sound.js';
 import { Heaven, BASE, atHome, cups } from './heaven.js';
@@ -315,6 +317,69 @@ function want(person, crop, many, fond) {
   }
   person.bubble.visible = true;
   person.bubble.material = bubbleFor(crop, many, fond);
+}
+
+function nameTag(name) {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 96;
+  const g = c.getContext('2d');
+  g.font = '800 44px "Nunito Variable", sans-serif';
+  let text = name;
+  while (g.measureText(text).width > 430) text = `${text.replace(/\u2026$/, '').slice(0, -1)}\u2026`;
+  const wide = g.measureText(text).width + 56;
+  g.fillStyle = sheetPattern(g);
+  g.beginPath(); g.roundRect(256 - wide / 2, 10, wide, 72, 18); g.fill();
+  g.fillStyle = '#3d2734';
+  g.textAlign = 'center';
+  g.fillText(text, 256, 61);
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map, fog: false, toneMapped: false }));
+  tag.scale.set(1.7, 1.7 * 96 / 512, 1);
+  return tag;
+}
+const friends = new Friends(scene, nameTag);
+const together = new Together({
+  joined({ name }) { toast(`${name} came to the farm`, 'friend'); },
+  left({ name }) { toast(`${name} went home`, 'friend'); },
+  moved: (id, state) => friends.moved(id, state),
+  closed(why) { if (why !== 'left') toast('You lost touch with your friends', 'bad'); },
+  change() { friends.sync(together.others); showParty(); },
+});
+function showParty() {
+  const { able, room, busy, guest, others } = together;
+  $('#invite').hidden = !able || $('#options').hidden;
+  $('#invite').disabled = busy;
+  $('#invite').textContent = busy ? 'Opening the farm gate...' : room ? 'Copy invite link' : 'Co-op';
+  $('#part').hidden = !room || $('#options').hidden;
+  $('#part').textContent = started || guest || others.length ? 'Leave co-op' : 'Back';
+  $('#tell').hidden = Boolean(room) || fresh();
+  $('#party').hidden = !room;
+  if (room) $('#party').textContent = others.length ? `On the farm with you: ${others.map(({ name }) => name).join(', ')}` : 'Nobody has come yet. Send a friend the link.';
+  $('#play').textContent = playName();
+  if (menu.open) menu.refocus();
+}
+function playName() {
+  const { able, room, guest } = together;
+  if (started) return 'Resume';
+  if (room) return guest ? 'Join the farm' : 'Start playing';
+  if (able) return 'Single player';
+  return fresh() ? 'Open the book' : 'Back to the ranch';
+}
+async function inviteFriends() {
+  try {
+    const asked = await together.invite();
+    if (!asked) return;
+    if (asked.copied) toast('Link copied. Send it to a friend', 'friend');
+    else $('#party').textContent = `Send a friend this link: ${asked.link}`;
+  } catch (error) { toast(sorry(error), 'bad', 7); }
+}
+function follows(dt, now) {
+  if (!together.room) return;
+  const { x, y, z } = player.position;
+  const doing = playing && task && task.kind in { water: 1, plant: 1, pick: 1 } ? task.kind : null;
+  together.send(dt, { x, y, z, yaw: player.yaw, speed: playing ? Math.hypot(player.velocity.x, player.velocity.z) : 0, doing, done: doing ? task.time / task.span : 0, away: !playing }, now);
+  friends.update(dt);
 }
 
 const speeches = new Set();
@@ -1804,11 +1869,10 @@ function showMenu() {
   root.querySelector('.text').textContent = started || !fresh() ? 'Your ranch is saved as you go, and crops keep growing while you are away.'
     : 'He left you a sleeping ranch, a balloon he never finished, and one last seed.';
   $('#play').hidden = false;
-  $('#play').textContent = started ? 'Resume' : fresh() ? 'Open the book' : 'Back to the ranch';
   $('#restart').hidden = fresh();
-  $('#tell').hidden = fresh();
   $('#options').hidden = false;
   menu.show();
+  showParty();
 }
 
 function stop() {
@@ -1825,7 +1889,11 @@ function play() {
   playing = started = true;
   for (const screen of [menu, shop, sheet, album, satchel]) screen.hide();
   sound.resume();
-  if (first && fresh()) { playing = false; tellStory(wakeUp); return; }
+  if (first && fresh()) {
+    playing = false;
+    if (together.room && together.guest) wakeUp(); else tellStory(wakeUp);
+    return;
+  }
   input.reset();
   input.locksPointer = true;
   wait = 0.25;
@@ -1879,6 +1947,8 @@ function showTips(on) {
 }
 $('#open-tips').addEventListener('click', () => { sound.page(); showTips($('#tips').hidden); });
 $('#open-story').addEventListener('click', () => tellStory(openBook));
+$('#invite').addEventListener('click', inviteFriends);
+$('#part').addEventListener('click', () => together.leave());
 $('#tell').addEventListener('click', () => tellStory(showMenu));
 $('#ending').addEventListener('click', () => ascend(true));
 
@@ -2175,7 +2245,7 @@ addEventListener('keydown', (e) => {
 });
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && !tuning.open) pause(); });
 addEventListener('blur', pause);
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); follows(0, true); } });
 
 function choose(seed) {
   if (seed === game.seed || !choices(game).includes(seed)) return;
@@ -2683,6 +2753,7 @@ function build(dt) {
 
 function tick(dt) {
   input.poll(dt);
+  follows(dt);
   follow(game, started, playing);
   if (story.playing) {
     if (input.pressed('pad0')) { if ($('#bill').hidden) story.go(); else sign(); }
@@ -2861,6 +2932,7 @@ retune();
 warm(scene, () => { freshShadows(); renderer.render(scene, camera); });
 draw();
 showMenu();
+together.invited().catch((error) => toast(sorry(error), 'bad', 9));
 
 let last = performance.now();
 let running = true;
@@ -2880,7 +2952,7 @@ renderer.setAnimationLoop((now) => {
 });
 
 if (import.meta.env.DEV) {
-  window.__game = { held: hold,
+  window.__game = { held: hold, together, friends,
     game, seen, player, garden, input, renderer, camera, world, visitors, team, crowd, folk, pets, speak, kitchen, cook, basket, stock, tick, play, letter, takeOff, land, story, tellStory, endStory, sign, tree, wake, paid, offers, pictures, scene, THREE,
     openBook, buy: shopFor, seen, goal: () => goal(game, seen, input.device), openShop, look, choose, drawStock, hasCrew, ready,
     get playing() { return playing; },

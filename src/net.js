@@ -1,0 +1,110 @@
+export const MOST = 4;
+export const OPEN = Boolean(import.meta.env.DEV || import.meta.env.VITE_COOP);
+const EVERY = 1 / 15;
+const KEEP = 1440;
+const SIZE = 13;
+const DEEDS = [null, 'water', 'plant', 'pick'];
+const TURN = Math.PI * 2;
+
+const SORRY = {
+  room_not_found: 'That farm is closed. Ask your friend for a new invite link.',
+  room_full: `That farm is full. ${MOST} people can share one.`,
+  room_needs_update: 'Your friend plays another version. Reload the page, then open the link again.',
+  room_unreachable: 'The farm can\'t be reached right now. Try again in a moment.',
+};
+export const sorry = (error) => SORRY[error?.code] ?? 'Playing together didn\'t work. Try again in a moment.';
+
+export function pack({ x, y, z, yaw, speed, doing, done, away }, now) {
+  const view = new DataView(new ArrayBuffer(SIZE));
+  view.setUint8(0, 1);
+  view.setUint16(1, Math.round(now) % 65536);
+  view.setInt16(3, Math.round(x * 200));
+  view.setInt16(5, Math.round(y * 200));
+  view.setInt16(7, Math.round(z * 200));
+  view.setUint8(9, Math.round(((yaw % TURN) + TURN) % TURN / TURN * 256) % 256);
+  view.setUint8(10, Math.min(255, Math.round(speed * 10)));
+  view.setUint8(11, Math.max(0, DEEDS.indexOf(doing)) | (away ? 128 : 0));
+  view.setUint8(12, Math.round(Math.min(1, Math.max(0, done)) * 255));
+  return new Uint8Array(view.buffer);
+}
+
+export function unpack(bytes) {
+  if (bytes.byteLength !== SIZE) return null;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, SIZE);
+  if (view.getUint8(0) !== 1) return null;
+  const flags = view.getUint8(11);
+  return {
+    sent: view.getUint16(1),
+    x: view.getInt16(3) / 200,
+    y: view.getInt16(5) / 200,
+    z: view.getInt16(7) / 200,
+    yaw: view.getUint8(9) / 256 * TURN,
+    speed: view.getUint8(10) / 10,
+    doing: DEEDS[flags & 3],
+    away: Boolean(flags & 128),
+    done: view.getUint8(12) / 255,
+  };
+}
+
+export class Together {
+  room = null;
+  busy = false;
+  guest = false;
+  #wait = 0;
+
+  constructor(on) { this.on = on; }
+
+  get able() { return OPEN && Boolean(window.patch?.has?.('rooms')); }
+  get others() { return this.room ? this.room.players.filter(({ id }) => id !== this.room.me.id) : []; }
+
+  async invited() {
+    if (!this.able) return;
+    const code = (await window.patch.getLaunch())?.room;
+    if (!code) return;
+    this.guest = true;
+    await this.#enter(() => window.patch.rooms.join(code));
+  }
+
+  async invite() {
+    if (!this.room) this.guest = false;
+    if (!this.room) await this.#enter(() => window.patch.rooms.create({ max: MOST, listed: false, keep: KEEP }));
+    return this.room ? this.room.invite() : null;
+  }
+
+  async #enter(open) {
+    if (this.busy) return;
+    this.busy = true;
+    this.on.change();
+    try { this.#listen(await open()); } finally {
+      this.busy = false;
+      this.on.change();
+    }
+  }
+
+  #listen(room) {
+    this.room = room;
+    const mine = (then) => (...all) => { if (this.room === room) then(...all); };
+    room.on('stream', mine((bytes, from) => {
+      const state = unpack(bytes);
+      if (state && from) this.on.moved(from, state);
+    }));
+    room.on('join', mine((player) => { this.on.joined(player); this.on.change(); }));
+    room.on('leave', mine((player) => { this.on.left(player); this.on.change(); }));
+    room.on('player', mine(() => this.on.change()));
+    room.on('close', mine((why) => {
+      this.room = null;
+      this.on.closed(why?.code);
+      this.on.change();
+    }));
+  }
+
+  leave() { this.room?.leave(); }
+
+  send(dt, state, now) {
+    this.#wait -= dt;
+    if (!this.room || (this.#wait > 0 && !now)) return;
+    this.#wait = Math.max(0, this.#wait + EVERY);
+    if (this.room.status && this.room.status !== 'connected') return;
+    this.room.stream(pack(state, performance.now()));
+  }
+}
