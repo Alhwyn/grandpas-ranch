@@ -38,7 +38,7 @@ A first-person browser game: inherit a ranch, grow and sell crops, open a stand,
 Friends share a farm through Patch's rooms (`window.patch.rooms`). So far they see each other walk and work; every player still has a farm of their own.
 
 - `src/net.js` opens, joins and leaves the room and packs a player's place into 13 bytes, sent 15 times a second. `src/friends.js` draws the friends a moment in the past so that they walk smoothly, timed by when their updates arrive because two players' room clocks can be half a second apart
-- The "Invite friends" button is hidden in a normal build. `npm run dev` shows it, and `VITE_COOP=1 npm run build` makes a private version that has it. Never promote that version to public
+- The menu's "Single player" and "Co-op" are hidden in a normal build, which keeps the old menu. `npm run dev` shows them inside `pch dev`, and `VITE_COOP=1 npm run build` makes a private version that has them. Never promote that version to public
 - `node test/coop.mjs <folder>` plays two friends against `npx vite --port 5199`, with `test/rooms.js` standing in for Patch's rooms, and saves pictures
 - With Patch's real rooms: `NODE_ENV=development npx vite build --mode development --outDir <folder>`, then `pch dev alhwyn/grandpas-ranch <folder>`, and open `?test=1` and `?test=2`
 

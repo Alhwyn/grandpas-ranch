@@ -350,12 +350,21 @@ function showParty() {
   const { able, room, busy, guest, others } = together;
   $('#invite').hidden = !able || $('#options').hidden;
   $('#invite').disabled = busy;
-  $('#invite').textContent = busy ? 'Opening the farm gate...' : 'Invite friends';
+  $('#invite').textContent = busy ? 'Opening the farm gate...' : room ? 'Copy invite link' : 'Co-op';
   $('#part').hidden = !room || $('#options').hidden;
+  $('#part').textContent = started || guest || others.length ? 'Leave co-op' : 'Back';
+  $('#tell').hidden = Boolean(room) || fresh();
   $('#party').hidden = !room;
   if (room) $('#party').textContent = others.length ? `On the farm with you: ${others.map(({ name }) => name).join(', ')}` : 'Nobody has come yet. Send a friend the link.';
-  if (room && guest && !started) $('#play').textContent = 'Join the farm';
+  $('#play').textContent = playName();
   if (menu.open) menu.refocus();
+}
+function playName() {
+  const { able, room, guest } = together;
+  if (started) return 'Resume';
+  if (room) return guest ? 'Join the farm' : 'Start playing';
+  if (able) return 'Single player';
+  return fresh() ? 'Open the book' : 'Back to the ranch';
 }
 async function inviteFriends() {
   try {
@@ -1860,9 +1869,7 @@ function showMenu() {
   root.querySelector('.text').textContent = started || !fresh() ? 'Your ranch is saved as you go, and crops keep growing while you are away.'
     : 'He left you a sleeping ranch, a balloon he never finished, and one last seed.';
   $('#play').hidden = false;
-  $('#play').textContent = started ? 'Resume' : fresh() ? 'Open the book' : 'Back to the ranch';
   $('#restart').hidden = fresh();
-  $('#tell').hidden = fresh();
   $('#options').hidden = false;
   menu.show();
   showParty();

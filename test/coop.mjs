@@ -24,11 +24,16 @@ const friend = (page, id) => page.evaluate((id) => { const f = __game.friends.al
 const stand = (page, x, z, yaw) => page.evaluate(([x, z, yaw]) => { const { position } = __game.player; position.x = x; position.z = z; __game.player.yaw = yaw; __game.player.velocity.set(0, 0, 0); }, [x, z, yaw]);
 
 const ann = await enter('?player=Ann');
-check('invite button shows', await ann.isVisible('#invite'));
+const words = (page, id) => page.textContent(id);
+check('the menu offers single player and co-op', (await words(ann, '#play')) === 'Single player' && (await ann.isVisible('#invite')) && (await words(ann, '#invite')) === 'Co-op');
 await picture(ann, '1-menu');
 await ann.click('#invite');
 await ann.waitForFunction(() => __game.together.room);
-check('the inviter still gets the story', (await ann.textContent('#play')) === 'Open the book');
+check('co-op opens a farm to share', (await words(ann, '#play')) === 'Start playing' && (await words(ann, '#invite')) === 'Copy invite link');
+await ann.click('#part');
+check('back returns to the two choices', (await words(ann, '#play')) === 'Single player' && (await words(ann, '#invite')) === 'Co-op' && !(await ann.isVisible('#part')));
+await ann.click('#invite');
+await ann.waitForFunction(() => __game.together.room);
 await picture(ann, '2-invited');
 const ben = await enter('?player=Ben&room=TEST22');
 await ben.waitForFunction(() => __game.together.room);
@@ -36,6 +41,8 @@ check('the invited friend is in the room', await ben.isVisible('#party'), await 
 check('new friend is offered the farm, not the story', (await ben.textContent('#play')) === 'Join the farm');
 await picture(ben, '3-friend-menu');
 await ann.waitForFunction(() => __game.friends.all.has('Ben'));
+await ann.click('#play');
+check('the inviter still gets the story', await ann.isVisible('#story') && !(await ann.isVisible('#menu')));
 for (const page of [ann, ben]) {
   await page.evaluate(() => { __game.game.woke = true; document.querySelector('#play').click(); __game.endStory(); });
   await page.waitForFunction(() => __game.playing, null, { timeout: 20000 });
@@ -69,13 +76,13 @@ check('Ben in a menu is faded', (await friend(ann, 'Ben')).faded);
 await ben.click('#part');
 await ann.waitForFunction(() => !__game.friends.all.has('Ben'));
 check('Ben leaves and is gone', true);
-check('Ben can invite again', await ben.isVisible('#invite') && !(await ben.isVisible('#part')));
+check('Ben can start co-op again', (await words(ben, '#invite')) === 'Co-op' && !(await ben.isVisible('#part')));
 const lost = await enter('?player=Cy&room=NOROOM');
 await lost.waitForFunction(() => document.querySelector('#toasts').textContent);
 check('a closed farm says so', (await lost.textContent('#toasts')).includes('closed'), await lost.textContent('#toasts'));
 await lost.close();
 const alone = await enter('');
-check('without Patch there is no invite button', !(await alone.isVisible('#invite')) && !(await alone.isVisible('#party')));
+check('without Patch the menu is as before', !(await alone.isVisible('#invite')) && !(await alone.isVisible('#party')) && ['Open the book', 'Back to the ranch'].includes(await words(alone, '#play')));
 await browser.close();
 console.log(failed ? `${failed} failed` : 'all passed');
 process.exit(failed ? 1 : 0);
