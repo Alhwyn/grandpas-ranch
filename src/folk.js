@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { STAND, height } from './place.js';
+import { BLOOM, STAND, height } from './place.js';
 import { KETTLE, fromBarn } from './barn.js';
 import { FOLK } from './economy.js';
 import { Person } from './ranch.js';
-import { walk } from './people.js';
+import { walk } from './rules/people.js';
 
 const { sin, max } = Math;
 function cookAt() {
@@ -11,7 +11,7 @@ function cookAt() {
   const pot = fromBarn(KETTLE.x, 0, KETTLE.z);
   return [here.x, here.z, Math.atan2(pot.x - here.x, pot.z - here.z) / 1.57];
 }
-const POSTS = { crier: [STAND.x + 4.9, STAND.z - 6.6, 1], bloom: [-1.9, 1.6, 0.6], gale: [-13.6, -20.6, 0.9], pepper: cookAt() };
+const POSTS = { crier: [STAND.x + 4.9, STAND.z - 6.6, 1], bloom: [...BLOOM, 0.6], gale: [-13.6, -20.6, 0.9], pepper: cookAt() };
 
 const LINES = {
   crier: ['Hear ye! I am looking for something worth shouting about.', 'HEAR YE! Oh. Sorry. You are right here.', 'I once announced a cloud. Good crowd.', 'My mother says I was a quiet baby. My mother says it loudly.', 'Fresh fruit! Fresh fruit! It never gets old. Well, the fruit does.'],
@@ -43,6 +43,12 @@ export class Folk {
       this.all.push(person);
       if (!quiet && !this.game.folk.includes(one.id)) this.on.came(one);
     }
+  }
+
+  adopt(person, who) {
+    if (this.all.includes(person)) return;
+    this.all = this.all.filter((p) => { if (p.who === who) this.scene.remove(p); return p.who !== who; });
+    this.all.push(Object.assign(person, { who, line: 0, wait: 3, ring: 0 }));
   }
 
   clear() { for (const p of this.all) this.scene.remove(p); this.all.length = 0; }

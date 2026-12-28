@@ -1,5 +1,5 @@
 import { CROPS, LUCK, FULL, GIANT, short } from './economy.js';
-import { nameOf } from './people.js';
+import { nameOf } from './rules/people.js';
 
 const KINDS = {
   any: { of: [6, 10, 14], worth: 1, fits: () => true, why: ['is making soup for the whole road', 'is feeding a barn full of cousins', 'promised the school a harvest lunch', 'is trying grandma\'s old recipe'] },
