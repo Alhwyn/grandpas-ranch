@@ -169,6 +169,15 @@ const looks = (sent, id) => {
   check('odd asks change nothing', [{ t: 'meet' }, { t: 'meet', who: 'x' }, { t: 'leave', who: 9 }, { t: 'weed', who: -4 }, { t: 'weed' }, { t: 'pat' }, { t: 'ride' }, { t: 'ride', what: 'constructor' }, { t: 'rise' }, { t: 'mow' }, { t: 'here', at: [NaN, 1, 2] }, { t: 'here' }, { t: 'hush' }, { t: 'hush', who: 1, left: 'x' }].every((ask) => { try { say('ben', ask); return true; } catch (e) { console.log(ask, e.message); return false; } }));
   restart();
   check('neighbors outlive a restart', [...looks(wait(1).sent, 'ben').values()].filter(([, kind]) => kind === 'neighbor').length === 2);
+  const world = open({ beds: 16, jobs: { keeper: 1, waterer: 1, picker: 1 } }, { code: 'ORDER' });
+  world.wait(1);
+  world.farm.game.jobs.waterer = 2;
+  world.wait(1);
+  world.farm.loads.forEach((load) => { load.length = 0; });
+  world.farm.loads[3].push(itemOf(carrot));
+  world.restart();
+  world.wait(60);
+  check('a restart gives each helper their own load back', world.farm.loads.every((load) => !load.length) && world.farm.stock[0].length + world.farm.game.served > 0, `${world.farm.stock[0].length} in the crate`);
 }
 console.log(failed ? `${failed} failed` : 'all passed');
 process.exit(failed ? 1 : 0);

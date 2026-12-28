@@ -7,6 +7,7 @@ import { COOK, ROOMY, bestDish } from './rules/stove.js';
 import { BELT, KETTLE, fromBarn } from './barn.js';
 import { POT, brew, has } from './economy.js';
 
+const LATE = 2;
 const { PI, sin, cos, min, max, hypot, atan2 } = Math;
 const HOP = 0.8;
 const BELT_SPEED = 0.75;
@@ -137,7 +138,15 @@ export class Kitchen {
     this.scene.add(model);
     this.moving.push({ dish, model, time: 0, z: 5.0 });
   }
-  landed() { if (this.#waiting < this.moving.length) this.#waiting++; this.draw(); }
+  landed() {
+    if (this.#waiting < this.moving.length) this.#waiting++;
+    for (; this.#waiting > LATE; this.#waiting--) {
+      const first = this.moving.shift();
+      this.scene.remove(first.model);
+      if (this.drone.carries === first) this.drone.carries = null;
+    }
+    this.draw();
+  }
 
   #facing = atan2(fromBarn(0, 0, 1).x - fromBarn(0, 0, 0).x, fromBarn(0, 0, 1).z - fromBarn(0, 0, 0).z);
   #turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.#facing);
