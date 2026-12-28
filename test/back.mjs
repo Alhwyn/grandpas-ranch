@@ -101,6 +101,13 @@ const farmFor = (sent, id) => sent.find((m) => m.t === 'farm' && (!m.to || m.to 
   const again = farmFor(await b.say('ann', { t: 'open', key: KEY, back: true, game: { ...newGame(), money: 1 }, basket: [] }), 'ann');
   check('and the next try finds the newer one', again?.game.money === 900);
   await b.wait(130);
+  const own = open('OLD000');
+  await own.come('ann');
+  own.room.memory = structuredClone({ ...b.room.memory, turn: -1 });
+  const late = await own.say('ann', { t: 'home', key: KEY });
+  check('an old room can\'t hand out its older copy', late.some(({ t, why }) => t === 'over' && why === 'moved') && !farmFor(late, 'ann')?.home);
+  await own.say('ann', { t: 'kept', key: KEY });
+  check('nor delete the newer one', stored.has(`farm-${KEY}`));
   check('which stays open', !b.room.memory.over && stored.get(`farm-${KEY}`).room === 'GGG777');
   await b.go('ann');
   const kept = stored.get(`farm-${KEY}`);
@@ -109,6 +116,14 @@ const farmFor = (sent, id) => sent.find((m) => m.t === 'farm' && (!m.to || m.to 
   await c.come('ann');
   const sent = await c.say('ann', { t: 'open', key: KEY, back: true, game: newGame(), basket: [] });
   check('an older page can\'t take the farm', sent.some(({ t, why }) => t === 'over' && why === 'older') && !c.farm && stored.get(`farm-${KEY}`).room === 'GGG777');
+  stored.clear();
+  const e = open('KKK222');
+  await e.come('ann');
+  const twice = async () => { await e.say('ann', { t: 'lay', crates: [[0, [[0, 0, 0, 1, 1, 0, 1]]]] }); return e.say('ann', { t: 'open', key: KEY, back: true, game: newGame(), basket: [] }); };
+  shared.fails = 2;
+  await twice();
+  await twice();
+  check('trying again doesn\'t double the crates', e.farm.stock[0].length === 1);
   const small = structuredClone(kept);
   small.version = '0.1.2';
   small.farm.stock.length = 3;

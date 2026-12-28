@@ -112,6 +112,7 @@ export class Together {
 
   #listen(room) {
     this.room = this.#last = room;
+    this.code = room.code;
     this.me = room.me.id;
     this.#lost = false;
     const mine = (then) => (...all) => { if (this.room === room) then(...all); };
@@ -134,8 +135,10 @@ export class Together {
   leave() { this.room?.leave(); }
 
   forget() {
-    try { this.#last?.leave(); } catch { }
-    this.#last = null;
+    const last = this.#last;
+    this.room = this.#last = null;
+    try { last?.leave(); } catch { }
+    this.on.change();
   }
 
   send(dt, state, now) {

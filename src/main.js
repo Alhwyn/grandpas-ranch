@@ -376,14 +376,7 @@ const cast = new Cast(bodies, game, garden, {
 });
 const farm = new Shared(game, garden, stock, cast, () => together.room, () => together.me, {
   started: startSharing,
-  home() {
-    if (left) return;
-    lost = null;
-    save();
-    farm.ask('kept', [], { key: store.tied('own')?.key });
-    store.tie('own', null);
-    together.leave();
-  },
+  home() { if (left) left.homed = true; else takeHome(); },
   over,
   ready(items, first, owner) {
     for (const item of arriving) item.sold = true;
@@ -599,6 +592,13 @@ function remember() {
   if (!together.room || !together.guest) return;
   store.tie('visit', structuredClone({ code: together.room.code, name: host, at: Date.now(), own: habits(), seen }));
 }
+function takeHome() {
+  lost = null;
+  save();
+  farm.ask('kept', [], { key: store.tied('own')?.key });
+  store.tie('own', null);
+  together.leave();
+}
 let expected = null;
 function expect() {
   const asked = expected = {};
@@ -620,7 +620,8 @@ function welcome(first, owner) {
     remember();
   } else if (first && found && game.earned > earnedThen) toast(`While you were away, your friends earned $${number(game.earned - earnedThen)}`, 'gold', 9);
   if (found && !first) toast('You are back on the farm', 'friend');
-  if (game.told.ended && !game.flown) farm.ask('land', [], { what: 'ended' });
+  if (store.tied('ended') !== together.code) return;
+  if (game.flown) store.tie('ended', null); else farm.ask('land', [], { what: 'ended' });
 }
 function lose(why) {
   homing = 0;
@@ -676,7 +677,7 @@ function over(why) {
   if (!together.guest) {
     const { code } = together.room;
     const own = store.tied('own');
-    if (why === 'older') store.tie('own', together.before);
+    if (why === 'older') store.tie('own', together.before ?? { ...own, code: null, again: true });
     else if (why === 'moved' && own?.code === code) store.tie('own', { ...own, code: null, again: true });
     together.forget();
     lose(why);
@@ -829,7 +830,7 @@ function showParty() {
   $('#invite').textContent = busy ? 'Opening the farm gate...' : room ? 'Copy invite link' : 'Co-op';
   $('#visit').hidden = !able || Boolean(room || lost || busy || !last) || started || $('#options').hidden;
   $('#visit').textContent = `Back to ${last?.name ? `${last.name}'s` : 'your friend\'s'} farm`;
-  $('#part').hidden = !(lost ? !lost.trying && (guest || !['joined_again', 'older'].includes(lost.why)) : room) || $('#options').hidden;
+  $('#part').hidden = !(lost ? !lost.trying && (guest || lost.why !== 'joined_again') : room) || $('#options').hidden;
   $('#part').disabled = busy;
   $('#part').textContent = lost ? guest ? 'Go home to your ranch' : 'Play alone' : guest ? 'Leave co-op' : others.length ? 'Take the farm home' : 'Play alone';
   $('#tell').hidden = Boolean(room || lost) || fresh();
@@ -2360,6 +2361,7 @@ function above(dt) {
 }
 function comeDown() {
   const { early } = heaven;
+  const { homed } = left;
   heaven.stop();
   $('#story').classList.remove('above');
   sound.read(null);
@@ -2377,6 +2379,7 @@ function comeDown() {
     player.pitch = left.pitch;
     porch.table.visible = porch.lamp.visible = Boolean(game.flown);
     left = null;
+    if (homed) takeHome();
     showMenu();
     return;
   }
@@ -2385,12 +2388,13 @@ function comeDown() {
   player.position.set(at.x, height(at.x, at.z), at.z);
   player.yaw = Math.atan2(at.x - porch.table.position.x, at.z - porch.table.position.z);
   player.pitch = -0.16;
+  if (homed) takeHome();
   theEnd();
 }
 
 function theEnd() {
   game.flown = true;
-  if (farm.on) { back = true; game.told.ended = 1; farm.ask('land', [], { what: 'ended' }); }
+  if (farm.on) { back = true; game.told.ended = 1; store.tie('ended', together.code); farm.ask('land', [], { what: 'ended' }); }
   porch.table.visible = true;
   save();
   const helpers = Object.values(game.jobs).reduce((a, b) => a + b, 0);
