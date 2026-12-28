@@ -7,6 +7,7 @@ export const GROWING = 'growing';
 export const RIPE = 'ripe';
 const SPECIAL_WAIT = 75;
 const TUGS = 3;
+const NEARLY = 0.9999;
 
 export class Beds {
   plots = Array.from({ length: PLOTS }, () => ({ crop: -1, age: 0, wet: false, luck: 0, marks: 0, size: 1, left: 1, over: 0, wait: 0, part: -1, tug: 0, busy: null }));
@@ -178,14 +179,29 @@ export class Beds {
     return true;
   }
 
+  #older(i, dt) {
+    const plot = this.plots[i];
+    const sprinkled = plotField(i) < this.game.machines.sprinkler;
+    if (this.raining || sprinkled || jarred(this.game, plotField(i))) plot.wet = true;
+    return plot.age + dt * tune.grow * (plot.wet ? WATERED : 1) * (sprinkled ? SPRINKLED : 1) / CROPS[plot.crop].time;
+  }
+  #fuller(plot, dt) { return plot.over + dt * tune.grow / swellTime(plot.crop); }
+
+  follow(dt) {
+    for (const i of this.in(null)) {
+      const plot = this.plots[i];
+      if (plot.crop < 0) continue;
+      if (plot.age < 1) plot.age = Math.min(NEARLY, this.#older(i, dt));
+      else if (plot.over < 1) plot.over = Math.min(NEARLY, this.#fuller(plot, dt));
+    }
+  }
+
   grow(dt, on) {
     for (const i of this.in(null)) {
       const plot = this.plots[i];
       if (plot.crop < 0) continue;
       if (plot.age < 1) {
-        const sprinkled = plotField(i) < this.game.machines.sprinkler;
-        if (this.raining || sprinkled || jarred(this.game, plotField(i))) plot.wet = true;
-        plot.age = Math.min(1, plot.age + dt * tune.grow * (plot.wet ? WATERED : 1) * (sprinkled ? SPRINKLED : 1) / CROPS[plot.crop].time);
+        plot.age = Math.min(1, this.#older(i, dt));
         if (plot.age < 1) continue;
         plot.luck = roll(this.game, this.rainbow);
         this.bounce(i, 1);
@@ -200,7 +216,7 @@ export class Beds {
       }
       if (this.touching && Math.random() < dt * weathered() && this.mark(i, this.touching)) on.marked(i, plot);
       if (plot.over < 1) {
-        plot.over = Math.min(1, plot.over + dt * tune.grow / swellTime(plot.crop));
+        plot.over = Math.min(1, this.#fuller(plot, dt));
         if (plot.over >= 1) { this.bounce(i, 0.7); on.full(i); }
       } else plot.wait += dt;
       if (plot.over >= 1 && plot.luck && plot.part < 0 && this.#join(i)) on.giant(i, plot);

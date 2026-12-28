@@ -8,7 +8,32 @@
   const kept = () => JSON.parse(localStorage.getItem('rooms') ?? '{}');
   const keep = (rooms) => localStorage.setItem('rooms', JSON.stringify(rooms));
 
+  const TICK = 1000 / 30;
+  async function serve(code) {
+    const { default: server } = await import('/server/room.js');
+    const line = new BroadcastChannel(`server-${code}`);
+    const room = {
+      code,
+      memory: {},
+      get players() { return kept()[code]?.players ?? []; },
+      now: () => Date.now(),
+      send(message, { to } = {}) {
+        const text = JSON.stringify(message);
+        if (text.length > 16384) throw wrong('too_big');
+        window.biggest = Math.max(window.biggest ?? 0, text.length);
+        line.postMessage({ to, text });
+      },
+    };
+    window.served = room;
+    line.onmessage = ({ data }) => {
+      room.memory = JSON.parse(JSON.stringify(room.memory));
+      if (data.gone) server.leave?.(room, { id: data.from }); else server.message(room, { id: data.from, name: data.from }, JSON.parse(data.text));
+    };
+    setInterval(() => server.tick(room), TICK);
+  }
+
   class Room {
+    #server;
     #heard = new Map();
     #sent = [];
     #line;
@@ -17,6 +42,15 @@
       this.code = code;
       this.#line = new BroadcastChannel(`room-${code}`);
       this.#line.onmessage = ({ data }) => setTimeout(() => this.#take(data), LAG + Math.random() * JITTER);
+    }
+    listen() {
+      this.#server = new BroadcastChannel(`server-${this.code}`);
+      this.#server.onmessage = ({ data }) => { if (data.text && (!data.to || data.to === me)) setTimeout(() => this.status !== 'closed' && this.#fire('message', JSON.parse(data.text), null), LAG); };
+    }
+    send(message) {
+      const text = JSON.stringify(message);
+      if (text.length > 16384) throw wrong('too_big');
+      setTimeout(() => this.#server.postMessage({ from: me, text }), LAG);
     }
     get players() { return kept()[this.code].players; }
     get me() { return { id: me, name: me }; }
@@ -45,6 +79,7 @@
       rooms[this.code].players = rooms[this.code].players.filter(({ id }) => id !== me);
       keep(rooms);
       this.tell('leave');
+      this.#server.postMessage({ from: me, gone: true });
       this.status = 'closed';
       this.#fire('close', { code: 'left' });
     }
@@ -58,6 +93,7 @@
       keep(rooms);
     }
     const room = new Room(code);
+    room.listen();
     room.tell('join');
     return room;
   };
@@ -66,7 +102,7 @@
     track() {},
     getLaunch: async () => ({ room: new URLSearchParams(location.search).get('room') }),
     rooms: {
-      async create({ max }) { keep({ ...kept(), TEST22: { max, players: [] } }); return enter('TEST22'); },
+      async create({ max }) { keep({ ...kept(), TEST22: { max, players: [] } }); await serve('TEST22'); return enter('TEST22'); },
       async join(code) { return enter(code); },
     },
   };

@@ -1,0 +1,106 @@
+import { STAMPS, count } from './economy.js';
+import { chunks, flat, itemOf, plotOf, rowOf, shared } from './rules/farm.js';
+
+const PATIENCE = 1.5;
+
+export class Shared {
+  on = false;
+  #laid = [];
+  #asked = new Map();
+
+  constructor(game, garden, room, on) { Object.assign(this, { game, garden, room, tell: on }); }
+
+  open(basket) {
+    const rows = this.garden.plots.flatMap((plot, i) => (plot.crop >= 0 ? [rowOf(plot, i)] : []));
+    for (const part of chunks(rows)) this.#send({ t: 'lay', rows: part });
+    this.#send({ t: 'open', game: shared(this.game), basket: basket.map(flat) });
+  }
+
+  hello() { this.#send({ t: 'hello' }); }
+
+  close() {
+    this.on = false;
+    this.#laid = [];
+    for (const i of this.#asked.keys()) this.#free(i);
+  }
+
+  #send(message) { this.room()?.send(message); }
+  #free(i) {
+    this.#asked.delete(i);
+    if (this.garden.plots[i].busy === 'asked') this.garden.plots[i].busy = null;
+  }
+
+  ask(t, at = [], more = {}) {
+    for (const i of t === 'plant' || t === 'pick' ? at : []) {
+      this.garden.plots[i].busy = 'asked';
+      this.#asked.set(i, PATIENCE);
+    }
+    this.#send({ t, at, ...more });
+  }
+
+  hear(message) {
+    if (message.t === 'lay') this.#laid.push(...message.rows);
+    else if (message.t === 'farm') this.#start(message);
+    else if (message.t === 'new' && this.on) this.#news(message);
+  }
+
+  #start({ game, basket }) {
+    const first = !this.on;
+    this.on = true;
+    if (first) this.tell.started();
+    Object.assign(this.game, game);
+    const laid = new Map(this.#laid.map((row) => [row[0], row]));
+    this.#laid = [];
+    this.garden.plots.forEach((plot, i) => Object.assign(plot, { over: 0, wait: 0, busy: null, tug: 0, marks: 0, luck: 0, part: -1, age: 0, wet: false }, laid.has(i) ? plotOf(laid.get(i)) : { crop: -1 }));
+    this.#asked.clear();
+    count(this.game);
+    this.tell.ready(basket.map(itemOf), first);
+  }
+
+  #news({ rows, game, by, got, run, sold }) {
+    const { plots } = this.garden;
+    const was = game ? { woke: this.game.woke, beds: this.game.beds } : null;
+    if (game) { Object.assign(this.game, game); count(this.game); }
+    const seen = rows.map((row) => {
+      const plot = plots[row[0]];
+      const old = { ...plot };
+      Object.assign(plot, plotOf(row));
+      if (!by && old.crop === plot.crop && old.age < 1 && plot.age < 1) return null;
+      return [row[0], old, plot];
+    });
+    for (const one of seen) if (one) this.#notice(...one, by);
+    if (by && by === this.room().me.id) for (const i of [...this.#asked.keys()]) if (rows.some((row) => row[0] === i) || !rows.length) this.#free(i);
+    if (was && !was.woke && this.game.woke) this.tell.woke();
+    if (was && this.game.beds > was.beds) this.tell.dug(was.beds, by);
+    if (got) this.tell.got(got.map(([i, item, bits]) => ({ i, item: itemOf(item), fresh: STAMPS.filter(({ bit }) => bits.includes(bit)) })), run);
+    if (sold) this.tell.sold(sold, by);
+  }
+
+  #notice(i, old, plot, by) {
+    const { garden, tell } = this;
+    const mine = by === this.room().me.id;
+    if (old.crop >= 0 && old.age >= 1 && (plot.crop < 0 || plot.left < old.left)) {
+      garden.bounce(i, 1);
+      if (!mine) tell.gone(i, old);
+      return;
+    }
+    if (plot.crop < 0) return;
+    if (old.crop < 0) {
+      plot.pop = plot.hole = 0;
+      if (!mine) tell.sown(i);
+      return;
+    }
+    if (plot.wet && !old.wet && !mine && by) tell.watered(i);
+    if (plot.tug > old.tug) garden.bounce(i, 1);
+    if (old.age < 1 && plot.age >= 1) { garden.bounce(i, 1); tell.grew.ripe(i); }
+    if (plot.luck > old.luck && plot.part === old.part) { garden.bounce(i, 1); tell.grew.lucky(i, plot); }
+    if (plot.part >= 0 && old.part < 0) { garden.bounce(i, 1); if (plot.part === i) tell.grew.giant(i, plot); }
+    else if (plot.over >= 1 && old.over < 1) { garden.bounce(i, 0.7); tell.grew.full(i); }
+  }
+
+  update(dt, pace) {
+    if (!this.on) return;
+    this.garden.follow(dt * pace);
+    for (const [i, left] of this.#asked) if (left > dt) this.#asked.set(i, left - dt); else this.#free(i);
+  }
+}

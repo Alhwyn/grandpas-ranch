@@ -51,6 +51,7 @@ export class Together {
   busy = false;
   guest = false;
   #wait = 0;
+  #lost = false;
 
   constructor(on) { this.on = on; }
 
@@ -75,7 +76,10 @@ export class Together {
     if (this.busy) return;
     this.busy = true;
     this.on.change();
-    try { this.#listen(await open()); } finally {
+    try {
+      this.#listen(await open());
+      this.on.entered();
+    } finally {
       this.busy = false;
       this.on.change();
     }
@@ -88,6 +92,7 @@ export class Together {
       const state = unpack(bytes);
       if (state && from) this.on.moved(from, state);
     }));
+    room.on('message', mine((message, from) => { if (!from) this.on.heard(message); }));
     room.on('join', mine((player) => { this.on.joined(player); this.on.change(); }));
     room.on('leave', mine((player) => { this.on.left(player); this.on.change(); }));
     room.on('player', mine(() => this.on.change()));
@@ -104,7 +109,11 @@ export class Together {
     this.#wait -= dt;
     if (!this.room || (this.#wait > 0 && !now)) return;
     this.#wait = Math.max(0, this.#wait + EVERY);
-    if (this.room.status && this.room.status !== 'connected') return;
+    const lost = Boolean(this.room.status && this.room.status !== 'connected');
+    const back = this.#lost && !lost;
+    this.#lost = lost;
+    if (lost) return;
+    if (back) this.on.entered();
     this.room.stream(pack(state, performance.now()));
   }
 }
