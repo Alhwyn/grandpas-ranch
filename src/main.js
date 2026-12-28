@@ -2,10 +2,10 @@ import '@fontsource-variable/fraunces/full.css';
 import '@fontsource-variable/nunito';
 import './style.css';
 import * as THREE from 'three';
-import { pathDistance, HOUSE, STAND, TRUCK, MAILBOX, HILL, TREE, NEST, CART, FIELDS, FARMS, LANDS, CLUMPS, clumpAt, plotX, plotY, plotZ, plotField, height } from './place.js';
+import { pathDistance, HOUSE, STAND, TRUCK, MAILBOX, HILL, TREE, NEST, CART, FIELDS, FARMS, LANDS, CLUMPS, clumpAt, plotX, plotY, plotZ, height } from './place.js';
 import { Neighbors } from './neighbors.js';
 import { TIPS } from './tips.js';
-import { owns, sendHome, owned, usable, useSeed, HAND, packOf, stow, tidy, stockUp, isNight, untilTurn, dayOf, shelfSlots, SHELF_AT, room, hired, SUPPLIES, CROPS, BASIC, RARITY, isFruit, bears, choices, JOBS, PARTS, ROBOTS, FOLK, SHOPS, DISHES, TODAY, STAND as MARKUP, fill, brew, nextToday, ANIMALS, EGGS, note, count, stamps, has, turnedUp, bedPrice, BEDS, STAND_PRICE, VALLEY, LUCK, RUN, newGame, supply, WORK, TOOLS, skill, span, width, alone, crew as hasCrew, ready, pace, freed, BILL, WAKES, progress, carryOver, offers, advise, buy, worth, short, times, special, look as looks, MARKS, RARE_MARKS } from './economy.js';
+import { owns, sendHome, owned, usable, HAND, packOf, stow, tidy, stockUp, isNight, untilTurn, dayOf, shelfSlots, SHELF_AT, room, hired, SUPPLIES, CROPS, BASIC, RARITY, isFruit, bears, choices, JOBS, PARTS, ROBOTS, FOLK, SHOPS, DISHES, TODAY, STAND as MARKUP, fill, brew, nextToday, ANIMALS, EGGS, count, stamps, has, turnedUp, bedPrice, BEDS, STAND_PRICE, VALLEY, LUCK, RUN, newGame, supply, WORK, TOOLS, skill, span, width, alone, crew as hasCrew, ready, pace, freed, BILL, WAKES, progress, carryOver, offers, advise, buy, worth, short, times, special, look as looks, MARKS, RARE_MARKS } from './economy.js';
 import { DEMAND, RECEIPT, HOME, due, started as called } from './bill.js';
 import { Story } from './intro.js';
 import { Tree, glow, lastSeed } from './tree.js';
@@ -13,7 +13,8 @@ import { wake, paintWake } from './wake.js';
 import { art } from './art.js';
 import { LETTERS, SKY, mail, goal, learning, chapter } from './story.js';
 import { WORDS, TALES, taleLines } from './tales.js';
-import { Garden, EMPTY, GROWING, RIPE } from './garden.js';
+import { Garden } from './garden.js';
+import { EMPTY, GROWING, RIPE } from './rules/beds.js';
 import { Visitors, Crew, Crowd, nameOf } from './people.js';
 import { Folk, CHAT, BEEPS } from './folk.js';
 import { Busy } from './busy.js';
@@ -43,7 +44,8 @@ import { gpu, gpuRenderer, able, BROKEN } from './gpu.js';
 import { warm } from './warm.js';
 import { takePictures } from './pictures.js';
 import { LOOK } from './look.js';
-import { tune, TuningPanel } from './tuning.js';
+import { TuningPanel } from './tuning.js';
+import { tune } from './rules/tune.js';
 import { Input } from './input.js';
 import { Menu } from './menu.js';
 import { settings, saveSettings } from './settings.js';
@@ -496,9 +498,7 @@ const team = new Crew(scene, game, garden, {
     bits.burst(plotX(i), plotY(i) + 0.2, plotZ(i), 5, { color: colors.soil, size: 0.045, speed: 2.8, lift: 1.3 });
   },
   plant(i) {
-    const crop = usable(game);
-    useSeed(game, crop);
-    garden.plant(i, crop);
+    garden.resow(i);
     if (near({ x: plotX(i), z: plotZ(i) }, 12)) bits.burst(plotX(i), plotY(i) + 0.25, plotZ(i), 4, { color: colors.soil, size: 0.04, speed: 2.6, lift: 1 });
   },
   canPlant: () => true,
@@ -734,13 +734,7 @@ function stamped(item, fresh) {
   if (best.bit > 2) sound.ice();
 }
 function gather(i) {
-  const item = garden.pick(i);
-  const { id } = CROPS[item.crop];
-  if (isFruit(item.crop) && !game.grown.includes(id)) game.grown.push(id);
-  game.picked++;
-  const land = game.lands[plotField(i) - FIELDS.length];
-  if (land) land.grown++;
-  const fresh = note(game, item);
+  const { item, fresh } = garden.gather(i);
   if (fresh.length) stamped(item, fresh);
   return item;
 }
@@ -998,11 +992,7 @@ function hold(kind) { holding = kind; gesture = 1; }
 
 function sow(i) {
   const crop = CROPS[game.seed];
-  if (garden.state(i) !== EMPTY || !useSeed(game, game.seed)) return false;
-  if (isFruit(game.seed)) game.fruited++;
-  garden.plant(i, game.seed);
-  const land = game.lands[plotField(i) - FIELDS.length];
-  if (land) land.sown = true;
+  if (!garden.sow(i, game.seed)) return false;
   seen.planted++;
   bits.burst(plotX(i), plotY(i) + 0.25, plotZ(i), 7, { color: colors.soil, size: 0.05, speed: 3.2, lift: 1.1 });
   if (isFruit(game.seed) && !game.bag[crop.id]) { game.seed = game.plain; }
@@ -1134,8 +1124,7 @@ function waterAt(index) {
 }
 
 function dig(index) {
-  game.money -= bedPrice(game);
-  game.beds++;
+  garden.dig();
   garden.dug[index] = 0.45;
   sound.dig();
   player.kick(-0.012, 0);

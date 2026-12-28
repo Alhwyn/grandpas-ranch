@@ -3,7 +3,7 @@ import { CROPS, favorOf } from './economy.js';
 import { Person, basketShape } from './ranch.js';
 import { join, mesh } from './models.js';
 import { walk, TASK, DEED } from './people.js';
-import { GROWING, RIPE } from './garden.js';
+import { GROWING, RIPE } from './rules/beds.js';
 import { TALES, GIFT, said, taleLines } from './tales.js';
 
 const FULL = 10;

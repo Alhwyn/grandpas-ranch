@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { FIELDS, LANDS, FIELD, ROWS, GAP, HOUSE, BARN, MILL, STAND, TRUCK, MAILBOX, HILL, ROAD, FARMS, FARM, height, heightGLSL, pathGLSL, wild, random, CART, TREE } from './place.js';
 import { LOOK, glsl, hazeGLSL, noiseGLSL } from './look.js';
-import { tune } from './tuning.js';
+import { tune } from './rules/tune.js';
 import { cabin, sign, cloud, reflect, mesh, trees, props, leafMaterial, wind, Scatter } from './models.js';
 import { Valley, farmGLSL } from './valley.js';
 import { Barn } from './barn.js';

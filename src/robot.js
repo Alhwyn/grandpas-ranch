@@ -5,7 +5,7 @@ import { walk } from './people.js';
 import { fromBarn } from './barn.js';
 import { STAND, plotX, plotZ, height } from './place.js';
 import { CROPS, ROBOTS, supply } from './economy.js';
-import { EMPTY, GROWING } from './garden.js';
+import { EMPTY, GROWING } from './rules/beds.js';
 import { light } from './produce.js';
 
 const { PI, sin, cos, abs } = Math;

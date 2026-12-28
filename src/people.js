@@ -3,7 +3,7 @@ import { STAND, ROAD, HILL, plotX, plotZ, height, random } from './place.js';
 import { JOBS, known, VALLEY, FOND, worth, arrivalGap, orderSize, tills, bustle, charm, STAND as MARKUP } from './economy.js';
 import { Person, satchel } from './ranch.js';
 import { mesh } from './models.js';
-import { GROWING } from './garden.js';
+import { GROWING } from './rules/beds.js';
 
 const NAMES = 'Rosie,Theo,Mabel,Gus,Nora,Felix,Dot,Amir,Clara,Hugo,Wren,Silas,Priya,Ned,Opal,Jonah,Tilly,Marco,Edith,Kofi,Hazel,Bo,Lena,Arlo,Mina,Roy,Pearl,Idris,Flora,Dale,Suki,Emmett,Bea,Rafa,Ginny,Omar,Nell,Cyrus,Ada,Linus,Goldie,Tomas,Birdie,Ezra,Lupe,Vern,Inez,Moss,Dora,Kit'.split(',');
 export const nameOf = (n) => NAMES[n % NAMES.length];

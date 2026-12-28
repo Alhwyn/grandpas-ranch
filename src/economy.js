@@ -1,5 +1,5 @@
 import { FARMS } from './place.js';
-import { tune } from './tuning.js';
+import { tune } from './rules/tune.js';
 
 export const CROPS = [
   { id: 'carrot', name: 'Carrot', many: 'carrots', packet: 0, seed: 0, pays: 5, time: 46 },

@@ -9,7 +9,8 @@ A first-person browser game: inherit a ranch, grow and sell crops, open a stand,
 - `src/look.js` has the colours, `src/place.js` says where everything stands
 - `art/*.py` model the crops (`crops.py`), the fruit (`fruits.py`), the seed cart, tractor and sprinkler (`machines.py`), the pickup (`truck.py`), the neighbors, Mr. Pinch and his desk in Blender and save them to `src/art/*.bin`; run them with Python 3.13 and `pip install bpy scikit-image`, for example `python art/crops.py src/art -- tomato` or `python art/pinch.py src/art`
 - `src/produce.js` puts the crops together, `src/ranch.js` builds the buildings and balloon and dresses the neighbors from the pieces of `art/people.py`, `src/models.js` the trees, the house and `skinMaterial` (gloss, pores and sun through leaves)
-- `src/people.js` moves the neighbors and the crew, `src/garden.js` grows the fields
+- `src/people.js` moves the neighbors and the crew, `src/garden.js` draws the fields
+- `src/rules/` has the farm's rules without any drawing, so that they also run outside a browser: `src/rules/beds.js` digs, plants, waters, grows, joins giants and picks, and `Garden` in `src/garden.js` builds on it. Nothing in there may use three.js or the page; `node test/beds.mjs` checks the bed rules in plain Node
 - `src/intro.js` is the opening: a story book on a table whose pages pop up from the game's own models; its words are `TALE` in `src/story.js`. The book, candle, last seed and stamp come from `art/book.py`. Your own arms and the tools they hold come from `art/hands.py`
 - `src/bill.js` has grandpa's bill and what the Tax Department writes; `BILL` in `src/economy.js` is the debt, paid in one go at the mailbox
 - `art/gui.py` renders the wood, paper and rope the interface is made of into `src/gui`

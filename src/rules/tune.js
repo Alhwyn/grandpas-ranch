@@ -1,0 +1,21 @@
+export const tune = {
+  speed: 1,
+  grow: 1,
+  luck: 1,
+  visitors: 1,
+  work: 1,
+  bounce: 1,
+  walkSpeed: 5.5,
+  runSpeed: 8.5,
+  view: 68,
+  sunColor: '#fff0d2',
+  sunPower: 4.3,
+  sunHeight: 47,
+  shade: 1.75,
+  hazeColor: '#d3e6ef',
+  hazeStart: 0.2,
+  exposure: 1.05,
+  grass: 1,
+  wind: 1,
+};
+export const defaults = { ...tune };
