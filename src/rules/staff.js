@@ -1,5 +1,5 @@
 import { BLOOM, CLUMPS, FARMS, height } from '../place.js';
-import { ROOM, has, worth } from '../economy.js';
+import { JOBS, ROOM, has, worth } from '../economy.js';
 import { EMPTY, GROWING } from './beds.js';
 import { Crew, Visitors } from './people.js';
 import { Robots } from './robots.js';
@@ -193,7 +193,7 @@ export class Staff {
     this.#workers().forEach((w, k) => { w.load = loads[k] ?? []; });
   }
 
-  #workers() { return [...this.crew.workers, ...this.robots.all, ...this.hosts.all, ...(this.bloom ? [this.bloom] : [])]; }
+  #workers() { return [...JOBS.flatMap(({ id }) => this.crew.workers.filter(({ job }) => job === id)), ...this.robots.all, ...this.hosts.all, ...(this.bloom ? [this.bloom] : [])]; }
   get loads() { return this.#workers().map(({ load }) => load); }
 
   #hire() {
@@ -241,9 +241,10 @@ export class Staff {
   empty(ids) { for (const id of [...this.here.keys(), ...Object.values(this.seats), ...(this.moments.flight?.aboard ?? [])]) if (id && !ids.includes(id)) this.left(id); }
   left(id) { this.here.delete(id); this.rise(id); this.moments.land(id); }
 
-  talk(land, take) { const host = this.hosts.all[land]; if (host) this.hosts.talk(host, take); }
-  hush(land, left) { const host = this.hosts.all[land]; if (host) host.talking = Math.min(HUSH, Math.max(0, left)); }
-  weed(n) { if (this.hosts.weeding(Math.floor(n / CLUMPS.length)) && this.hosts.left(Math.floor(n / CLUMPS.length)).includes(n)) this.hosts.pull(n); }
+  host(land) { return Number.isInteger(land) ? this.hosts.all[land] : undefined; }
+  talk(land, take) { const host = this.host(land); if (host) this.hosts.talk(host, take); }
+  hush(land, left) { const host = this.host(land); if (host) host.talking = Math.min(HUSH, Math.max(0, left)); }
+  weed(n) { if (Number.isInteger(n) && this.hosts.weeding(Math.floor(n / CLUMPS.length)) && this.hosts.left(Math.floor(n / CLUMPS.length)).includes(n)) this.hosts.pull(n); }
   pat(who) { const pet = this.all.get(who); if (pet instanceof Pet && pet !== this.herd.ridden && !pet.cheer) this.herd.pat(pet); }
 
   serve(person) { return Boolean(person?.dish || this.stock[person?.crop]?.length) && this.visitors.serve(person); }
