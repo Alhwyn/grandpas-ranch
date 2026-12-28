@@ -25,7 +25,7 @@ export class Crowd {
     const count = Math.min(46, Math.max(8, known));
     for (let i = 0; i < count + crew.length; i++) {
       const w = i < crew.length ? crew[i] : null;
-      const person = w ? new Person(JOBS.find((j) => j.id === w.job).look[w.n], w.job) : new Person(i - crew.length);
+      const person = w ? new Person(JOBS.find((j) => j.id === w.job).look[w.n] ?? w.number, w.job) : new Person(i - crew.length);
       const a = Math.PI / 2 + (random(i, 61) - 0.5) * 4.6;
       const r = (w ? 4.4 : 5.6) + random(i, 62) * (w ? 1 : 6);
       person.place = { x: HILL.x + Math.cos(a) * r, z: HILL.z + Math.sin(a) * r };

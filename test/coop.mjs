@@ -168,7 +168,7 @@ await again();
 await step(ben, 10);
 await ben.evaluate(() => __game.openShop('kitchen'));
 await ben.waitForSelector('#shop:not([hidden]) .offer.can');
-check('only the kitchen opens in co-op', (await ben.textContent('#tabs')) === 'Kitchen');
+check('the shop opens in co-op', (await ben.textContent('#tabs')).includes('Kitchen') && (await ben.textContent('#tabs')).includes('Tools'), await ben.textContent('#tabs'));
 await ben.click('#shop .offer.can');
 await ann.waitForFunction(() => __game.game.pot.length === 1);
 check('one cooks, both have it in the pot', await ben.waitForFunction(() => __game.game.pot.length === 1).then(() => true));

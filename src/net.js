@@ -4,7 +4,7 @@ const EVERY = 1 / 15;
 const KEEP = 1440;
 const SIZE = 13;
 const DEEDS = [null, 'water', 'plant', 'pick'];
-const SEATS = [null, 'tractor', 'horse'];
+const SEATS = [null, 'tractor', 'horse', 'balloon'];
 const TURN = Math.PI * 2;
 
 const SORRY = {

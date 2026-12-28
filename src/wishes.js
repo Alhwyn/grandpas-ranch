@@ -1,4 +1,4 @@
-import { CROPS, LUCK, FULL, GIANT, short } from './economy.js';
+import { CROPS, LUCK, FULL, GIANT, VALLEY, isFruit, short, worth } from './economy.js';
 import { nameOf } from './rules/people.js';
 
 const KINDS = {
@@ -22,7 +22,21 @@ export function newWish(game, growing) {
   return { kind, crop, of, have: 0, who: Math.floor(Math.random() * game.known), why: any(KINDS[kind].why), pays: Math.round(CROPS[crop].pays * of * KINDS[kind].worth * PAYS) };
 }
 
+export const hopeful = (plots) => [...new Set(plots.filter((plot) => plot.left > 3 && isFruit(plot.crop)).map((plot) => plot.crop))];
 export const fits = (wish, item) => item.crop === wish.crop && KINDS[wish.kind].fits(item);
+export function handsOver(wish, list) {
+  if (wish.have >= wish.of) return null;
+  const best = list.filter((item) => fits(wish, item)).sort((a, b) => worth(a) - worth(b))[0];
+  if (!best) return null;
+  list.splice(list.indexOf(best), 1);
+  wish.have++;
+  return best;
+}
+export function granted(game) {
+  game.wishes++;
+  game.known = Math.min(VALLEY, game.known + 1);
+  game.wish = null;
+}
 export function wishText({ kind, crop, of }) {
   const { name, many } = CROPS[crop];
   return `${of} ${KINDS[kind].word ? `${KINDS[kind].word} ` : ''}${of > 1 ? many : name.toLowerCase()}`;
