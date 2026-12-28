@@ -179,5 +179,10 @@ const looks = (sent, id) => {
   world.wait(60);
   check('a restart gives each helper their own load back', world.farm.loads.every((load) => !load.length) && world.farm.stock[0].length + world.farm.game.served > 0, `${world.farm.stock[0].length} in the crate`);
 }
+{
+  const { say } = open({}, { code: 'ODD' });
+  for (const who of ['map', '__proto__', -1, 1.5, null]) for (const t of ['meet', 'leave', 'weed', 'pat', 'serve', 'hush']) say('ann', { t, who, left: 5 });
+  check('odd names for a neighbor do nothing', !('talking' in Array.prototype) && [].talking === undefined);
+}
 console.log(failed ? `${failed} failed` : 'all passed');
 process.exit(failed ? 1 : 0);

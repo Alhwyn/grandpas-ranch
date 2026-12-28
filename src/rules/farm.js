@@ -103,7 +103,7 @@ export class Farm {
       this.staff.talk(who, this.#take(id));
       return basket.length === many ? null : { gave: true, basket: basket.map(flat) };
     } else if (t === 'leave') {
-      const host = this.staff.hosts.all[who];
+      const host = this.staff.host(who);
       const hand = this.hand(id);
       if (!host || !game.lands[who].open || !hand.basket.length) return null;
       count(game);

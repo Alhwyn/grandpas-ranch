@@ -230,9 +230,10 @@ export class Staff {
   empty(ids) { for (const id of [...this.here.keys(), ...Object.values(this.seats)]) if (id && !ids.includes(id)) this.left(id); }
   left(id) { this.here.delete(id); this.rise(id); }
 
-  talk(land, take) { const host = this.hosts.all[land]; if (host) this.hosts.talk(host, take); }
-  hush(land, left) { const host = this.hosts.all[land]; if (host) host.talking = Math.min(HUSH, Math.max(0, left)); }
-  weed(n) { if (this.hosts.weeding(Math.floor(n / CLUMPS.length)) && this.hosts.left(Math.floor(n / CLUMPS.length)).includes(n)) this.hosts.pull(n); }
+  host(land) { return Number.isInteger(land) ? this.hosts.all[land] : undefined; }
+  talk(land, take) { const host = this.host(land); if (host) this.hosts.talk(host, take); }
+  hush(land, left) { const host = this.host(land); if (host) host.talking = Math.min(HUSH, Math.max(0, left)); }
+  weed(n) { if (Number.isInteger(n) && this.hosts.weeding(Math.floor(n / CLUMPS.length)) && this.hosts.left(Math.floor(n / CLUMPS.length)).includes(n)) this.hosts.pull(n); }
   pat(who) { const pet = this.all.get(who); if (pet instanceof Pet && pet !== this.herd.ridden && !pet.cheer) this.herd.pat(pet); }
 
   serve(person) { return Boolean(person?.dish || this.stock[person?.crop]?.length) && this.visitors.serve(person); }
