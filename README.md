@@ -33,6 +33,15 @@ A first-person browser game: inherit a ranch, grow and sell crops, open a stand,
 - `src/progress.js` watches the farm and tells Patch's private analytics when a player reaches something new (`patch.track`), such as the first sale or the bill paid; add a line to `ONCE` or `COUNTED` for another. Off Patch it does nothing
 - `src/pace.js` keeps the frame rate up; `art/lighter.py` makes the light versions of finished models, run it again after changing one it lists
 
+## Playing together
+
+Friends share a farm through Patch's rooms (`window.patch.rooms`). So far they see each other walk and work; every player still has a farm of their own.
+
+- `src/net.js` opens, joins and leaves the room and packs a player's place into 13 bytes, sent 15 times a second. `src/friends.js` draws the friends a moment in the past so that they walk smoothly, timed by when their updates arrive because two players' room clocks can be half a second apart
+- The "Invite friends" button is hidden in a normal build. `npm run dev` shows it, and `VITE_COOP=1 npm run build` makes a private version that has it. Never promote that version to public
+- `node test/coop.mjs <folder>` plays two friends against `npx vite --port 5199`, with `test/rooms.js` standing in for Patch's rooms, and saves pictures
+- With Patch's real rooms: `NODE_ENV=development npx vite build --mode development --outDir <folder>`, then `pch dev alhwyn/grandpas-ranch <folder>`, and open `?test=1` and `?test=2`
+
 ## Sounds
 
 `src/sound.js` plays the recordings in `src/sound/`. `art/sounds.py` cuts them from two free libraries, and plays the two guitar tunes note by note.
