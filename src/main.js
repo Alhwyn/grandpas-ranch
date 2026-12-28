@@ -604,7 +604,12 @@ function goHome() {
   kitchen.shared = false;
   weather.led = false;
   weather.set('sun', 100);
+  if (!mine && game.debt.done && game.debt.won < FARMS.length && !shot?.paid) bloomed(game);
   if (mine) {
+    shot = task = null;
+    rubber.visible = false;
+    $('#paid').hidden = true;
+    $('#sky').classList.remove('on');
     for (const item of arriving) item.sold = true;
     prize = null;
     Object.assign(game, mine.game);
