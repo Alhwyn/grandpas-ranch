@@ -179,7 +179,13 @@ function plain(game, seen, hands) {
   if (game.money >= BILL && !freed(game) && game.debt.heard) return { text: 'Pay grandpa\'s bill at the mailbox', have: 1, of: 1, at: 'mail', how: 'You have a billion dollars.' };
   while (game.step < FIRST.length && FIRST[game.step].done(game, seen) >= FIRST[game.step].of) game.step++;
   const first = FIRST[game.step];
-  if ((!first || first.at === 'hill') && !ready(game) && !game.flown) { const job = errand(game, seen, hands); if (job) return job; }
+  const bed = bedPrice(game);
+  const dig = { text: 'Dig another bed', of: bed, money: true, at: 'next', quiet: true, how: 'More room for more crops.', ready: `Go there and ${hands.use}` };
+  if ((!first || first.at === 'hill') && !ready(game) && !game.flown) {
+    if (bed !== null && game.money >= bed) return dig;
+    const job = errand(game, seen, hands);
+    if (job) return job;
+  }
   if (first?.buy) {
     const offer = offers(game).find((o) => o.id === first.buy);
     if (offer && offer.price !== null) return purchase(game, offer, hands);
@@ -192,8 +198,7 @@ function plain(game, seen, hands) {
   if (game.flown) return { text: 'Nothing you have to do', have: 1, of: 1 };
   if (ready(game)) return { text: 'Your balloon is waiting on the hill', have: 1, of: 1, at: 'hill' };
   const offer = advise(game);
-  const bed = bedPrice(game);
-  if (bed !== null && (!offer || bed <= offer.price)) return { text: 'Dig another bed', of: bed, money: true, at: 'next', quiet: true, how: 'More room for more crops.', ready: `Go there and ${hands.use}` };
+  if (bed !== null && (!offer || bed <= offer.price)) return dig;
   if (offer) return purchase(game, offer, hands, true);
   if (!freed(game)) return { text: 'Save up for grandpa\'s bill', of: BILL, money: true, quiet: true, how: 'One payment, and the whole valley is free.', ready: 'Pay it at the mailbox' };
   return { text: 'Enjoy the ranch', have: 1, of: 1 };
