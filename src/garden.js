@@ -1,18 +1,14 @@
 import * as THREE from 'three';
 import { PLOTS, FIELDS, LANDS, CLUMPS, FIELD, ROWS, plotX, plotY, plotZ, plotField, clumpAt, random } from './place.js';
-import { BEDS, CROPS, SPRINKLED, WATERED, jarred, bears, roll, rollSize, swellTime, touch, bedPrice, addMark, weathered, look, RARE_MARKS } from './economy.js';
+import { Beds } from './rules/beds.js';
+import { BEDS, CROPS, jarred, bears, look } from './economy.js';
 import { items, plants, soil, weed, cropMesh, cropMaterial } from './produce.js';
 import { skinMaterial } from './models.js';
 import { art } from './art.js';
-import { tune } from './tuning.js';
+import { tune } from './rules/tune.js';
 
-export const EMPTY = 'empty';
-export const GROWING = 'growing';
-export const RIPE = 'ripe';
 const WEEDS = 26;
 const TUFTS = 6;
-const SPECIAL_WAIT = 75;
-const TUGS = 3;
 const GIANTS = { carrot: [4.6, -0.75], strawberry: [7.5, -0.15], corn: [4, -0.1], tomato: [7, -0.12], pumpkin: [3.1, -0.05], sunflower: [3.6, 0.25], watermelon: [3.2, -0.05], cloudberry: [7.5, -0.2],
   blueberry: [7.5, -0.05], lemon: [6.4, -0.1], apple: [7, -0.1], banana: [5.6, -0.05], pineapple: [4.6, -0.05], grapes: [5.4, -0.05], mango: [6, -0.1], dragonfruit: [5.6, -0.1], starfruit: [5.8, -0.1],
   raspberry: [7.5, -0.05], orange: [7.5, -0.1], pear: [5.8, -0.1], cherry: [5.6, -0.05], peach: [7.2, -0.1], kiwi: [6.8, -0.05], coconut: [5.8, -0.1], papaya: [4.8, -0.1], pomegranate: [6.6, -0.1] };
@@ -28,11 +24,7 @@ const spurts = (v) => { const at = Math.min(STAGES - 0.001, Math.max(0, v) * STA
 const stretch = (v) => { const f = (Math.max(0, v) * STAGES) % 1; return v > 0 && v < 1 && f > 0.55 ? Math.sin((f - 0.55) / 0.45 * Math.PI) : 0; };
 const ease = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-export class Garden {
-  plots = Array.from({ length: PLOTS }, () => ({ crop: -1, age: 0, wet: false, luck: 0, marks: 0, size: 1, left: 1, over: 0, wait: 0, part: -1, tug: 0, pop: 0, busy: null, pull: 0, hole: 0, damp: 0 }));
-  raining = false;
-  rainbow = false;
-  touching = 0;
+export class Garden extends Beds {
   digging = { i: -1, far: 0 };
   staked = -1;
   near = 9;
@@ -44,7 +36,8 @@ export class Garden {
   #time = 0;
 
   constructor(scene, game) {
-    this.game = game;
+    super(game);
+    for (const plot of this.plots) Object.assign(plot, { pop: 0, pull: 0, hole: 0, damp: 0 });
     const leafy = cropMaterial(true);
     const firm = cropMaterial(false);
     this.kinds = CROPS.map(({ id }) => {
@@ -70,191 +63,16 @@ export class Garden {
     scene.add(...this.beds, this.weeds, ...Object.values(this.young));
   }
 
-  opened(i) { return i >= BEDS.length || this.game.fields > 1 || BEDS.indexOf(i) < this.game.beds; }
-  get next() { return bedPrice(this.game) === null ? -1 : BEDS[this.game.beds]; }
-
-  #lists = {};
-  in(land) {
-    const { fields, lands } = this.game;
-    const key = `${fields} ${lands.map((one) => Number(one.open)).join('')}`;
-    if (this.#lists.key !== key) this.#lists = { key };
-    return this.#lists[land] ??= Array.from({ length: PLOTS }, (_, i) => i).filter((i) => {
-      const field = plotField(i) - FIELDS.length;
-      if (field < 0) return land === undefined || land === null ? plotField(i) < fields : false;
-      return lands[field].open && (land === null || land === field);
-    });
-  }
-
-  state(i) {
-    const plot = this.plots[i];
-    return plot.crop < 0 ? EMPTY : plot.age >= 1 ? RIPE : GROWING;
-  }
-
-  at(x, z, reach) {
-    let best = -1;
-    let near = reach;
-    for (const i of this.in(null)) {
-      if (!this.opened(i)) continue;
-      const d = Math.hypot(plotX(i) - x, plotZ(i) - z);
-      if (d < near) { near = d; best = i; }
-    }
-    return best;
-  }
-
-  around(index, reach) {
-    if (!reach) return [index];
-    const list = [];
-    for (const i of this.in(null)) if (this.opened(i) && Math.hypot(plotX(i) - plotX(index), plotZ(i) - plotZ(index)) <= reach) list.push(i);
-    return list;
-  }
-
-  find(x, z, wanted, land) {
-    let best = -1;
-    let near = Infinity;
-    for (const i of this.in(land)) {
-      if (!this.opened(i) || this.plots[i].busy || !wanted(i, this.plots[i])) continue;
-      const d = Math.hypot(plotX(i) - x, plotZ(i) - z);
-      if (d < near) { near = d; best = i; }
-    }
-    return best;
-  }
-
-  #squares(i) {
-    const column = i % ROWS;
-    const row = Math.floor(i / ROWS) % ROWS;
-    const list = [];
-    for (const dx of [-1, 0]) for (const dz of [-1, 0]) {
-      if (column + dx < 0 || column + dx > ROWS - 2 || row + dz < 0 || row + dz > ROWS - 2) continue;
-      const first = i + dx + dz * ROWS;
-      list.push([first, first + 1, first + ROWS, first + ROWS + 1]);
-    }
-    return list;
-  }
-
-  hope(i) {
-    const { crop } = this.plots[i];
-    if (crop < 0 || this.plots[i].part >= 0) return null;
-    return this.#squares(i).find((four) => four.every((k) => this.plots[k].crop === crop && this.plots[k].part < 0) && four.some((k) => this.plots[k].luck)) ?? null;
-  }
-
-  left(i, pace) {
-    const { crop, age, wet } = this.plots[i];
-    const sprinkled = plotField(i) < this.game.machines.sprinkler ? SPRINKLED : 1;
-    return (1 - age) * CROPS[crop].time / (tune.grow * pace * (wet ? WATERED : 1) * sprinkled);
-  }
-
-  isGiant(i) { return this.plots[i].part >= 0; }
-  center(i) {
-    const { part } = this.plots[i];
-    return part < 0 ? [plotX(i), plotZ(i)] : [(plotX(part) + plotX(part + 1)) / 2, (plotZ(part) + plotZ(part + ROWS)) / 2];
-  }
-
-  #join(i) {
-    const { crop } = this.plots[i];
-    const four = this.#squares(i).find((list) => list.every((k) => { const p = this.plots[k]; return p.crop === crop && p.part < 0 && p.over >= 1; }));
-    if (!four) return false;
-    const luck = Math.max(...four.map((k) => this.plots[k].luck));
-    const marks = four.reduce((all, k) => { for (const bit of [1, 2, 4, 8, 16]) if (this.plots[k].marks & bit) all = addMark(all, bit); return all; }, 0);
-    for (const k of four) Object.assign(this.plots[k], { part: four[0], luck, marks, wait: 0, pop: 1, tug: 0 });
-    return true;
-  }
-
-  spare(i, waits = SPECIAL_WAIT) {
-    const plot = this.plots[i];
-    if (plot.crop < 0 || plot.over < 1) return false;
-    return plot.wait > (plot.luck || plot.marks & RARE_MARKS || plot.part >= 0 || this.hope(i) ? waits : 3);
-  }
-
-  plain(i) {
-    const plot = this.plots[i];
-    return plot.crop >= 0 && plot.age >= 1 && plot.over > 0.4 && !plot.luck && !(plot.marks & RARE_MARKS) && plot.part < 0 && !this.hope(i);
-  }
-
-  tug(i) {
-    const plot = this.plots[this.plots[i].part];
-    plot.pop = 1;
-    return ++plot.tug >= TUGS;
-  }
+  bounce(i, far) { this.plots[i].pop = far; }
 
   plant(i, crop) {
-    Object.assign(this.plots[i], { crop, age: 0, wet: this.raining, luck: 0, marks: 0, size: rollSize(), left: bears(crop), over: 0, wait: 0, part: -1, tug: 0, pop: 0, hole: 0 });
+    super.plant(i, crop);
+    Object.assign(this.plots[i], { pop: 0, hole: 0 });
   }
 
-  water(i) { this.plots[i].wet = true; this.plots[i].pop = Math.max(this.plots[i].pop, 0.25); }
-
-  item(i) {
-    const { crop, luck, marks, size, over, part } = this.plots[i];
-    return part < 0 ? { crop, luck, marks, size, grown: over } : { crop, luck, marks, size: 1.1, grown: 1, giant: true };
-  }
-
-  pick(i) {
-    const item = this.item(i);
-    const { part } = this.plots[i];
-    for (const k of part < 0 ? [i] : [part, part + 1, part + ROWS, part + ROWS + 1]) {
-      const plot = this.plots[k];
-      Object.assign(plot, { left: plot.left - 1, luck: 0, marks: 0, wet: this.raining, pop: 1, over: 0, wait: 0, part: -1, tug: 0 });
-      if (plot.left > 0) {
-        plot.age = 1 - CROPS[plot.crop].again / CROPS[plot.crop].time;
-        plot.size = rollSize();
-      } else plot.crop = -1;
-    }
-    return item;
-  }
-
-  skip(seconds) {
-    let ripened = 0;
-    for (const plot of this.plots) {
-      if (plot.crop < 0) continue;
-      let left = seconds;
-      if (plot.age < 1) {
-        const need = (1 - plot.age) * CROPS[plot.crop].time;
-        plot.age = Math.min(1, plot.age + seconds / CROPS[plot.crop].time);
-        if (plot.age < 1) continue;
-        left -= need;
-        ripened++;
-        plot.luck = roll(this.game, false);
-      }
-      plot.over = Math.min(1, plot.over + left / swellTime(plot.crop));
-    }
-    return ripened;
-  }
-
-  mark(i, bit) {
-    const { part, crop, age, marks } = this.plots[i];
-    const next = addMark(marks, bit);
-    if (crop < 0 || next === marks) return false;
-    for (const k of part < 0 ? [i] : [part, part + 1, part + ROWS, part + ROWS + 1]) Object.assign(this.plots[k], { marks: next, pop: 1 });
-    if (age < 1) { this.plots[i].age = 1; this.plots[i].luck = roll(this.game, false); }
-    return true;
-  }
-
-  grow(dt, on) {
-    for (const i of this.in(null)) {
-      const plot = this.plots[i];
-      if (plot.crop < 0) continue;
-      if (plot.age < 1) {
-        const sprinkled = plotField(i) < this.game.machines.sprinkler;
-        if (this.raining || sprinkled || jarred(this.game, plotField(i))) plot.wet = true;
-        plot.age = Math.min(1, plot.age + dt * tune.grow * (plot.wet ? WATERED : 1) * (sprinkled ? SPRINKLED : 1) / CROPS[plot.crop].time);
-        if (plot.age < 1) continue;
-        plot.luck = roll(this.game, this.rainbow);
-        plot.pop = 1;
-        on.ripe(i);
-        if (plot.luck) on.lucky(i, plot);
-        continue;
-      }
-      if (plot.part < 0 && Math.random() < dt * touch(this.game, plot.luck, this.raining, this.rainbow)) {
-        plot.luck++;
-        plot.pop = 1;
-        on.lucky(i, plot);
-      }
-      if (this.touching && Math.random() < dt * weathered() && this.mark(i, this.touching)) on.marked(i, plot);
-      if (plot.over < 1) {
-        plot.over = Math.min(1, plot.over + dt * tune.grow / swellTime(plot.crop));
-        if (plot.over >= 1) { plot.pop = 0.7; on.full(i); }
-      } else plot.wait += dt;
-      if (plot.over >= 1 && plot.luck && plot.part < 0 && this.#join(i)) on.giant(i, plot);
-    }
+  water(i) {
+    super.water(i);
+    this.bounce(i, Math.max(this.plots[i].pop, 0.25));
   }
 
   draw(dt, eye, frustum) {
@@ -416,7 +234,4 @@ export class Garden {
     for (const i of BEDS) { const d = Math.hypot(plotX(i) - x, plotZ(i) - z); if (d < near) { near = d; best = i; } }
     return best === this.staked ? 1 : this.dug[best];
   }
-
-  save() { return this.plots.map(({ crop, age, wet, luck, size, left, over, part, marks }) => [crop, Math.round(age * 1000) / 1000, Number(wet), luck, Math.round(size * 100) / 100, left, Math.round(over * 100) / 100, part, marks]); }
-  load(list) { list.forEach(([crop, age, wet, luck, size, left, over = 0, part = -1, marks = 0], i) => { if (this.plots[i]) Object.assign(this.plots[i], { crop, age, wet: Boolean(wet), luck, size, left, over, part, marks }); }); }
 }

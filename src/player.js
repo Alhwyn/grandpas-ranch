@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { START, height } from './place.js';
 import { settings } from './settings.js';
-import { tune } from './tuning.js';
+import { tune } from './rules/tune.js';
 
 const EYE = 1.7;
 const JUMP = 7;

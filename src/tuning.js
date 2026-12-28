@@ -1,24 +1,4 @@
-export const tune = {
-  speed: 1,
-  grow: 1,
-  luck: 1,
-  visitors: 1,
-  work: 1,
-  bounce: 1,
-  walkSpeed: 5.5,
-  runSpeed: 8.5,
-  view: 68,
-  sunColor: '#fff0d2',
-  sunPower: 4.3,
-  sunHeight: 47,
-  shade: 1.75,
-  hazeColor: '#d3e6ef',
-  hazeStart: 0.2,
-  exposure: 1.05,
-  grass: 1,
-  wind: 1,
-};
-export const defaults = { ...tune };
+import { tune, defaults } from './rules/tune.js';
 
 const GROUPS = {
   Ranch: [['speed', 'Game speed', 0.1, 3], ['grow', 'Growing speed', 0.2, 5], ['luck', 'Golden and giant crops', 0, 10], ['visitors', 'Visitors', 0.2, 5]],
