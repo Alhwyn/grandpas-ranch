@@ -1290,7 +1290,7 @@ function look() {
   if (tractor.near(player.position)) return { kind: 'climb', text: `${KEY()}: drive the tractor` };
   camera.getWorldDirection(direction);
   const { x, z } = player.position;
-  if (!game.woke) return Math.hypot(x - TREE.x, z - TREE.z) < 4.4 ? { kind: 'seed', text: `${HOLD()}: plant grandpa's last seed` } : null;
+  if (!game.woke) return Math.hypot(x - TREE.x, z - TREE.z) < 4.4 ? { kind: 'seed', text: `${HOLD()}: plant grandpa's last seed` } : gifts.near(player.position, inView) ? { kind: 'none', text: 'From Grandpa. Plant his last seed first, then open it' } : null;
   if (sprout < 5) return null;
   if (direction.y < -0.02) {
     const t = Math.min(REACH + 0.6, (camera.position.y - player.position.y - 0.35) / -direction.y * 1);
@@ -1373,7 +1373,7 @@ function atPlace(x, z) {
   if (atMail && due(game)) return { kind: 'bill', text: `${KEY()}: open the bill` };
   if (atMail && canPay(game)) return { kind: 'pay', text: `${KEY()}: pay grandpa's bill, all $${number(BILL)}` };
   if (atMail && unread() >= 0) return { kind: 'mail', text: `${KEY()}: read the new letter` };
-  const gift = gifts.near(player.position);
+  const gift = gifts.near(player.position, inView);
   if (gift) return { kind: 'gift', index: gift, text: `${KEY()}: open ${gift === 'welcome' ? 'the crate from Grandpa' : 'Grandpa\'s present'}` };
   if (mail(game) && atMail) return { kind: 'mail', text: `${KEY()}: read the letters again` };
   if (Math.hypot(x - HILL.x, z - HILL.z) < 6.5) {
@@ -2024,13 +2024,20 @@ function letter(i) {
 const home = () => !farm.on && !together.room && !lost && !mine && !left;
 let told = null;
 let opening = false;
+const inView = ({ x, z }) => {
+  camera.getWorldDirection(direction);
+  const [dx, dz] = [x - camera.position.x, z - camera.position.z];
+  const away = Math.hypot(dx, dz);
+  return away < 45 && dx * direction.x + dz * direction.z > away * 0.45 * Math.hypot(direction.x, direction.z);
+};
 function presents(dt) {
   const own = home();
-  const here = own && game.stand && !flight;
+  const here = own && !flight;
   const showing = Boolean(shot?.gift);
+  const mailed = here && game.stand && account.parcel;
   if (own && account.record?.welcome && account.owed !== 'welcome' && !showing) game.scarecrow = true;
-  gifts.update(dt, { crate: showing || (here && account.crate), parcel: here && account.parcel, scarecrow: game.scarecrow });
-  if (!here || !playing || shot || tractor.riding) return;
+  gifts.update(dt, { crate: showing || (here && account.crate && !(game.scarecrow && !account.known)), parcel: mailed && (gifts.parcel.visible || !playing || !inView(GIFTS.parcel)), scarecrow: game.scarecrow });
+  if (!here || !playing || shot || tractor.riding || !game.woke) return;
   if (account.owed && !opening) { unwrap(account.owed); return; }
   if (learning(game) || !gifts.parcel.visible) return;
   if (!game.told.gift) {

@@ -29,9 +29,9 @@ export class Gifts {
     this.blocks = [{ ...GIFTS.crate, r: 0 }, { ...GIFTS.scarecrow, r: 0 }];
   }
 
-  near({ x, z }) {
+  near({ x, z }, faced) {
     const within = ({ x: a, z: b }, reach) => Math.hypot(x - a, z - b) < reach;
-    if (this.crate.visible && within(GIFTS.crate, 2.4) && Math.hypot(x - GIFTS.crate.x, z - GIFTS.crate.z) < Math.hypot(x - GIFTS.parcel.x, z - GIFTS.parcel.z)) return 'welcome';
+    if (this.crate.visible && within(GIFTS.crate, 2.8) && faced(GIFTS.crate)) return 'welcome';
     return this.parcel.visible && within(MAILBOX, 2.6) ? 'daily' : null;
   }
 
