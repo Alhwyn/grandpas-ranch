@@ -1,4 +1,4 @@
-# Grandpa's Ranch
+# Pay Your Grandpa's $1 Billion Debt Co-op
 
 A first-person browser game: inherit a ranch, grow and sell crops, open a stand, hire people, and finish grandpa's balloon.
 

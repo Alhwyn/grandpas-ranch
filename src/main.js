@@ -2602,13 +2602,14 @@ function showKeys(root, list) {
 }
 
 const fresh = () => !game.woke;
+const NAME = $('#menu h1').innerHTML;
 const TITLE = 'He left you a sleeping ranch, a balloon he never finished, and one last seed.';
 const SAVED = 'Your ranch is saved as you go, and crops keep growing while you are away.';
 function showMenu() {
   const root = $('#menu');
   root.classList.toggle('title', !started);
   root.classList.remove('more');
-  root.querySelector('h1').textContent = started ? 'Paused' : "Grandpa's Ranch";
+  root.querySelector('h1').innerHTML = started ? 'Paused' : NAME;
   root.querySelector('.text').textContent = started || !fresh() ? SAVED
     : TITLE;
   $('#play').hidden = false;
