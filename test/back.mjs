@@ -1,4 +1,5 @@
 import server from '../server/room.js';
+import { honest } from './honest.mjs';
 import { CROPS, PARTS, newGame } from '../src/economy.js';
 import { PLOTS } from '../src/place.js';
 
@@ -33,7 +34,7 @@ const open = (code) => {
     get farm() { return room.memory.farm; },
     come: (id) => take(() => { room.players.push({ id }); return server.join(room, { id }); }),
     go: (id) => take(() => { room.players = room.players.filter((one) => one.id !== id); return server.leave(room, { id }); }),
-    say: (id, message) => take(() => server.message(room, { id }, JSON.parse(JSON.stringify(message)))),
+    say: (id, message) => take(() => server.message(room, { id }, honest(room.memory.farm, id, JSON.parse(JSON.stringify(message))))),
     wait: (seconds) => take(async () => { for (let t = 0; t < seconds * 30; t++) { time += 1000 / 30; await server.tick(room); } }),
   };
 };

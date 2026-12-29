@@ -74,7 +74,7 @@
     }
     listen() {
       this.#server = new BroadcastChannel(`server-${this.code}`);
-      this.#server.onmessage = ({ data }) => { if (data.text && (!data.to || data.to === me)) setTimeout(() => this.status !== 'closed' && this.#fire('message', JSON.parse(data.text), null), LAG); };
+      this.#server.onmessage = ({ data }) => { if (data.text && !data.from && (!data.to || data.to === me)) setTimeout(() => this.status !== 'closed' && this.#fire('message', JSON.parse(data.text), null), LAG); };
     }
     send(message) {
       const text = JSON.stringify(message);

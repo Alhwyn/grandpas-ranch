@@ -1,4 +1,5 @@
 import server from '../server/room.js';
+import { honest } from './honest.mjs';
 import { BEDS, CROPS, newGame, supply } from '../src/economy.js';
 import { itemOf, rowOf } from '../src/rules/farm.js';
 import { Beds } from '../src/rules/beds.js';
@@ -21,7 +22,7 @@ const open = ({ change = {}, basket = [], ripe = [], names = ['ann', 'ben'], cod
   const game = { ...newGame(), ...change };
   const beds = new Beds(game);
   for (const i of ripe) Object.assign(beds.plots[i], { crop: 0, age: 1, over: 1, left: 1 });
-  const say = (id, message) => { sent.length = 0; server.message(room, { id }, JSON.parse(JSON.stringify(message))); return [...sent]; };
+  const say = (id, message) => { sent.length = 0; server.message(room, { id }, honest(room.memory.farm, id, JSON.parse(JSON.stringify(message)))); return [...sent]; };
   say('ann', { t: 'lay', rows: beds.plots.flatMap((plot, i) => (plot.crop >= 0 ? [rowOf(plot, i)] : [])) });
   const first = say('ann', { t: 'open', game, basket });
   const wait = (seconds) => { sent.length = 0; for (let t = 0; t < seconds * 30; t++) { time += 1000 / 30; server.tick(room); } return [...sent]; };
@@ -98,7 +99,8 @@ const [a, b, c] = BEDS;
   const helped = (sent) => sent.filter(({ to }) => to === 'ann').flatMap(({ events = [] }) => events).filter(([what]) => what === 'took').length;
   for (let k = 0; k < 400; k++) {
     const id = names[k % 4];
-    const list = Array.from({ length: 6 }, () => Math.floor(Math.random() * 96));
+    const field = Math.floor(Math.random() * 6) * 16;
+    const list = Array.from({ length: 6 }, () => field + Math.floor(Math.random() * 16));
     bag += got(say(id, { t: 'pick', at: list }), id).length;
     say(names[(k + 1) % 4], { t: 'plant', at: list, seed: 0 });
     if (k % 9 === 0) say(id, { t: 'sell' });

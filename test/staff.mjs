@@ -1,4 +1,5 @@
 import server from '../server/room.js';
+import { honest } from './honest.mjs';
 import { BEDS, CROPS, newGame } from '../src/economy.js';
 import { Beds } from '../src/rules/beds.js';
 import { itemOf, rowOf } from '../src/rules/farm.js';
@@ -12,16 +13,18 @@ const open = (change, { basket = [], crates = [], ripe = [], sky, code }) => {
   let time = 1e6;
   let sent = [];
   let streams = [];
+  let last = null;
+  const places = () => (last ? unpackPlaces(last).places : null);
   let biggest = 0;
   const room = {
     code, memory: {}, players: names.map((id) => ({ id })), now: () => time,
     send(message, { to } = {}) { const text = JSON.stringify(message); biggest = Math.max(biggest, text.length); if (text.length > 16384) throw new Error('too big'); sent.push({ to, ...JSON.parse(text) }); },
-    stream(bytes) { if (bytes.byteLength > 1024) throw new Error('too big'); streams.push(bytes); },
+    stream(bytes) { if (bytes.byteLength > 1024) throw new Error('too big'); streams.push(bytes); last = bytes; },
   };
   const game = { ...newGame(), woke: true, stand: true, ...change };
   const beds = new Beds(game);
   for (const i of ripe) Object.assign(beds.plots[i], { crop: 0, age: 1, over: 1, left: 1 });
-  const say = (id, message) => { sent = []; server.message(room, { id }, JSON.parse(JSON.stringify(message))); return sent; };
+  const say = (id, message) => { sent = []; server.message(room, { id }, honest(room.memory.farm, id, JSON.parse(JSON.stringify(message)), places())); return sent; };
   say('ann', { t: 'lay', rows: ripe.map((i) => rowOf(beds.plots[i], i)) });
   say('ann', { t: 'lay', crates });
   const first = say('ann', { t: 'open', game, basket, sky });
@@ -121,8 +124,8 @@ const looks = (sent, id) => {
   const money = farm.game.money;
   const pats = [say('ann', { t: 'pat', who: id('sheep') }), say('ben', { t: 'pat', who: id('sheep') })].flatMap((all) => events(all, 'ann', 'pet')).filter(([, what]) => what === 'gave');
   check('the wool is given once', pats.length === 1 && farm.game.money === money + pats[0][3], `$${pats[0]?.[3]}`);
-  say('ann', { t: 'ride', what: 'horse' });
-  say('ben', { t: 'ride', what: 'horse' });
+  say('ann', { t: 'ride', what: 'horse', who: id('horse') });
+  say('ben', { t: 'ride', what: 'horse', who: id('horse') });
   say('ann', { t: 'ride', what: 'tractor' });
   check('one rides the horse, and nothing else', farm.seats.horse === 'ann' && farm.seats.tractor === null);
   say('ben', { t: 'ride', what: 'tractor' });
@@ -150,6 +153,7 @@ const looks = (sent, id) => {
   check('a neighbor greets the one who asks', events(met, 'ben', 'say')[0]?.[2][0] === 'kofi-ask' && farm.game.lands[1].met);
   const { sent: gave } = { sent: say('ann', { t: 'meet', who: 1 }) };
   check('gifts come from the basket and the crates', gave.some(({ to, gave: given, basket }) => to === 'ann' && given && !basket.length) && farm.stock[0].length === 1 && farm.game.lands[1].gave, `${farm.stock[0].length} left`);
+  say('ben', { t: 'here', at: [0, 8, 0], weed: -1 });
   say('ann', { t: 'here', at: [60, -5, 0], weed: 3 });
   say('ann', { t: 'weed', who: 3 });
   say('ann', { t: 'weed', who: 3 });
