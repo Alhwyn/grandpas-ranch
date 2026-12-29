@@ -70,6 +70,24 @@ I went home and fixed a fence. I think about that fence more than I should.` },
 One last thing. Do not go until the ranch can run without you. Not because it needs you. So that you can look down and not count the chores.` },
 ];
 
+export const NOTES = {
+  offer: { title: 'From Grandpa', text: `Grandpa left you a crate, and a small present for every day.
+
+Sign in to Patch to open them. It is free, and your ranch stays just as it is.` },
+  welcome: { title: 'For your field', text: `Hey kiddo,
+
+I built him the winter you learned to walk. The crows only laughed. So I painted him gold, and now they come from all over the valley just to look.
+
+He was always meant for you.
+
+Love,
+Grandpa` },
+  seeds: { title: 'A few good seeds', text: 'I kept these in a jar over the stove, where it is dry. They were waiting for somebody with a field.' },
+  coins: { title: 'From the coffee tin', text: 'I dropped a coin in the tin every time you made me laugh. It got heavy, kiddo. Buy yourself something for the ranch.' },
+  golden: { title: 'A little of the old magic', text: 'There was some left at the bottom of the watering can. It works best when you are not looking.' },
+};
+export const NEXT = { seeds: 'fruit seeds', coins: 'coins', golden: 'a golden touch' };
+
 export const SKY = [
   'Well, look at that.',
   'There is the porch. I set out two cups every evening, you know.',

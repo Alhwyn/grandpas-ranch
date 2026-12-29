@@ -264,6 +264,7 @@ export const newGame = () => ({
   ripened: 0, full: 0, giants: 0, bestRun: 0, wishes: 0, wish: null,
   woke: false,
   debt: { won: 0, heard: 0, done: false },
+  touched: 0, scarecrow: false,
   lands: FARMS.map(() => ({ met: false, gave: false, given: 0, crop: null, pulled: 0, open: false, sown: false, grown: 0, told: 0, brought: 0 })),
 });
 
@@ -448,7 +449,11 @@ export function roll(game, rainbow) {
   const lucky = tune.luck * supply(game, 'soil') * (has(game, 'bloom') ? 2 : 1);
   const pick = Math.random();
   const chance = (rainbow ? 0.06 : 0.002) * lucky;
-  return pick < chance ? 2 : pick < chance + 0.015 * lucky ? 1 : 0;
+  if (pick < chance) return 2;
+  if (pick < chance + 0.015 * lucky) return 1;
+  if (!game.touched) return 0;
+  game.touched--;
+  return 1;
 }
 export const rollSize = () => 0.85 + Math.random() * 0.35;
 export const touch = (game, luck, raining, rainbow) => tune.luck * Math.sqrt(supply(game, 'soil')) * (has(game, 'bloom') ? 2 : 1) * (luck === 0 && raining ? 0.003 : luck === 1 && rainbow ? 0.007 : 0);

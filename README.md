@@ -32,6 +32,7 @@ A first-person browser game: inherit a ranch, grow and sell crops, open a stand,
 - `src/beast.js` draws an animal: one skin over bones, with real fur near by; `art/animals.py` models the seven, `art/beast.py` has the tools for it, `art/nest.py` makes the nest and eggs
 - `src/weather.js` has the wild weather, `MARKS` in `src/economy.js` what it does to prices
 - `src/progress.js` watches the farm and tells Patch's private analytics when a player reaches something new (`patch.track`), such as the first sale or the bill paid; add a line to `ONCE` or `COUNTED` for another. Off Patch it does nothing
+- `src/rules/presents.js` has grandpa's daily presents: whose turn it is, when the next one is due and what is in it. `src/account.js` asks Patch who is playing and keeps the last present in their Patch account, so that a new browser or a new farm brings no second one. `src/gifts.js` draws the parcel, the crate and the golden scarecrow, modeled in `art/gifts.py`; off Patch and in co-op they stay away
 - `src/pace.js` keeps the frame rate up; `art/lighter.py` makes the light versions of finished models, run it again after changing one it lists
 
 ## Playing together
@@ -55,6 +56,7 @@ Friends share a farm through Patch's rooms (`window.patch.rooms`). They see each
 - `node test/shops.mjs` checks shops, wishes, the bill and the balloon in the room without a browser, and `node test/coop-shops.mjs <folder>` plays them with two friends
 - `node test/back.mjs` checks in plain Node how a farm is stored, moved and taken home, and `node test/coop-back.mjs <folder>` plays closing the game, coming back and losing the connection
 - `node test/coop.mjs <folder>` plays two friends against `npx vite --port 5199`, with `test/rooms.js` standing in for Patch's rooms, and saves pictures
+- `node test/presents.mjs` checks the presents in plain Node, and `node test/gifts.mjs <folder>` plays them as a guest, signed in, past midnight, with a lost connection and in co-op, with `test/account.js` standing in for Patch's sign-in
 - With Patch's real rooms: `VITE_COOP=1 NODE_ENV=development npx vite build --mode development --outDir <folder>`, then `pch dev alhwyn/grandpas-ranch <folder>`, and open `?test=1` and `?test=2`
 
 ## Sounds
