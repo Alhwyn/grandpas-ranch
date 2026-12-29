@@ -1,7 +1,6 @@
 import { tie, tied } from './save.js';
 
 export const MOST = 4;
-export const OPEN = Boolean(import.meta.env.DEV || import.meta.env.VITE_COOP);
 const EVERY = 1 / 15;
 export const KEEP = 1440;
 export const CLOSED = ['room_not_found', 'room_needs_update'];
@@ -65,7 +64,7 @@ export class Together {
 
   constructor(on) { this.on = on; }
 
-  get able() { return OPEN && Boolean(window.patch?.has?.('rooms')); }
+  get able() { return Boolean(window.patch?.has?.('rooms')); }
   get others() { return this.room ? this.room.players.filter(({ id }) => id !== this.room.me.id) : []; }
 
   async launched() { return this.able ? (await window.patch.getLaunch())?.room ?? null : null; }

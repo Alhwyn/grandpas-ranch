@@ -4,7 +4,7 @@ const roomServer = () => {
   let outDir;
   return {
     name: 'room-server',
-    apply: () => Boolean(process.env.VITE_COOP),
+    apply: 'build',
     configResolved(config) { outDir = `${config.build.outDir}/server`; },
     async closeBundle() {
       await build({
