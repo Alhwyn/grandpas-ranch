@@ -29,7 +29,7 @@ const MORE = {
   animal_hatched: (g) => ({ animal: g.animals.at(-1) }),
 };
 
-const track = (name, props) => window.patch?.track?.(name, props);
+export const track = (name, props) => window.patch?.track?.(name, props);
 const read = (game) => ({
   time: game.time,
   once: Object.fromEntries(Object.entries(ONCE).map(([name, of]) => [name, Boolean(of(game))])),

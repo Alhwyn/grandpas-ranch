@@ -1,5 +1,6 @@
 export const TIPS = {
   letter: { name: 'Letters', note: 'There is a letter in the mailbox', text: 'Grandpa left you letters. The mailbox by the gate shows a flag when there is one to read.' },
+  gift: { name: 'Grandpa\'s presents', note: 'Grandpa left something by the mailbox', text: 'There is a small present by the mailbox every day for players who are signed in to Patch. Fruit seeds, coins and a golden touch take turns. If you miss a day, the next one waits for you.' },
   book: { name: 'The collection', text: 'Every kind of crop has its own page here. Each new stamp makes all you sell worth 1% more.' },
   cart: { name: 'The seed store', note: 'The seed store by the path is open', text: 'It has a few seeds each day and closes at night. Every morning brings others. The more you pick, the more slots open. Fruit plants bear many times before they are done.' },
   gold: { name: 'Golden crops and giants', note: 'A golden crop! It sells for much more', text: 'A golden crop sells for much more. Four of one kind in a square, all left until they are full grown, may join into a giant.' },

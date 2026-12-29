@@ -70,6 +70,11 @@ export function takePictures(renderer) {
   const friend = new Person(3);
   friend.animate(0, 0);
   all.friend = { model: friend, from: [0.25, 0.04, 1], near: 1.0, up: 0.5 };
+  all.gift = { model: group(sculpture(art['gift-parcel'])), from: [0.45, 0.5, 1], near: 2.6 };
+  const top = sculpture(art['gift-lid']);
+  top.position.set(0, 0.75, -0.43);
+  all.crate = { model: group(sculpture(art['gift-crate']), top), from: [0.45, 0.45, 1], near: 2.5 };
+  all.golden = { model: group(sculpture(art.scarecrow)), from: [0.2, 0.08, 1], near: 1.5, up: 0.55 };
   all.boots = { model: mesh(bootShape), from: [0.5, 0.35, 1] };
   all.reach = { model: mesh(can()), from: [1, 0.35, -0.2] };
   all.soil = { model: mesh(satchel), from: [0.4, 0.35, 1] };
