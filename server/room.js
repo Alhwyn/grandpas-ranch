@@ -1,63 +1,76 @@
-import { Farm, chunks, flat } from '../src/rules/farm.js';
+import { Farm, chunks, crates, flat, shared } from '../src/rules/farm.js';
+import { packPlaces } from '../src/rules/staff.js';
 
 const STEP = 100;
 const SYNC = 5000;
 const ROWS = 400;
-const farms = new Map();
+const live = new Map();
 
 function farmOf(room) {
-  const { farm } = room.memory;
-  if (!farm) return null;
-  if (farms.get(room.code)?.kept !== farm) farms.set(room.code, new Farm(farm));
-  return farms.get(room.code);
+  const { memory } = room;
+  if (!memory.farm) return null;
+  let one = live.get(room.code);
+  if (!one || one.turn !== memory.turn) live.set(room.code, one = { farm: new Farm(memory.farm) });
+  memory.farm = one.farm.kept;
+  memory.turn = one.turn = (memory.turn ?? 0) + 1;
+  return one.farm;
 }
 
 function show(room, farm, id) {
-  for (const rows of chunks(farm.rows())) room.send({ t: 'lay', rows }, { to: id });
-  room.send({ t: 'farm', game: farm.game, basket: farm.hand(id).basket.map(flat) }, { to: id });
+  const say = (message) => room.send(message, { to: id });
+  for (const rows of chunks(farm.rows())) say({ t: 'lay', rows });
+  for (const list of crates(farm.kept.stock)) say({ t: 'lay', crates: list });
+  say({ t: 'farm', game: shared(farm.game), basket: farm.hand(id).basket.map(flat), people: farm.staff.rows() });
 }
 
 function tell(room, farm, by, answer) {
   const news = farm.changes(Boolean(by));
   if (!news) return;
   const [first = [], ...rest] = chunks(news.rows);
+  const shelves = crates(farm.kept.stock, news.crates);
   for (const { id } of room.players) {
-    for (const rows of rest) room.send({ t: 'new', rows, by }, { to: id });
-    room.send({ t: 'new', rows: first, game: news.game, by, ...(id === by ? answer : answer?.sold ? { sold: answer.sold } : {}) }, { to: id });
+    const say = (message) => room.send({ t: 'new', by, ...message }, { to: id });
+    for (const rows of rest) say({ rows });
+    for (const list of shelves) say({ rows: [], crates: list });
+    say({ rows: first, game: news.game, people: news.people, events: news.events?.length ? news.events : undefined, ...(id === by ? answer : answer?.sold ? { sold: answer.sold } : {}) });
   }
 }
 
 function grow(room, farm, now) {
   const seconds = (now - room.memory.at) / 1000;
   if (seconds < 0) room.memory.at = now;
-  if (seconds * 1000 < STEP) return;
+  if (seconds * 1000 < STEP) return false;
   room.memory.at = now;
   farm.grow(seconds);
+  return true;
 }
 
 export default {
-  leave(room) { if (!room.players.length) farms.delete(room.code); },
+  leave(room) { if (!room.players.length) live.delete(room.code); },
 
   message(room, player, message) {
     const { memory } = room;
-    let farm = farmOf(room);
     if (message?.t === 'lay') {
-      if (farm || !Array.isArray(message.rows)) return;
-      const laid = memory.laid?.by === player.id ? memory.laid.rows : [];
-      memory.laid = { by: player.id, rows: [...laid, ...message.rows].slice(0, ROWS) };
+      if (memory.farm) return;
+      const laid = memory.laid?.by === player.id ? memory.laid : { rows: [], crates: [] };
+      const add = (name) => [...laid[name], ...(Array.isArray(message[name]) ? message[name] : [])].slice(0, ROWS);
+      memory.laid = { by: player.id, rows: add('rows'), crates: add('crates') };
       return;
     }
-    if (message?.t === 'open' && !farm) {
-      memory.farm = Farm.fresh(message.game, memory.laid?.by === player.id ? memory.laid.rows : [], message.basket, player.id);
+    if (message?.t === 'open' && !memory.farm) {
+      const { rows = [], crates: shelves = [] } = memory.laid?.by === player.id ? memory.laid : {};
+      memory.farm = Farm.fresh(message.game, rows, message.basket, player.id, shelves);
       memory.at = room.now();
       delete memory.laid;
-      farm = farmOf(room);
+      live.delete(room.code);
+      const farm = farmOf(room);
+      farm.changes();
       for (const { id } of room.players) show(room, farm, id);
       return;
     }
+    const farm = farmOf(room);
     if (!farm) return;
     if (message?.t === 'open' || message?.t === 'hello') { show(room, farm, player.id); return; }
-    grow(room, farm, room.now());
     tell(room, farm, player.id, farm.act(player.id, message ?? {}, room.now()));
   },
 
@@ -65,8 +78,10 @@ export default {
     const farm = farmOf(room);
     if (!farm) return;
     const now = room.now();
-    grow(room, farm, now);
-    tell(room, farm);
+    if (grow(room, farm, now)) {
+      tell(room, farm);
+      if (farm.staff.all.size) room.stream(packPlaces([...farm.staff.all.values()], now));
+    }
     if (now - (room.memory.synced ?? 0) < SYNC) return;
     room.memory.synced = now;
     for (const rows of chunks(farm.rows((plot) => plot.over < 1))) room.send({ t: 'new', rows });

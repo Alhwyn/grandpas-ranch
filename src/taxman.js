@@ -3,7 +3,7 @@ import { BILL, freed } from './economy.js';
 import { Person } from './ranch.js';
 import { sculpture } from './models.js';
 import { art } from './art.js';
-import { walk } from './people.js';
+import { walk } from './rules/people.js';
 
 const SEAT = 1.12;
 const money = (n) => `$${Math.floor(n).toLocaleString('en-US')}`;

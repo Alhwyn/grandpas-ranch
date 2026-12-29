@@ -2,7 +2,7 @@ import { FARMS, LANDS, FIELD, CLUMPS, clumpAt, plotX, plotZ, height } from './pl
 import { CROPS, favorOf } from './economy.js';
 import { Person, basketShape } from './ranch.js';
 import { join, mesh } from './models.js';
-import { walk, TASK, DEED } from './people.js';
+import { walk, TASK, DEED } from './rules/people.js';
 import { GROWING, RIPE } from './rules/beds.js';
 import { TALES, GIFT, said, taleLines } from './tales.js';
 

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BARN, height } from './place.js';
+import { BARN, barnAt, height } from './place.js';
 import { art } from './art.js';
 import { sculpture } from './models.js';
 
@@ -15,7 +15,7 @@ const COGS = [[-1.98, 4.45, 4.74, 0.8, 1], [-1.28, 4.86, 4.74, 0.62, -1.29]];
 const BLOCKS = [[0, 0, 4.4], [-2, 2.4, 2.4], [2, 2.4, 2.4], [0, 2.8, 2], [0, -2.5, 4], [-3.2, 5.4, 1.1], [5, 2, 1.9, 1, 1], [5, 0.2, 1.6, 1, 1],
   [6.4, -1.6, 3.4, 2], [5.2, 1.6, 2.2, 2], [7.8, 1.6, 2.2, 2], [-4.75, 2.2, 1.1, 2], [5.75, 4.4, 0.9, 2], [5.75, 5.6, 0.9, 2], [5.75, 6.7, 0.8, 2], [4.5, 6.3, 0.6, 2], [KETTLE.x, KETTLE.z, 1.15, 2]];
 
-export const fromBarn = (x, y, z, to = new THREE.Vector3()) => to.set(BARN.x + x * cos(TURN) + z * sin(TURN), height(BARN.x, BARN.z) + y, BARN.z - x * sin(TURN) + z * cos(TURN));
+export const fromBarn = (x, y, z, to = new THREE.Vector3()) => { const at = barnAt(x, z); return to.set(at.x, height(BARN.x, BARN.z) + y, at.z); };
 
 export class Barn extends THREE.Group {
   stage = 0;

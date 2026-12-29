@@ -8,6 +8,7 @@ const check = (what, ok, more = '') => { if (!ok) failed++; console.log(ok ? 'ok
 const open = ({ change = {}, basket = [], ripe = [], names = ['ann', 'ben'], code = 'TEST' } = {}) => {
   let time = 1e6;
   const sent = [];
+  const streams = [];
   const room = {
     code, memory: {}, players: names.map((id) => ({ id })), now: () => time,
     send(message, { to } = {}) {
@@ -15,6 +16,7 @@ const open = ({ change = {}, basket = [], ripe = [], names = ['ann', 'ben'], cod
       if (text.length > 16384) throw new Error('too big');
       sent.push({ to, ...JSON.parse(text) });
     },
+    stream(bytes) { if (bytes.byteLength > 1024) throw new Error('too big'); streams.push(bytes); },
   };
   const game = { ...newGame(), ...change };
   const beds = new Beds(game);
@@ -23,8 +25,8 @@ const open = ({ change = {}, basket = [], ripe = [], names = ['ann', 'ben'], cod
   say('ann', { t: 'lay', rows: beds.plots.flatMap((plot, i) => (plot.crop >= 0 ? [rowOf(plot, i)] : [])) });
   const first = say('ann', { t: 'open', game, basket });
   const wait = (seconds) => { sent.length = 0; for (let t = 0; t < seconds * 30; t++) { time += 1000 / 30; server.tick(room); } return [...sent]; };
-  const restart = () => { room.memory = JSON.parse(JSON.stringify(room.memory)); };
-  return { room, say, wait, restart, first, get farm() { return room.memory.farm; } };
+  const restart = () => { room.memory = { ...JSON.parse(JSON.stringify(room.memory)), turn: -1 }; };
+  return { room, streams, say, wait, restart, first, get farm() { return room.memory.farm; } };
 };
 const got = (sent, id) => sent.filter(({ to, got }) => to === id && got).flatMap((m) => m.got);
 const [a, b, c] = BEDS;
@@ -63,7 +65,7 @@ const [a, b, c] = BEDS;
   check('no money, no bed', farm.game.beds === 4);
   room.players.push({ id: 'cy' });
   const late = say('cy', { t: 'hello' });
-  check('who comes late gets the farm as it is', late.every(({ to }) => to === 'cy') && late.at(-1).game.beds === 4 && late.filter(({ t }) => t === 'lay').flatMap(({ rows }) => rows).length === farm.plots.filter(({ crop }) => crop >= 0).length);
+  check('who comes late gets the farm as it is', late.every(({ to }) => to === 'cy') && late.at(-1).game.beds === 4 && late.filter(({ t }) => t === 'lay').flatMap(({ rows = [] }) => rows).length === farm.plots.filter(({ crop }) => crop >= 0).length);
   check('nobody can open it again', (say('ben', { t: 'open', game: newGame(), basket: [] }), room.memory.farm.game.beds === 4));
   for (const odd of [null, {}, { t: 'pick' }, { t: 'pick', at: 'x' }, { t: 'pick', at: [-1, 1e9, 'a', null, 1.5] }, { t: 'plant', at: [a], seed: 'x' }, { t: 'dig', at: [] }, { t: 'lay' }, { t: 'constructor' }]) say('ben', odd);
   check('odd messages do no harm', room.memory.farm.game.beds === 4);
@@ -93,13 +95,14 @@ const [a, b, c] = BEDS;
   const names = ['ann', 'ben', 'cy', 'di'];
   const { say, wait, farm, room } = open({ change: { beds: 16, fields: 6, earned: 1e6, money: 1e6, jobs: { keeper: 2, waterer: 3, picker: 3 } }, ripe: all, names, code: 'BIG' });
   let bag = 0;
+  const helped = (sent) => sent.filter(({ to }) => to === 'ann').flatMap(({ events = [] }) => events).filter(([what]) => what === 'took').length;
   for (let k = 0; k < 400; k++) {
     const id = names[k % 4];
     const list = Array.from({ length: 6 }, () => Math.floor(Math.random() * 96));
     bag += got(say(id, { t: 'pick', at: list }), id).length;
     say(names[(k + 1) % 4], { t: 'plant', at: list, seed: 0 });
     if (k % 9 === 0) say(id, { t: 'sell' });
-    if (k % 20 === 0) wait(3);
+    if (k % 20 === 0) bag += helped(wait(3));
   }
   check('four players: every crop is picked once', farm.game.picked === bag, `${bag} crops`);
   const start = performance.now();

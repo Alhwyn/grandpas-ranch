@@ -9,9 +9,12 @@
   const keep = (rooms) => localStorage.setItem('rooms', JSON.stringify(rooms));
 
   const TICK = 1000 / 30;
+  let ticking = 0;
+  let line = null;
   async function serve(code) {
     const { default: server } = await import('/server/room.js');
-    const line = new BroadcastChannel(`server-${code}`);
+    line?.close();
+    line = new BroadcastChannel(`server-${code}`);
     const room = {
       code,
       memory: {},
@@ -24,12 +27,19 @@
         line.postMessage({ to, text });
       },
     };
+    const walks = new BroadcastChannel(`room-${code}`);
+    room.stream = (bytes) => {
+      if (bytes.byteLength > 1024) throw wrong('too_big');
+      window.widest = Math.max(window.widest ?? 0, bytes.byteLength);
+      walks.postMessage({ type: 'stream', from: null, body: bytes.slice().buffer });
+    };
     window.served = room;
     line.onmessage = ({ data }) => {
       room.memory = JSON.parse(JSON.stringify(room.memory));
       if (data.gone) server.leave?.(room, { id: data.from }); else server.message(room, { id: data.from, name: data.from }, JSON.parse(data.text));
     };
-    setInterval(() => server.tick(room), TICK);
+    clearInterval(ticking);
+    ticking = setInterval(() => server.tick(room), TICK);
   }
 
   class Room {

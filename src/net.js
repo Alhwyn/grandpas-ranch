@@ -89,8 +89,9 @@ export class Together {
     this.room = room;
     const mine = (then) => (...all) => { if (this.room === room) then(...all); };
     room.on('stream', mine((bytes, from) => {
+      if (!from) { this.on.walked(bytes); return; }
       const state = unpack(bytes);
-      if (state && from) this.on.moved(from, state);
+      if (state) this.on.moved(from, state);
     }));
     room.on('message', mine((message, from) => { if (!from) this.on.heard(message); }));
     room.on('join', mine((player) => { this.on.joined(player); this.on.change(); }));

@@ -8,9 +8,9 @@ const QUIET = 4000;
 const LOST = 20000;
 const CLOTHES = [6, 11, 22, 3, 30, 15, 41, 8];
 const POSE = { water: 'waterer', plant: 'planter', pick: 'picker' };
-const since = (a, b) => ((b - a + 98304) % 65536) - 32768;
-const mix = (a, b, f) => a + (b - a) * f;
-const around = (a, b, f) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * f;
+export const since = (a, b) => ((b - a + 98304) % 65536) - 32768;
+export const mix = (a, b, f) => a + (b - a) * f;
+export const around = (a, b, f) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * f;
 
 export const clothesOf = (id) => CLOTHES[[...id].reduce((sum, letter) => (sum * 31 + letter.codePointAt(0)) >>> 0, 7) % CLOTHES.length];
 

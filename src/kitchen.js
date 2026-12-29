@@ -3,18 +3,18 @@ import { STAND } from './place.js';
 import { art } from './art.js';
 import { sculpture } from './models.js';
 import { figure, dressed } from './ranch.js';
+import { COOK, ROOMY, bestDish } from './rules/stove.js';
 import { BELT, KETTLE, fromBarn } from './barn.js';
-import { DISHES, POT, brew, fill, has, worth } from './economy.js';
+import { POT, brew, has } from './economy.js';
 
+const LATE = 2;
 const { PI, sin, cos, min, max, hypot, atan2 } = Math;
-const COOK = 15;
 const HOP = 0.8;
 const BELT_SPEED = 0.75;
 const FAST = 11;
 const SIZE = 1.3;
 const TABLE = { x: 0, z: 1.85 };
 const PLACES = [...Array.from({ length: 6 }, (_, i) => [cos(i * PI / 3 + 0.5) * 0.47, 0.80, sin(i * PI / 3 + 0.5) * 0.47]), [-0.15, 1.13, 0.02], [0.15, 1.13, -0.02]];
-export const ROOMY = PLACES.length;
 const at = new THREE.Vector3();
 
 export const dishModel = ({ id, tint }) => {
@@ -30,6 +30,8 @@ export class Kitchen {
   moving = [];
   #time = 0;
   #shown = [];
+  shared = false;
+  #waiting = 0;
 
   constructor(scene, game, stand, on) {
     Object.assign(this, { scene, game, on });
@@ -59,22 +61,11 @@ export class Kitchen {
     this.game.pot.push(brew(this.game, id, items));
   }
 
-  best(stock) {
-    const spare = stock.flatMap((list) => { const sorted = [...list].sort((a, b) => worth(b) - worth(a)); return sorted.slice(0, max(list.filter((item) => item.luck).length, list.length - 5)); });
-    let top = null;
-    for (const { id } of DISHES) {
-      if (!this.game.cooked[id]) continue;
-      const items = fill(id, spare);
-      if (!items) continue;
-      const { pays } = brew(this.game, id, items);
-      if (!top || pays > top.pays) top = { id, items, pays };
-    }
-    return top;
-  }
+  best(stock) { return bestDish(this.game, stock); }
 
   clear() {
     for (const { model } of this.moving) this.scene.remove(model);
-    this.moving.length = 0;
+    this.moving.length = this.#waiting = 0;
     this.cooking = 0;
     this.drone.carries = null;
     this.drone.position.copy(this.home);
@@ -82,7 +73,8 @@ export class Kitchen {
   }
 
   draw() {
-    this.game.dishes.slice(0, ROOMY).forEach((dish, i) => {
+    const ready = this.game.dishes.slice(0, max(0, min(ROOMY, this.game.dishes.length - this.#waiting)));
+    ready.forEach((dish, i) => {
       if (this.#shown[i]?.dish === dish) return;
       if (this.#shown[i]) this.table.remove(this.#shown[i]);
       const model = dishModel(dish);
@@ -92,7 +84,7 @@ export class Kitchen {
       this.table.add(model);
       this.#shown[i] = model;
     });
-    for (const extra of this.#shown.splice(Math.min(ROOMY, this.game.dishes.length))) this.table.remove(extra);
+    for (const extra of this.#shown.splice(ready.length)) this.table.remove(extra);
   }
 
   update(dt) {
@@ -113,13 +105,10 @@ export class Kitchen {
     if (waiting > 0 && this.moving.length < 4) {
       this.cooking += dt;
       if (Math.random() < dt * 5) this.on.steam(this.pot);
-      if (this.cooking > COOK) {
+      if (this.cooking > COOK && !this.shared) {
         this.cooking = 0;
         const dish = pot[this.moving.length];
-        const model = dishModel(dish);
-        model.rotation.y = this.#facing + PI / 2;
-        this.scene.add(model);
-        this.moving.push({ dish, model, time: 0, z: 5.0 });
+        this.serveUp(dish);
         this.game.cooked[dish.id] = (this.game.cooked[dish.id] ?? 0) + 1;
         this.on.done(dish);
       }
@@ -143,13 +132,29 @@ export class Kitchen {
     this.#fly(dt);
   }
 
+  serveUp(dish) {
+    const model = dishModel(dish);
+    model.rotation.y = this.#facing + PI / 2;
+    this.scene.add(model);
+    this.moving.push({ dish, model, time: 0, z: 5.0 });
+  }
+  landed() {
+    if (this.#waiting < this.moving.length) this.#waiting++;
+    for (; this.#waiting > LATE; this.#waiting--) {
+      const first = this.moving.shift();
+      this.scene.remove(first.model);
+      if (this.drone.carries === first) this.drone.carries = null;
+    }
+    this.draw();
+  }
+
   #facing = atan2(fromBarn(0, 0, 1).x - fromBarn(0, 0, 0).x, fromBarn(0, 0, 1).z - fromBarn(0, 0, 0).z);
   #turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.#facing);
 
   #fly(dt) {
     const { drone, moving } = this;
     const first = moving[0];
-    const ready = first && !drone.carries && first.time > HOP && first.z > BELT.to - 0.3 && this.game.dishes.length < ROOMY;
+    const ready = first && !drone.carries && first.time > HOP && first.z > BELT.to - 0.3 && (this.shared || this.game.dishes.length < ROOMY);
     let goal = this.home;
     let low = 0;
     if (drone.carries) {
@@ -180,8 +185,11 @@ export class Kitchen {
         this.scene.remove(model);
         drone.carries = null;
         moving.shift();
-        this.game.pot.shift();
-        this.game.dishes.push(dish);
+        if (this.shared) this.#waiting = max(0, this.#waiting - 1);
+        else {
+          this.game.pot.shift();
+          this.game.dishes.push(dish);
+        }
         this.draw();
         this.on.landed(dish);
       }

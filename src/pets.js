@@ -4,7 +4,7 @@ import { ANIMALS, CROPS, HATCH, isFruit } from './economy.js';
 import { art } from './art.js';
 import { sculpture, mesh, part, join, ball, cylinder } from './models.js';
 import { Beast } from './beast.js';
-import { walk } from './people.js';
+import { walk } from './rules/people.js';
 import { GROWING, RIPE } from './rules/beds.js';
 
 const { PI, sin, cos, abs, min, max, hypot, random } = Math;

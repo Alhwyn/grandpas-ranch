@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { pathDistance, HOUSE, STAND, TRUCK, MAILBOX, HILL, TREE, NEST, CART, FIELDS, FARMS, LANDS, CLUMPS, clumpAt, plotX, plotY, plotZ, height } from './place.js';
 import { Neighbors } from './neighbors.js';
 import { TIPS } from './tips.js';
-import { owns, sendHome, owned, usable, HAND, packOf, stow, tidy, stockUp, isNight, untilTurn, dayOf, shelfSlots, SHELF_AT, room, hired, SUPPLIES, CROPS, BASIC, RARITY, isFruit, bears, choices, JOBS, PARTS, ROBOTS, FOLK, SHOPS, DISHES, TODAY, STAND as MARKUP, fill, brew, nextToday, ANIMALS, EGGS, count, stamps, has, turnedUp, bedPrice, BEDS, STAND_PRICE, VALLEY, LUCK, RUN, newGame, supply, WORK, TOOLS, skill, span, width, alone, crew as hasCrew, ready, pace, freed, BILL, WAKES, progress, carryOver, offers, advise, buy, worth, short, times, special, look as looks, MARKS, RARE_MARKS } from './economy.js';
+import { owns, sendHome, owned, usable, HAND, packOf, stow, tidy, stockUp, isNight, untilTurn, dayOf, shelfSlots, SHELF_AT, room, hired, SUPPLIES, CROPS, BASIC, RARITY, isFruit, bears, choices, JOBS, PARTS, ROBOTS, FOLK, SHOPS, DISHES, TODAY, STAND as MARKUP, fill, brew, nextToday, ANIMALS, EGGS, count, stamps, has, turnedUp, bedPrice, BEDS, STAND_PRICE, VALLEY, LUCK, RUN, newGame, supply, WORK, TOOLS, skill, span, width, ROOM, alone, crew as hasCrew, ready, pace, freed, BILL, WAKES, progress, carryOver, offers, advise, buy, worth, short, times, special, look as looks, MARKS, RARE_MARKS } from './economy.js';
 import { DEMAND, RECEIPT, HOME, due, started as called } from './bill.js';
 import { Story } from './intro.js';
 import { Tree, glow, lastSeed } from './tree.js';
@@ -15,13 +15,16 @@ import { LETTERS, SKY, mail, goal, learning, chapter } from './story.js';
 import { WORDS, TALES, taleLines } from './tales.js';
 import { Garden } from './garden.js';
 import { EMPTY, GROWING, RIPE } from './rules/beds.js';
-import { Visitors, Crew, Crowd, nameOf } from './people.js';
+import { Visitors, Crew, nameOf } from './rules/people.js';
+import { Crowd, bodiesIn } from './people.js';
+import { Cast } from './cast.js';
 import { Folk, CHAT, BEEPS } from './folk.js';
 import { Busy } from './busy.js';
 import { SeedCart, SHOWN } from './cart.js';
 import { Sprinklers, Tractor } from './machines.js';
 import { Weather } from './weather.js';
-import { Robot, Robots } from './robot.js';
+import { Robot } from './robot.js';
+import { Robots } from './rules/robots.js';
 import { fromBarn, KETTLE } from './barn.js';
 import { Pets, petName } from './pets.js';
 import { fur } from './beast.js';
@@ -58,7 +61,6 @@ import letterPicture from './gui/letter.webp';
 const DOOR = fromBarn(0, 0, 6.6);
 const POT = fromBarn(KETTLE.x, 0, KETTLE.z);
 const REACH = 4.6;
-const ROOM = 60;
 
 const $ = (selector) => document.querySelector(selector);
 const canvas = $('#view');
@@ -348,19 +350,37 @@ const together = new Together({
   joined({ name }) { toast(`${name} came to the farm`, 'friend'); },
   left({ name }) { toast(`${name} went home`, 'friend'); },
   moved: (id, state) => friends.moved(id, state),
+  walked: (bytes) => cast.moved(bytes),
   closed(why) {
     if (why !== 'left') toast('You lost touch with your friends', 'bad');
     goHome();
   },
   change() { friends.sync(together.others); showParty(); },
 });
-const farm = new Shared(game, garden, () => together.room, {
+const bodies = bodiesIn(scene);
+const cast = new Cast(bodies, game, garden, {
+  want,
+  hello: (person) => noise.say('hello', person),
+  starts: (one) => team.on.starts(one),
+  ends: (one) => team.on.ends(one),
+  pouring: (i, one) => team.on.pouring(i, one),
+  watered: drip,
+  bloom: (person) => folk.adopt(person, 'bloom'),
+  left(one) { want(one, null); hush(one); },
+});
+const farm = new Shared(game, garden, stock, cast, () => together.room, {
   started: startSharing,
   ready(items, first) {
     for (const item of arriving) item.sold = true;
     prize = null;
     basket.splice(0, basket.length, ...items);
-    if (first) settle(); else drawLoad();
+    if (first) settle();
+    else {
+      showStand();
+      world.barn.show(game.barn);
+      kitchen.draw();
+      drawLoad();
+    }
     showParty();
   },
   woke() { sprout = 0; },
@@ -374,6 +394,16 @@ const farm = new Shared(game, garden, () => together.room, {
     if (near({ x: plotX(i), z: plotZ(i) }, 14) && sound.free()) sound.pick(CROPS[plot.crop].id === 'carrot', plot.over);
   },
   get grew() { return grew; },
+  stock: drawStock,
+  table() { kitchen.draw(); },
+  served(id, price, many, lucky, fond) { const person = cast.body(id); if (person) thanked(person, price, many, lucky, fond); },
+  took(id, i, crop, size, lucky) { const one = cast.body(id); if (one) carried(one, i, { crop, size, luck: lucky }); },
+  unload(id) { const one = cast.body(id); if (!one) return; one.reach = 1; noise.work('unload', one); },
+  crowd() { learn('crowd'); sound.till(); },
+  cooked(id, tint) { kitchen.serveUp({ id, tint }); kitchen.on.done({ id }); },
+  landed() { kitchen.landed(); },
+  stocked,
+  brewed,
 });
 let mine = null;
 function shareFarm() {
@@ -383,17 +413,21 @@ function shareFarm() {
 }
 function startSharing() {
   if (together.guest) mine = structuredClone({ game, seen, basket: [...basket, ...arriving, ...(prize ? [prize.item] : [])], stock, plots: garden.save(), at: Date.now(), place: { x: player.position.x, z: player.position.z, yaw: player.yaw } });
-  if (together.guest) stock.forEach((list) => { list.length = 0; });
   shot = task = null;
   pouch.length = 0;
   hearOut(null);
   for (const group of [visitors, team, robots, folk, neighbors, pets, crowd, kitchen]) group.clear();
+  kitchen.shared = true;
+  stocking = 0;
   garden.clumps = [];
   weather.set('sun', Infinity);
 }
 function goHome() {
   if (!farm.on) return;
   farm.close();
+  folk.clear();
+  kitchen.clear();
+  kitchen.shared = false;
   weather.set('sun', 100);
   if (mine) {
     for (const item of arriving) item.sold = true;
@@ -431,12 +465,12 @@ function settle() {
   cart.draw();
   showStand();
   drawLoad();
+  folk.sync(true);
+  kitchen.draw();
   if (farm.on) return;
   team.sync(true);
   robots.sync(true);
-  folk.sync(true);
   pets.sync();
-  kitchen.draw();
 }
 function showParty() {
   const { able, room, busy, guest, others } = together;
@@ -476,6 +510,7 @@ function follows(dt, now) {
   const doing = playing && task && task.kind in { water: 1, plant: 1, pick: 1 } ? task.kind : null;
   together.send(dt, { x, y, z, yaw: player.yaw, speed: playing ? Math.hypot(player.velocity.x, player.velocity.z) : 0, doing, done: doing ? task.time / task.span : 0, away: !playing }, now);
   friends.update(dt);
+  if (farm.on) cast.update(dt);
   farm.update(dt, pace(game));
 }
 
@@ -519,7 +554,8 @@ function chatter(dt) {
   for (const person of [...speeches]) if ((person.wordsLeft -= dt) < 0) hush(person);
   chatWait -= dt;
   if (chatWait > 0 || speeches.size || flight || shot) return;
-  const all = [...team.workers.map((w) => [w, CHAT[w.job]]), ...robots.all.map((r) => [r, BEEPS[r.sleek]])];
+  const [people, tins] = farm.on ? [cast.workers, cast.robots] : [team.workers, robots.all];
+  const all = [...people.map((w) => [w, CHAT[w.job]]), ...tins.map((r) => [r, BEEPS[r.sleek]])];
   const [person, lines] = all.find(([p]) => p !== chatter.last && Math.hypot(p.position.x - player.position.x, p.position.z - player.position.z) < 3.6) ?? [];
   if (!person) { chatWait = 0.6; return; }
   chatter.last = person;
@@ -535,7 +571,17 @@ const noise = new Busy(sound);
 Person.eye = player.position;
 Person.stepped = (person) => noise.work('step', person);
 
-const visitors = new Visitors(scene, game, stock, {
+function thanked(person, price, many, lucky, fond) {
+  spot.copy(person.position).setY(person.position.y + 1.1);
+  const from = spot.clone();
+  const till = new THREE.Vector3(STAND.x + 0.4, 1.3, STAND.z - 2.3);
+  for (let i = 0; i < Math.min(5, many + 1); i++) pickups.add(COIN, from, till, { delay: i * 0.06, arrive: i ? undefined : near(STAND, 24, () => sound.till()) });
+  float(`${fond ? '\u2665 ' : ''}+$${short(price)}`, from.setY(from.y + 1.1), lucky ? 'gold' : fond ? 'fond' : '');
+  noise.say('thanks', person, true);
+  pets.sold();
+  if (lucky) bits.burst(person.position.x, 2, person.position.z, 14, { color: colors.gold, size: 0.05, speed: 4, lift: 1.4, float: 0.5 });
+}
+const visitors = new Visitors(bodies, game, stock, {
   want,
   hello: (person) => noise.say('hello', person),
   served({ person, items: sold, price, lucky, fond, dish }) {
@@ -544,17 +590,9 @@ const visitors = new Visitors(scene, game, stock, {
     if (dish) kitchen.draw();
     game.visits += sold.length;
     drawStock();
-    spot.copy(person.position).setY(person.position.y + 1.1);
-    const from = spot.clone();
-    const till = new THREE.Vector3(STAND.x + 0.4, 1.3, STAND.z - 2.3);
-    for (let i = 0; i < Math.min(5, sold.length + 1); i++) pickups.add(COIN, from, till, { delay: i * 0.06, arrive: i ? undefined : near(STAND, 24, () => sound.till()) });
-    float(`${fond ? '\u2665 ' : ''}+$${short(price)}`, from.setY(from.y + 1.1), lucky ? 'gold' : fond ? 'fond' : '');
-    noise.say('thanks', person, true);
-    pets.sold();
-    if (lucky) bits.burst(person.position.x, 2, person.position.z, 14, { color: colors.gold, size: 0.05, speed: 4, lift: 1.4, float: 0.5 });
+    thanked(person, price, sold.length, lucky, fond);
   },
-  invited(from, friend) {
-  },
+  invited() {},
 });
 
 function near(place, reach, then) {
@@ -562,7 +600,15 @@ function near(place, reach, then) {
   return then ? (is ? then : undefined) : is;
 }
 
-const team = new Crew(scene, game, garden, {
+function drip(i) { bits.burst(plotX(i), plotY(i) + 0.7, plotZ(i), 5, { color: colors.water, size: 0.03, speed: 2, lift: 0.6, spread: 0.6 }); }
+function carried(w, i, item) {
+  if (w.job && (item.luck || item.giant)) noise.say('happy', w);
+  if (!near(w.position, 26)) return;
+  spot.set(plotX(i), plotY(i) + 0.4, plotZ(i));
+  pickups.add(item.crop, spot, w.position.clone().setY(w.position.y + 0.75), { size: 0.8 * item.size, high: 0.7 });
+  bits.burst(plotX(i), plotY(i) + 0.2, plotZ(i), 5, { color: colors.soil, size: 0.045, speed: 2.8, lift: 1.3 });
+}
+const team = new Crew(bodies, game, garden, {
   serve: (person) => visitors.serve(person),
   buyers: () => visitors.ready,
   joined(w) { noise.say('happy', w, true); },
@@ -576,7 +622,7 @@ const team = new Crew(scene, game, garden, {
   },
   water(i) {
     garden.water(i);
-    bits.burst(plotX(i), plotY(i) + 0.7, plotZ(i), 5, { color: colors.water, size: 0.03, speed: 2, lift: 0.6, spread: 0.6 });
+    drip(i);
   },
   pouring(i, w) {
     const plot = garden.plots[i];
@@ -586,11 +632,7 @@ const team = new Crew(scene, game, garden, {
   pick(i, w) {
     const item = gather(i);
     w.load.push(item);
-    if (w.job && (item.luck || item.giant)) noise.say('happy', w);
-    if (!near(w.position, 26)) return;
-    spot.set(plotX(i), plotY(i) + 0.4, plotZ(i));
-    pickups.add(item.crop, spot, w.position.clone().setY(w.position.y + 0.75), { size: 0.8 * item.size, high: 0.7 });
-    bits.burst(plotX(i), plotY(i) + 0.2, plotZ(i), 5, { color: colors.soil, size: 0.045, speed: 2.8, lift: 1.3 });
+    carried(w, i, item);
   },
   plant(i) {
     garden.resow(i);
@@ -605,7 +647,7 @@ const team = new Crew(scene, game, garden, {
     drawStock();
   },
 });
-const robots = new Robots(scene, game, garden, team.on);
+const robots = new Robots(bodies, game, garden, team.on);
 const neighbors = new Neighbors(scene, game, garden, {
   ...team.on,
   speak(person, text) { hearOut(null); tell(person.name, text); noise.say('hello', person, true); },
@@ -690,7 +732,7 @@ const folk = new Folk(scene, game, {
   speak,
   came() { learn('folk'); },
   rang() { sound.bell(); },
-  tend(person, dt, home) { person.rest -= dt; if (person.cheer) person.animate(dt, 0); else team.tend(person, dt, home); },
+  tend(person, dt, home) { if (farm.on) return; person.rest -= dt; if (person.cheer) person.animate(dt, 0); else team.tend(person, dt, home); },
 });
 const kitchen = new Kitchen(scene, game, world.stand, {
   steam: ({ x, y, z }) => puffs.burst(x, y, z, 1, { color: colors.smoke, size: 0.26, speed: 0.8, lift: 2.2, float: 1.02, span: 1.8, spread: 0.5 }),
@@ -700,7 +742,7 @@ const kitchen = new Kitchen(scene, game, world.stand, {
     learn('dish');
     near(POT, 16, () => sound.till());
     puffs.burst(POT.x, POT.y + 1.6, POT.z, 5, { color: colors.smoke, size: 0.4, speed: 2, lift: 1.4, float: 0.95, span: 1 });
-    if (game.today === dish.id && ++game.fancy >= 3) nextToday(game);
+    if (!farm.on && game.today === dish.id && ++game.fancy >= 3) nextToday(game);
   },
   landed: () => near(STAND, 14, () => sound.plop()),
 });
@@ -716,6 +758,21 @@ function cook(id, items = fill(id, pantry())) {
   drawLoad();
   drawStock();
   return true;
+}
+function handed(items) {
+  const left = CROPS.map((_, k) => items.filter(({ crop }) => crop === k).length);
+  const gone = basket.filter(({ crop }) => --left[crop] < 0);
+  for (const item of arriving) item.sold = true;
+  prize = null;
+  basket.splice(0, basket.length, ...items);
+  drawLoad();
+  return gone;
+}
+function brewed(done, items) {
+  if (!done) { sound.no(); return; }
+  for (const item of handed(items)) pickups.add(item.crop, eye, POT.clone().setY(POT.y + 1.45), { size: item.size });
+  sound.plop();
+  if (shop.open) { fillShop(); shop.refocus(); }
 }
 let cookWait = 0;
 function cooking(dt) {
@@ -895,7 +952,7 @@ function look() {
   if (friend) {
     const { name, price } = FOLK.find((one) => one.id === friend.who);
     const short_ = name.split(',')[0];
-    return folk.hired(friend) ? { kind: 'chat', index: friend, text: `${KEY()}: talk to ${short_}` } : { kind: 'chat', index: friend, text: game.money >= price ? `${KEY()}: hire ${short_} for $${number(price)}` : `${short_} will work for you for $${number(price)}` };
+    return folk.hired(friend) || farm.on ? { kind: 'chat', index: friend, text: `${KEY()}: talk to ${short_}` } : { kind: 'chat', index: friend, text: game.money >= price ? `${KEY()}: hire ${short_} for $${number(price)}` : `${short_} will work for you for $${number(price)}` };
   }
   const there = atPlace(x, z);
   if (there && there.kind !== 'none') return there;
@@ -908,9 +965,10 @@ function look() {
 
 const RESTS = [[STAND, 4.6], [CART, 3.6], [DOOR, 4.2], [MAILBOX, 2.6], [HILL, 6.5]];
 function atPlace(x, z) {
-  if (farm.on && RESTS.some(([place, reach]) => Math.hypot(x - place.x, z - place.z) < reach)) return { kind: 'none', text: 'Closed while you farm together' };
+  const atPot = kitchen.open && Math.hypot(x - POT.x, z - POT.z) < 3.3;
+  if (farm.on && !atPot && RESTS.some(([place, reach]) => !(place === STAND && game.stand) && Math.hypot(x - place.x, z - place.z) < reach)) return { kind: 'none', text: 'Closed while you farm together' };
   if (turnedUp(game, 'animals') && Math.hypot(x - NEST.x, z - NEST.z) < 2.6) return game.nest ? { kind: 'none', text: 'Something is moving in there' } : game.animals.length < ANIMALS.length ? { kind: 'nest', text: `${KEY()}: find an egg for the nest` } : null;
-  if (kitchen.open && Math.hypot(x - POT.x, z - POT.z) < 3.3) return { kind: 'kitchen', text: `${KEY()}: cook something` };
+  if (atPot) return { kind: 'kitchen', text: `${KEY()}: cook something` };
   if (Math.hypot(x - DOOR.x, z - DOOR.z) < 4.2) {
     if (game.barn) return { kind: 'workshop', text: `${KEY()}: look around the ${game.barn > 1 ? 'factory' : 'workshop'}` };
     if (turnedUp(game, 'machines')) return { kind: 'workshop', text: `${KEY()}: see what the barn could be` };
@@ -918,7 +976,8 @@ function atPlace(x, z) {
   if (cart.open && Math.hypot(x - CART.x, z - CART.z) < 3.6) return { kind: 'cart', text: isNight(game) ? `${KEY()}: the seed store is closed until morning` : `${KEY()}: look through the seed store` };
   if (Math.hypot(x - STAND.x, z - STAND.z) < 4.6) {
     if (!game.stand) return { kind: 'fix', text: game.money >= STAND_PRICE ? `${HOLD()}: fix the stand for $${STAND_PRICE}` : `Fixing the stand takes $${STAND_PRICE}` };
-    if (visitors.waiting) return { kind: 'serve', text: `${HOLD()}: serve ${nameOf(visitors.waiting.number)}` };
+    const buyer = farm.on ? cast.waiting?.body : visitors.waiting;
+    if (buyer) return { kind: 'serve', text: `${HOLD()}: serve ${nameOf(buyer.number)}` };
     if (stock.every((list) => !list.length)) return { kind: 'none', text: 'The crates are empty. Bring something you picked.' };
     return { kind: 'none', text: '' };
   }
@@ -1098,7 +1157,7 @@ function sow(i) {
 }
 
 function chat(friend) {
-  if (folk.hired(friend) || game.money < FOLK.find((one) => one.id === friend.who).price) folk.talk(friend); else shopFor(friend.id);
+  if (farm.on || folk.hired(friend) || game.money < FOLK.find((one) => one.id === friend.who).price) folk.talk(friend); else shopFor(friend.id);
 }
 
 function ride(pet) {
@@ -1453,23 +1512,43 @@ function crowds(dt) {
   sound.till();
 }
 
-function fillStand() {
-  if (farm.on || !game.stand || !near(STAND, 4.6)) return;
+let stocking = 0;
+function stocked(items) {
+  stocking = 0;
+  const moved = handed(items);
+  if (!moved.length) return;
+  toCrates(moved);
+  seen.stocked += moved.length;
+  sound.pick(false, 1);
+}
+function toCrates(moved) {
+  world.stand.updateMatrixWorld();
+  moved.slice(0, 16).forEach((item, k) => {
+    const [x, y, z] = CRATES[item.crop];
+    pickups.add(item.crop, eye, new THREE.Vector3(x, y + 0.2, z).applyMatrix4(world.stand.matrixWorld), { delay: (k + 1) * 0.03 });
+  });
+}
+function fillStand(dt) {
+  if (!game.stand || !near(STAND, 4.6)) return;
+  if (farm.on) {
+    stocking -= dt;
+    if (stocking > 0 || arriving.length || prize || !basket.some((item) => stock[item.crop].length < ROOM)) return;
+    stocking = 1.5;
+    farm.ask('stock');
+    return;
+  }
   grant();
   if (!basket.length) return;
   const kept = [];
-  let moved = 0;
-  world.stand.updateMatrixWorld();
+  const moved = [];
   for (const item of basket) {
     if (stock[item.crop].length >= ROOM) { kept.push(item); continue; }
     stock[item.crop].push(item);
-    if (moved++ < 16) {
-      const [x, y, z] = CRATES[item.crop];
-      pickups.add(item.crop, eye, new THREE.Vector3(x, y + 0.2, z).applyMatrix4(world.stand.matrixWorld), { delay: moved * 0.03 });
-    }
+    moved.push(item);
   }
-  if (!moved) return;
-  seen.stocked += moved;
+  if (!moved.length) return;
+  toCrates(moved);
+  seen.stocked += moved.length;
   basket.length = 0;
   basket.push(...kept);
   sound.pick(false, 1);
@@ -1478,6 +1557,13 @@ function fillStand() {
 }
 
 function serve() {
+  if (farm.on) {
+    if (!cast.waiting) return;
+    farm.ask('serve', [], { who: cast.waiting.id });
+    gesture = 1;
+    wait = 0.3;
+    return;
+  }
   if (visitors.serve()) { gesture = 1; wait = 0.15; }
 }
 
@@ -2139,7 +2225,7 @@ const tabOf = (offer) => (['seeds', 'more'].includes(offer.page) ? 'cart' : offe
 let page = 'tools';
 function openShop(to) {
   if (!playing || flight || !turnedUp(game, 'tools')) return;
-  if (farm.on) { toast('The shop is closed while you farm together'); return; }
+  if (farm.on && to !== 'kitchen') { toast('The shop is closed while you farm together'); return; }
   stop();
   const tip = nextBuy();
   to ??= tip && tabOf(tip) !== 'cart' ? tabOf(tip) : page === 'cart' ? 'tools' : page;
@@ -2151,12 +2237,13 @@ function openShop(to) {
   shop.focus(card >= 0 ? card : page === 'cart' ? 1 : pages().indexOf(page) + 2);
 }
 function nextBuy() {
+  if (farm.on) return null;
   const { buy: id } = goal(game, seen, input.device);
   return id ? offers(game).find((o) => o.id === id) : advise(game);
 }
 
 const PAGES = { tools: ['Tools', 'Better tools for your own hands. The last of each line works by itself.'], cart: ['Seed store', ''], machines: ['Barn', 'Machines and robots, for when your hands are full.'], help: ['Help', 'People who would love to work here. They stay for good.'], animals: ['Animals', 'Eggs for the nest by the barn. Every one hatches into someone new.'], ranch: ['Ranch', 'More room and better tools.'], kitchen: ['Kitchen', ''], balloon: ['Balloon', 'What grandpa started. Finish it, hire one person for every job, and go.'] };
-const pages = () => Object.keys(PAGES).filter((id) => id !== 'cart' && turnedUp(game, id));
+const pages = () => Object.keys(PAGES).filter((id) => id !== 'cart' && turnedUp(game, id) && (!farm.on || id === 'kitchen'));
 function kitchenText() {
   const queue = game.pot.length - kitchen.moving.length;
   return `Three things from your basket and crates make a dish. Special crops make it worth more. ${queue ? `${queue} in the pot.` : 'The pot is empty.'}`;
@@ -2176,7 +2263,7 @@ function dishCards() {
     if (made) words.append(Object.assign(document.createElement('small'), { className: 'left', textContent: `${made} made` }));
     const price = Object.assign(document.createElement('em'), { textContent: !items ? 'Pick more first' : kitchen.left < 1 ? 'The pot is full' : `Cook for $${short(brew(game, dish.id, items).pays * MARKUP)}` });
     button.append(image, words, price);
-    button.addEventListener('click', () => { if (cook(dish.id)) { sound.plop(); fillShop(); shop.refocus(); } });
+    button.addEventListener('click', () => { if (farm.on) { if (can) farm.ask('cook', [], { dish: dish.id }); } else if (cook(dish.id)) { sound.plop(); fillShop(); shop.refocus(); } });
     return button;
   });
 }
@@ -2506,7 +2593,7 @@ function showCompass(dt, place, name) {
   if (needle.shown !== text) root.lastChild.textContent = needle.shown = text;
 }
 
-const toStand = () => !farm.on && game.stand && basket.some((item) => stock[item.crop].length < ROOM);
+const toStand = () => game.stand && basket.some((item) => stock[item.crop].length < ROOM);
 function spotInField(at) {
   const { next } = garden;
   if (at === 'next' && next >= 0 && game.money >= bedPrice(game)) return next;
@@ -2585,7 +2672,7 @@ function hud(dt) {
   if (place) marker.position.set(place[0], place[1] + Math.sin(performance.now() / 260) * 0.18, place[2]);
   marker.rotation.y += dt * 2;
   if (place) marker.scale.setScalar(smooth(0, 9, marker.position.distanceTo(camera.position)) * 0.75 + 0.25);
-  const home = game.stand && !farm.on ? 'stand' : 'truck';
+  const home = game.stand ? 'stand' : 'truck';
   const [to, name] = next.at ? [place, typeof inField === 'string' ? NAMES[inField] : inField !== null ? 'The field' : NAMES[next.at]] : next.money && !next.ready ? [PLACES[home], NAMES[home]] : next.buy || !place ? [null] : [place, NAMES.mail];
   showCompass(dt, flight ? null : to, name);
   hudWait -= dt;
@@ -2600,7 +2687,7 @@ function hud(dt) {
   const today = night ? `Night ${dayOf(game)}` : `Day ${dayOf(game)}`;
   if ($('#day span').textContent !== today) $('#day span').textContent = today;
   if (!farm.on && stockUp(game)) { cart.draw(); learn('cart'); }
-  $('#known').hidden = !game.stand || farm.on;
+  $('#known').hidden = !game.stand;
   $('#known span').textContent = `${game.known} of ${VALLEY} neighbors know you`;
   $('#goal').hidden = Boolean(flight);
   if (mission(next)) {
@@ -2843,6 +2930,11 @@ function simulateShared(dt) {
   world.raining = world.snowing = false;
   sound.raining(0);
   sound.snowing(0);
+  kitchen.update(dt);
+  noise.update(dt, { x: player.position.x, z: player.position.z, yaw: player.yaw }, cast.workers, cast.robots, kitchen.drone.carries ? kitchen.drone.position : null);
+  folk.sync();
+  folk.update(dt, player.position);
+  chatter(dt);
   game.time += dt;
   if (game.stand) game.clock += dt;
 }
@@ -2981,7 +3073,7 @@ function tick(dt) {
     if (shot) watch(dt);
     run.time -= dt;
     if (!flight && !shot) {
-      fillStand();
+      fillStand(dt);
       if (near(HILL, 9)) seen.hill = true;
       if (!farm.on && ready(game) && inflated > 0.5 && near(HILL, 34) && !crowd.people.length) crowd.gather(game.known, team.workers);
     }
@@ -3122,7 +3214,7 @@ renderer.setAnimationLoop((now) => {
 
 if (import.meta.env.DEV) {
   window.__game = { held: hold, together, friends, farm,
-    game, seen, player, garden, input, renderer, camera, world, visitors, team, crowd, folk, pets, speak, kitchen, cook, basket, stock, tick, play, letter, takeOff, land, story, tellStory, endStory, sign, tree, wake, paid, offers, pictures, scene, THREE,
+    game, seen, player, garden, input, renderer, camera, world, visitors, team, cast, crowd, folk, pets, speak, kitchen, cook, basket, stock, tick, play, letter, takeOff, land, story, tellStory, endStory, sign, tree, wake, paid, offers, pictures, scene, THREE,
     openBook, buy: shopFor, seen, goal: () => goal(game, seen, input.device), openShop, look, choose, drawStock, hasCrew, ready,
     get playing() { return playing; },
     get flight() { return flight; },

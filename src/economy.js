@@ -128,6 +128,7 @@ export const DISHES = [
   { id: 'cake', name: 'Golden cake', from: 'Any three golden or rainbow crops', times: 2.6, of: (id, item) => item.luck > 0 },
 ];
 export const POT = 4;
+export const ROOM = 60;
 export const TODAY = 2;
 const TINTS = { strawberry: '#e02a2a', tomato: '#d8301c', pumpkin: '#e8771a', watermelon: '#f0465a', cloudberry: '#ffab2e', blueberry: '#3d3f9e', lemon: '#ffe040', apple: '#e0a94a', banana: '#f2d060', pineapple: '#ffd23a', grapes: '#6a2a8a', mango: '#ff9a20', dragonfruit: '#e63a92', starfruit: '#f4e04a', raspberry: '#d02258', orange: '#ff8a1a', pear: '#d8c060', cherry: '#b01030', peach: '#ff9a62', kiwi: '#86b82a', coconut: '#fff4e0', papaya: '#ff7a3a', pomegranate: '#c81838' };
 

@@ -9,6 +9,9 @@ export const plotZ = (i) => GROUNDS[plotField(i)][1] + (Math.floor(i / ROWS) % R
 
 export const HOUSE = { x: -14, z: 17 };
 export const BARN = { x: -21, z: -6 };
+const BARN_TURN = Math.PI / 2 - 0.2;
+export const barnAt = (x, z) => ({ x: BARN.x + x * Math.cos(BARN_TURN) + z * Math.sin(BARN_TURN), z: BARN.z - x * Math.sin(BARN_TURN) + z * Math.cos(BARN_TURN) });
+export const BLOOM = [-1.9, 1.6];
 export const MILL = { x: -18, z: -25 };
 export const STAND = { x: 17, z: 5 };
 export const TRUCK = { x: 15.6, z: -5 };

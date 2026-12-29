@@ -36,12 +36,13 @@ A first-person browser game: inherit a ranch, grow and sell crops, open a stand,
 
 ## Playing together
 
-Friends share a farm through Patch's rooms (`window.patch.rooms`). They see each other and dig, plant, water, pick and sell on the same farm, with one pot of money and a basket each. Customers, helpers, animals, weather and shops rest meanwhile; they come in later steps.
+Friends share a farm through Patch's rooms (`window.patch.rooms`). They see each other and dig, plant, water, pick and sell on the same farm, with one pot of money and a basket each. The same customers, helpers and robots are there for everyone, and friends fill the stand, serve and cook together. Animals, neighbors, weather, the tractor and the shops rest meanwhile; they come in later steps.
 
 - `src/net.js` opens, joins and leaves the room and packs a player's place into 13 bytes, sent 15 times a second. `src/friends.js` draws the friends a moment in the past so that they walk smoothly, timed by when their updates arrive because two players' room clocks can be half a second apart
 - `server/room.js` runs on Patch's game server, one for each room, and has the last word: it grows the crops, and a page only asks to plant, water, pick, dig or sell. `src/rules/farm.js` decides what an ask does and lists what changed. `src/shared.js` is the page's side: it asks, takes over the changes and lets the crops grow on between two messages
 - The farm lives in the room. It starts as the inviter's farm; a guest's own ranch is set aside and comes back when they leave. `OWN` in `src/rules/farm.js` lists what each player keeps for themselves, such as the seed in hand
-- `node test/farm.mjs` checks the room's rules in plain Node: nobody gets a carrot twice, one pot, late joiners, odd messages
+- `src/rules/people.js`, `robots.js` and `stove.js` decide what customers, helpers, robots and the pot do. Alone, they move the drawn figures of `src/people.js` and `src/robot.js`; in the room, `src/rules/staff.js` runs them with plain bodies and sends where everyone is, ten times a second in at most 1 KB. `src/cast.js` draws them on each page a moment in the past, like the friends
+- `node test/farm.mjs` and `node test/staff.mjs` check the room's rules in plain Node: nobody gets a carrot twice, no customer is served twice, one pot, late joiners, odd messages, a room that restarts
 - The menu's "Single player" and "Co-op" are hidden in a normal build, which keeps the old menu. `npm run dev` shows them inside `pch dev`, and `VITE_COOP=1 npm run build` makes a private version that has them, with the game server bundled into `dist/server`. Never promote that version to public
 - `node test/coop.mjs <folder>` plays two friends against `npx vite --port 5199`, with `test/rooms.js` standing in for Patch's rooms, and saves pictures
 - With Patch's real rooms: `VITE_COOP=1 NODE_ENV=development npx vite build --mode development --outDir <folder>`, then `pch dev alhwyn/grandpas-ranch <folder>`, and open `?test=1` and `?test=2`
