@@ -169,6 +169,9 @@ input[type=range] { width: 52%; accent-color: var(--red); touch-action: none; }
 #paper .buttons .item:not(.primary) { justify-content: center; }
 #menu.title .card { border-image-source: none; filter: none; padding: 0; color: var(--paper); width: min(440px, 92vw); }
 #menu.title h1 { color: var(--paper); font-size: clamp(58px, 9.6vw, 118px); line-height: .84; text-shadow: 0 4px 0 #7b3f45, 0 12px 40px #3d273488; margin-bottom: 14px; width: min-content; }
+#menu.title h1 small { display: block; width: max-content; max-width: 92vw; font-size: .36em; line-height: 1.1; margin-bottom: .22em; letter-spacing: 0; }
+#menu.title h1 { white-space: nowrap; }
+#menu.title h1 mark { display: inline-block; vertical-align: .16em; margin-left: .1em; padding: .12em .32em .2em; font-size: .36em; line-height: 1; color: #fff6dc; background: #c93a26; border: .08em solid #fff3d6; border-radius: .26em; rotate: -4deg; text-shadow: 0 .05em 0 #7d1a10; }
 #menu.title p { font-size: 18px; text-shadow: 0 1px 6px #3d2734; }
 #menu.title .primary { width: 270px; }
 #menu.title .item:not(.primary) { width: 270px; min-height: 46px; }
