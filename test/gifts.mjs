@@ -33,6 +33,7 @@ const settle = (page, more = {}) => page.evaluate((more) => {
   tree.settle(game);
   player.position.set(2.6, 0, 11.3);
   player.yaw = 0;
+  __game.tick(0.01);
   play();
 }, more);
 const tick = (page, n, dt = 0.05) => page.evaluate(([n, dt]) => { for (let i = 0; i < n; i++) __game.tick(dt); }, [n, dt]);
@@ -48,12 +49,31 @@ async function use(page) {
 }
 const press = (page, label) => page.click(`#paper button:has-text("${label}")`);
 const DAILY = [2.0, 11.6, 0];
-const CRATE = [4.3, 12.2, 0];
+const CRATE = [1.2, 7.2, 0];
 
 const scenes = {
   async guest() {
     const page = await visit();
-    check('no offer on a new farm', !(await page.isVisible('#gift')));
+    check('no offer in the menu of a new farm', !(await page.isVisible('#gift')));
+    await page.waitForFunction(() => __game.account.known);
+    await page.evaluate(() => { __game.play(); __game.endStory(); });
+    await page.waitForFunction(() => __game.playing, null, { timeout: 20000 });
+    await tick(page, 20);
+    let first = await state(page);
+    check('the crate stands by the start of a new farm, the parcel comes later', first.crate && !first.parcel);
+    await picture(page, '0-start');
+    await stand(page, -0.6, 6.2, -0.9);
+    await tick(page, 5);
+    first = await state(page);
+    check('the last seed comes first', first.aimed === 'none', first.text);
+    await stand(page, 2.6, 11.3, 0);
+    await tick(page, 2);
+    await page.evaluate(() => { Object.assign(__game.game, { woke: true, stand: true }); });
+    await tick(page, 3);
+    check('no parcel pops up in front of the player', !(await state(page)).parcel);
+    await stand(page, 2.6, 11.3, Math.PI);
+    await tick(page, 3);
+    check('it is there after looking away', (await state(page)).parcel);
     await settle(page);
     await tick(page, 10);
     let now = await state(page);
@@ -91,7 +111,7 @@ const scenes = {
     await page.waitForFunction(() => __game.account.known);
     check('the farm is the same after signing in', await page.evaluate(() => __game.game.money === 300 && __game.game.stand && __game.game.beds === 6 && __game.garden.plots[12].crop === 0));
     check('a player who is signed in is not asked again', !(await page.isVisible('#gift')));
-    await page.evaluate(() => __game.play());
+    await page.evaluate(() => { __game.tick(0.01); __game.play(); });
     await stand(page, ...CRATE);
     await tick(page, 5);
     await use(page);
@@ -119,7 +139,7 @@ const scenes = {
     await page.reload();
     await ready(page);
     await page.waitForFunction(() => __game.account.known);
-    await page.evaluate(() => __game.play());
+    await page.evaluate(() => { __game.tick(0.01); __game.play(); });
     await tick(page, 5);
     now = await state(page);
     check('loading again gives nothing twice', !now.parcel && !now.crate && now.scarecrow && now.bag.lemon === 3 && !now.owed);
@@ -129,7 +149,7 @@ const scenes = {
       await page.reload();
       await ready(page);
       await page.waitForFunction(() => __game.account.known);
-      await page.evaluate(() => { __game.game.told.gift = 1; __game.play(); });
+      await page.evaluate(() => { __game.game.told.gift = 1; __game.tick(0.01); __game.play(); });
       await tick(page, 5);
       if (day === 1) await picture(page, '8-next-day');
       await stand(page, ...DAILY);
@@ -175,7 +195,7 @@ const scenes = {
     await ready(page);
     await page.waitForFunction(() => __game.account.known);
     check('the lost present is remembered', (await state(page)).owed === 'seeds');
-    await page.evaluate(() => __game.play());
+    await page.evaluate(() => { __game.tick(0.01); __game.play(); });
     await tick(page, 3);
     now = await state(page);
     check('and handed over once', now.bag.lemon === 3 && !now.owed && !now.parcel, now.title);
@@ -192,6 +212,7 @@ const scenes = {
     await tick(page, 3);
     check('nothing more today', !(await state(page)).parcel);
     await page.evaluate(() => { const Now = Date; window.Date = class extends Now { constructor(...all) { super(...(all.length ? all : [Now.now() + 864e5])); } }; });
+    await stand(page, 2.6, 11.3, Math.PI);
     await tick(page, 3);
     check('a parcel comes while playing past midnight', (await state(page)).parcel);
   },

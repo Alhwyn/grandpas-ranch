@@ -32,7 +32,7 @@ A first-person browser game: inherit a ranch, grow and sell crops, open a stand,
 - `src/beast.js` draws an animal: one skin over bones, with real fur near by; `art/animals.py` models the seven, `art/beast.py` has the tools for it, `art/nest.py` makes the nest and eggs
 - `src/weather.js` has the wild weather, `MARKS` in `src/economy.js` what it does to prices
 - `src/progress.js` watches the farm and tells Patch's private analytics when a player reaches something new (`patch.track`), such as the first sale or the bill paid; add a line to `ONCE` or `COUNTED` for another. Off Patch it does nothing
-- `src/rules/presents.js` has grandpa's daily presents: whose turn it is, when the next one is due and what is in it. `src/account.js` asks Patch who is playing and keeps the last present in their Patch account, so that a new browser or a new farm brings no second one. `src/gifts.js` draws the parcel, the crate and the golden scarecrow, modeled in `art/gifts.py`; off Patch and in co-op they stay away
+- `src/rules/presents.js` has grandpa's daily presents: whose turn it is, when the next one is due and what is in it. `src/account.js` asks Patch who is playing and keeps the last present in their Patch account, so that a new browser or a new farm brings no second one. `src/gifts.js` draws the parcel, the crate and the golden scarecrow, modeled in `art/gifts.py`; the crate stands near the start of a farm until it is opened, the parcel never appears while the player looks at its place, and off Patch and in co-op both stay away
 - `src/pace.js` keeps the frame rate up; `art/lighter.py` makes the light versions of finished models, run it again after changing one it lists
 
 ## Playing together

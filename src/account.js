@@ -12,7 +12,7 @@ export class Account {
   get able() { return Boolean(window.patch?.signIn && window.patch?.saves); }
   get guest() { return this.able && this.known && !this.player; }
   get member() { return Boolean(this.able && this.known && this.player); }
-  get crate() { return this.guest || (this.member && !this.record?.welcome); }
+  get crate() { return this.able && !(this.player && this.record?.welcome); }
   get parcel() { return this.guest || (this.member && isDue(this.record, dayName())); }
 
   async look() {
