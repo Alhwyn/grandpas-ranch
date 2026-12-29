@@ -1,3 +1,5 @@
+@import '@fontsource-variable/fraunces/full.css';
+@import '@fontsource-variable/nunito';
 :root {
   --ink: #3d2734; --paper: #fff6e2; --page: #f4e3bd; --line: #dcc08c; --red: #c4452f; --red-dark: #93301f;
   --gold: #ffcf6e; --leaf: #6f8f3f; --shade: rgb(52 31 45 / .78);

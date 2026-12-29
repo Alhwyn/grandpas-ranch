@@ -1,6 +1,3 @@
-import '@fontsource-variable/fraunces/full.css';
-import '@fontsource-variable/nunito';
-import './style.css';
 import * as THREE from 'three';
 import { pathDistance, HOUSE, STAND, TRUCK, MAILBOX, HILL, TREE, NEST, CART, FIELDS, FARMS, LANDS, CLUMPS, clumpAt, plotX, plotY, plotZ, height } from './place.js';
 import { Neighbors } from './neighbors.js';
