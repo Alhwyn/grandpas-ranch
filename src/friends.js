@@ -7,6 +7,7 @@ const JUMP = 6;
 const QUIET = 4000;
 const LOST = 20000;
 const CLOTHES = [6, 11, 22, 3, 30, 15, 41, 8];
+const SEATED = { tractor: { up: 0.44, back: 0.66, leg: -1.12, apart: 0.16, arm: -1.02 }, horse: { up: 0.62, back: -0.25, leg: -0.75, apart: 0.62, arm: -0.8 } };
 const POSE = { water: 'waterer', plant: 'planter', pick: 'picker' };
 export const since = (a, b) => ((b - a + 98304) % 65536) - 32768;
 export const mix = (a, b, f) => a + (b - a) * f;
@@ -71,16 +72,27 @@ export class Friends {
       person.rotation.y = around(person.rotation.y, state.yaw + Math.PI, Math.min(1, dt * 14));
       person.doing = away ? null : POSE[state.doing] ?? null;
       person.done = state.done;
-      person.animate(dt, away ? 0 : state.speed);
+      const seat = SEATED[state.seat];
+      Object.assign(friend, { seat: state.seat, speed: state.speed });
+      person.animate(dt, away || seat ? 0 : state.speed);
+      if (seat) this.#sit(person, seat);
       label.material.opacity = away ? 0.45 : 1;
     }
+  }
+
+  #sit(person, { up, back, leg, apart, arm }) {
+    const { x, y, z } = person.position;
+    const turn = person.rotation.y;
+    person.position.set(x - Math.sin(turn) * back, y + up, z - Math.cos(turn) * back);
+    person.legs.forEach((one, i) => one.rotation.set(leg, 0, i ? apart : -apart));
+    person.arms.forEach((one, i) => one.rotation.set(arm, 0, i ? -0.1 : 0.1));
   }
 
   #add(id) {
     const person = new Person(clothesOf(id));
     person.visible = false;
     this.scene.add(person);
-    const friend = { person, states: [], late: null, name: null, label: null };
+    const friend = { person, states: [], late: null, name: null, label: null, seat: null, speed: 0 };
     this.all.set(id, friend);
     return friend;
   }

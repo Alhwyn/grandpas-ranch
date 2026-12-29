@@ -4,10 +4,12 @@ import { Person, satchel } from './ranch.js';
 import { Robot } from './robot.js';
 import { mesh } from './models.js';
 import { walk } from './rules/people.js';
+import { Animal } from './pets.js';
 
 export const bodiesIn = (scene) => ({
   person: (n, job) => new Person(n, job),
   robot: (sleek) => new Robot(sleek),
+  animal: (id) => new Animal(id),
   sack() { const one = mesh(satchel); one.scale.setScalar(0.62); one.position.set(0, -0.56, 0.03); one.castShadow = false; return one; },
   add: (one) => scene.add(one),
   remove: (one) => scene.remove(one),

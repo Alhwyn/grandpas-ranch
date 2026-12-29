@@ -11,7 +11,7 @@ import { Story } from './intro.js';
 import { Tree, glow, lastSeed } from './tree.js';
 import { wake, paintWake } from './wake.js';
 import { art } from './art.js';
-import { LETTERS, SKY, mail, goal, learning, chapter } from './story.js';
+import { LETTERS, SKY, mail, goal, together as errands, learning, chapter } from './story.js';
 import { WORDS, TALES, taleLines } from './tales.js';
 import { Garden } from './garden.js';
 import { EMPTY, GROWING, RIPE } from './rules/beds.js';
@@ -366,7 +366,10 @@ const cast = new Cast(bodies, game, garden, {
   pouring: (i, one) => team.on.pouring(i, one),
   watered: drip,
   bloom: (person) => folk.adopt(person, 'bloom'),
-  left(one) { want(one, null); hush(one); },
+  left(one) { want(one, null); hush(one); if (one.beast) pets.release(one); },
+  pet(one) { pets.adopt(one); },
+  neighbor(one, land) { neighbors.settle(one, land); },
+  tugged(n, far) { neighbors.tugs[n] = far; },
 });
 const farm = new Shared(game, garden, stock, cast, () => together.room, {
   started: startSharing,
@@ -404,12 +407,85 @@ const farm = new Shared(game, garden, stock, cast, () => together.room, {
   landed() { kitchen.landed(); },
   stocked,
   brewed,
+  marked(i, plot) { if (plot.marks & (MARKS.shocked.bit | MARKS.starlit.bit)) announce(i); else grew.marked(i, plot); },
+  world: turned,
+  struck(...at) { weather.strike(-1, at); },
+  falling(...at) { weather.fall(-1, at); },
+  sprayed(i) { drip(i); deed(i, 'Watered'); },
+  hatched(who, egg) {
+    const pet = pets.all.find((one) => one.who === who);
+    if (pet) pet.grown = 0.25;
+    pets.on.hatched(who, egg);
+  },
+  pet(what, id, value, by) {
+    const pet = cast.body(id);
+    if (!pet) return;
+    if (what === 'grow' || what === 'gold' || what === 'butt') garden.bounce(value, 1);
+    const mine = by === together.room.me.id;
+    if (what === 'gave' ? mine : what !== 'petted' || mine || near(pet.position, 25)) pets.on[what](pet, value);
+  },
+  speak(land, text, by) { if (heeds(land, by)) neighbors.on.speak(neighbors.all[land], text); },
+  say(land, lines, by) { if (heeds(land, by)) neighbors.on.say(neighbors.all[land], lines); },
+  told() { neighbors.on.told(); },
+  pulled(n) { neighbors.tugs[n] = 0; neighbors.on.pulled(n); },
+  opened(i) { neighbors.on.opened(i); },
+  gave(items) { if (handed(items).length) noise.say('thanks', neighbors.near(player.position) ?? {}, true); },
+  leaves(land) {
+    for (const item of arriving) item.sold = true;
+    prize = null;
+    emptied(neighbors.all[land]);
+  },
+  mown(got, count) {
+    run.count = count;
+    run.time = RUN.time;
+    for (const { i, item, fresh, kept } of got) { if (fresh.length) stamped(item, fresh); mown(i, item, kept); }
+  },
 });
+const heeds = (land, by) => Boolean(neighbors.all[land]) && (by ? by === together.room.me.id : near(neighbors.all[land].position, 22));
+let seats = { tractor: null, horse: null };
+let asked = null;
+function turned(world, first) {
+  const me = together.room.me.id;
+  const was = weather.kind;
+  weather.set(world.sky, Infinity);
+  if (!first && was !== world.sky && world.sky !== 'sun') weather.on.change(world.sky);
+  seats = { tractor: world.tractor, horse: world.horse };
+  if (!seats.tractor && !tractor.riding) { tractor.led = null; tractor.park(); }
+  if (seats.tractor === me && !tractor.riding) { if (asked === 'tractor') climb(); else farm.ask('rise', place()); }
+  if (seats.horse === me && !pets.ridden) { const horse = pets.all.find(({ who }) => who === 'horse'); if (asked === 'horse' && horse) ride(horse); else farm.ask('rise', place()); }
+  if (tractor.riding && seats.tractor !== me) hop();
+  if (pets.ridden && seats.horse !== me) dismount();
+  if (seats[asked]) asked = null;
+}
+const place = () => [player.position.x, player.position.z, tractor.riding ? tractor.yaw : player.yaw];
+function mount(what) {
+  if (seats[what]) return;
+  asked = what;
+  wait = 0.5;
+  farm.ask('ride', [], { what });
+}
+function escort(dt) {
+  const at = (what) => friends.all.get(seats[what] === together.room.me.id ? null : seats[what]);
+  const driver = at('tractor');
+  if (driver?.seat === 'tractor') { tractor.follow(driver.person, dt); tractor.led = driver; } else if (tractor.led) { tractor.led = null; tractor.park(); }
+  const horse = pets.all.find(({ who }) => who === 'horse');
+  if (!horse) return;
+  const rider = at('horse');
+  horse.held = rider?.seat === 'horse' || pets.ridden === horse;
+  if (rider?.seat !== 'horse') return;
+  const { position, rotation } = rider.person;
+  horse.position.set(position.x + Math.sin(rotation.y) * 0.09, height(position.x, position.z), position.z + Math.cos(rotation.y) * 0.09);
+  horse.rotation.y = rotation.y;
+  horse.visible = true;
+  horse.bow += (0 - horse.bow) * Math.min(1, dt * 7);
+  horse.animate(dt, Math.min(4.2, rider.speed * 0.38));
+}
 let mine = null;
 function shareFarm() {
   if (flight) land();
   if (tractor.riding) hop();
-  farm.open([...basket, ...arriving, ...(prize ? [prize.item] : [])]);
+  if (pets.ridden) dismount();
+  farm.open([...basket, ...arriving, ...(prize ? [prize.item] : [])], [weather.kind, weather.left]);
 }
 function startSharing() {
   if (together.guest) mine = structuredClone({ game, seen, basket: [...basket, ...arriving, ...(prize ? [prize.item] : [])], stock, plots: garden.save(), at: Date.now(), place: { x: player.position.x, z: player.position.z, yaw: player.yaw } });
@@ -420,14 +496,21 @@ function startSharing() {
   kitchen.shared = true;
   stocking = 0;
   garden.clumps = [];
-  weather.set('sun', Infinity);
+  weather.led = true;
 }
 function goHome() {
   if (!farm.on) return;
+  hearOut(null);
   farm.close();
+  if (tractor.riding) hop();
+  if (pets.ridden) dismount();
+  seats = { tractor: null, horse: null };
+  asked = tractor.led = null;
+  for (const group of [neighbors, pets]) group.clear();
   folk.clear();
   kitchen.clear();
   kitchen.shared = false;
+  weather.led = false;
   weather.set('sun', 100);
   if (mine) {
     for (const item of arriving) item.sold = true;
@@ -507,10 +590,16 @@ async function inviteFriends() {
 function follows(dt, now) {
   if (!together.room) return;
   const { x, y, z } = player.position;
-  const doing = playing && task && task.kind in { water: 1, plant: 1, pick: 1 } ? task.kind : null;
-  together.send(dt, { x, y, z, yaw: player.yaw, speed: playing ? Math.hypot(player.velocity.x, player.velocity.z) : 0, doing, done: doing ? task.time / task.span : 0, away: !playing }, now);
+  const doing = playing && task ? { water: 'water', plant: 'plant', pick: 'pick', weed: 'pick' }[task.kind] ?? null : null;
+  const seat = tractor.riding ? 'tractor' : pets.ridden ? 'horse' : null;
+  together.send(dt, { x, y, z, seat, yaw: tractor.riding ? tractor.yaw : player.yaw, speed: playing ? Math.hypot(player.velocity.x, player.velocity.z) : 0, doing, done: doing ? task.time / task.span : 0, away: !playing }, now);
   friends.update(dt);
-  if (farm.on) cast.update(dt);
+  if (farm.on) {
+    cast.update(dt);
+    escort(dt);
+    farm.walk(dt, place(), task?.kind === 'weed' ? task.index : -1);
+    if (tractor.riding) farm.work(dt, game.seed);
+  }
   farm.update(dt, pace(game));
 }
 
@@ -678,7 +767,7 @@ function tell(name, text, time = 2.2 + text.length * 0.055) {
 }
 let teller = null;
 function hearOut(person, lines = []) {
-  if (teller) teller.person.talking = 0;
+  if (teller) { teller.person.talking = 0; if (farm.on) farm.hush(teller.person.land, 0); }
   teller = person && { person, lines: [...lines], left: 0 };
   noise.hushed = false;
   if (person) nextLine(); else sound.read(null);
@@ -686,13 +775,14 @@ function hearOut(person, lines = []) {
 function nextLine() {
   const { person, lines } = teller;
   const id = lines.shift();
-  if (!id) { person.talking = 0; teller = null; noise.hushed = false; return; }
+  if (!id) { person.talking = 0; if (farm.on) farm.hush(person.land, 0); teller = null; noise.hushed = false; return; }
   const text = WORDS[id];
   const time = wordTimes[id] ? wordTimes[id].at(-1) + 1.5 : 2 + text.length * 0.055;
   tell(person.name, text, time);
   sound.read(id);
   if (!wordTimes[id]) noise.say('hello', person, true);
   person.talking = teller.left = time;
+  if (farm.on) farm.hush(person.land, time);
   noise.hushed = Boolean(wordTimes[id]);
 }
 function listen(dt) {
@@ -709,6 +799,7 @@ function handOver(crop, many) {
 }
 function meet(person) {
   if (teller?.person === person && teller.lines.length) { nextLine(); return; }
+  if (farm.on) { farm.ask('meet', [], { who: person.land }); return; }
   const before = game.lands[person.land].gave;
   neighbors.talk(person, handOver);
   if (!before && game.lands[person.land].gave && neighbors.favor(person) === null) { noise.say('thanks', person, true); save(); }
@@ -721,12 +812,17 @@ function asks(host) {
   return Boolean(wait) && (wait[2] === 'grow' ? wait[0] >= wait[1] : basket.some((item) => CROPS[item.crop].id === FARMS[host.land].crop));
 }
 function leave(person) {
+  if (farm.on) { farm.ask('leave', [], { who: person.land }); return; }
+  team.on.unload({ position: person.position, load: emptied(person) });
+  person.hello = 0.8;
+}
+function emptied(person) {
   spot.copy(neighbors.crates[person.land].position).setY(neighbors.crates[person.land].position.y + 0.4);
   basket.slice(0, 8).forEach((item, i) => pickups.add(item.crop, eye, spot.clone(), { delay: i * 0.05, size: item.size }));
-  team.on.unload({ position: person.position, load: basket.splice(0) });
+  const items = basket.splice(0);
   drawLoad();
-  person.hello = 0.8;
   float('To your stand', spot.setY(spot.y + 1), '');
+  return items;
 }
 const folk = new Folk(scene, game, {
   speak,
@@ -798,9 +894,7 @@ const pets = new Pets(scene, game, garden, {
     toast(`This is ${name}, a ${kind}. ${about}`, '', 5);
   },
   water(i) { team.on.water(i); deed(i, 'Watered'); },
-  gave(pet) {
-    const pays = pets.worth();
-    earn(pays);
+  gave(pet, pays) {
     sound.coin();
     float(`+$${short(pays)} for the ${ANIMALS.find((one) => one.id === pet.who).gives}`, pet.position.clone().setY(1.5), 'gold');
     pickups.add(COIN, pet.position.clone().setY(0.8), eye);
@@ -812,9 +906,7 @@ const pets = new Pets(scene, game, garden, {
     bits.burst(plotX(i), plotY(i) + 1, plotZ(i), 16, { color: colors.gold, size: 0.05, speed: 3.4, lift: 1.5, float: 0.55, span: 1.1 });
     if (near(pet.position, 20)) sound.call('dragon');
   },
-  coins(pet) {
-    const found = Math.round(CROPS[game.seeds - 1].pays * (6 + Math.random() * 6));
-    earn(found);
+  coins(pet, found) {
     const from = pet.position.clone().setY(0.3);
     for (let k = 0; k < 5; k++) pickups.add(COIN, from, eye, { delay: k * 0.06, arrive: near(pet.position, 14) && !k ? () => sound.coin() : undefined });
     float(`+$${short(found)}`, from.setY(1.2), 'gold');
@@ -822,20 +914,22 @@ const pets = new Pets(scene, game, garden, {
   },
   seed(pet, crop) {
     const { id, name } = CROPS[crop];
-    game.bag[id] = (game.bag[id] ?? 0) + 1;
     float(`+1 ${name.toLowerCase()} seed`, pet.position.clone().setY(1.2), 'gold');
     bits.burst(pet.position.x, 0.2, pet.position.z, 9, { color: colors.soil, size: 0.05, speed: 3, lift: 1.2 });
   },
   crow(pet) {
     if (near(pet.position, 45)) sound.call('rooster');
-    if (!team.workers.length) return;
+    const helpers = farm.on ? cast.workers : team.workers;
+    if (!helpers.length) return;
     crowed = 30;
     float('Helpers twice as fast!', pet.position.clone().setY(1.6), 'gold');
-    for (const w of team.workers) puffs.burst(w.position.x, w.position.y + 2, w.position.z, 2, { color: colors.gold, size: 0.16, speed: 1.2, lift: 1.4, float: 0.95, span: 0.7 });
+    for (const w of helpers) puffs.burst(w.position.x, w.position.y + 2, w.position.z, 2, { color: colors.gold, size: 0.16, speed: 1.2, lift: 1.4, float: 0.95, span: 0.7 });
   },
   fetch(pet) {
     if (near(pet.position, 40)) sound.call('dog');
-    if (game.stand) { visitors.crowd(3); float('Three more buyers!', pet.position.clone().setY(1.4), 'fond'); }
+    if (!game.stand) return;
+    if (!farm.on) visitors.crowd(3);
+    float('Three more buyers!', pet.position.clone().setY(1.4), 'fond');
   },
   butt(pet, i) {
     deed(i, 'Bigger!');
@@ -901,7 +995,7 @@ function look() {
     const there = atPlace(player.position.x, player.position.z);
     return there && !['none', 'fly', 'fix'].includes(there.kind) ? there : { kind: 'dismount', text: `${KEY()}: get off ${petName('horse')}` };
   }
-  if (!farm.on && tractor.near(player.position)) return { kind: 'climb', text: `${KEY()}: drive the tractor` };
+  if (tractor.near(player.position)) return { kind: 'climb', text: `${KEY()}: drive the tractor` };
   camera.getWorldDirection(direction);
   const { x, z } = player.position;
   if (!game.woke) return Math.hypot(x - TREE.x, z - TREE.z) < 4.4 ? { kind: 'seed', text: `${HOLD()}: plant grandpa's last seed` } : null;
@@ -1069,7 +1163,7 @@ function work(dt) {
 
 function act({ kind, index }) {
   wait = Math.max(wait, WORK[kind] ? 0.05 : 0.35);
-  const deed = { plant: plantAt, water: waterAt, pick: pickAt, dig, fix: () => shopFor('stand'), serve, sell, mail: readMail, bill: openBill, pay, seed: plantSeed, fly: () => { if (inflated > 0.98) takeOff(); }, balloon: () => openShop('balloon'), burner, meet, leave, weed: weedAt, cart: () => openShop('cart'), workshop: () => openShop('machines'), kitchen: () => openShop('kitchen'), nest: () => openShop('animals'), pat: (pet) => { pets.pat(pet); wait = 0.4; }, chat, climb, hop, ride, dismount }[kind];
+  const deed = { plant: plantAt, water: waterAt, pick: pickAt, dig, fix: () => shopFor('stand'), serve, sell, mail: readMail, bill: openBill, pay, seed: plantSeed, fly: () => { if (inflated > 0.98) takeOff(); }, balloon: () => openShop('balloon'), burner, meet, leave, weed: weedAt, cart: () => openShop('cart'), workshop: () => openShop('machines'), kitchen: () => openShop('kitchen'), nest: () => openShop('animals'), pat: (pet) => { if (farm.on) farm.ask('pat', [], { who: cast.who(pet) }); else pets.pat(pet); wait = 0.4; }, chat, climb: () => { if (farm.on) mount('tractor'); else climb(); }, hop: () => { if (farm.on) farm.ask('rise', place()); hop(); }, ride: (pet) => { if (farm.on) mount('horse'); else ride(pet); }, dismount: () => { if (farm.on) farm.ask('rise', place()); dismount(); } }[kind];
   deed?.(index);
 }
 
@@ -1210,6 +1304,12 @@ function drill(i) {
 
 function workPlot(i, along) {
   if (!garden.opened(i)) return;
+  if (farm.on) {
+    if (garden.plots[i].busy) return;
+    if (garden.state(i) === RIPE) farm.over('mow', i);
+    else if (garden.state(i) === EMPTY && along < 0.2) { if (!owned(game, game.seed)) game.seed = usable(game); farm.over('plant', i); }
+    return;
+  }
   if (garden.state(i) === EMPTY) {
     if (along < 0.2 && !garden.plots[i].busy && drill(i) && Math.random() < 0.5) sound.plant();
     return;
@@ -1219,23 +1319,26 @@ function workPlot(i, along) {
 }
 
 function mow(i) {
-  const giant = garden.isGiant(i);
   const [x, z] = garden.center(i);
   const item = gather(i);
-  if (giant) game.giants++;
+  if (item.giant) game.giants++;
   if (item.grown >= 1) game.full++;
   if (item.luck) game.lucky++;
   run.count = run.time > 0 ? run.count + 1 : 1;
   run.time = RUN.time;
   item.more = 1 + Math.min(RUN.most, (run.count - 1) * RUN.each);
   game.bestRun = Math.max(game.bestRun, run.count);
+  const kept = space() > 0;
+  mown(i, item, kept, x, z);
+  if (kept) return;
+  if (stock[item.crop].length < ROOM) { stock[item.crop].push(item); sent = 0.6; } else earn(worth(item));
+}
+function mown(i, item, kept, x = plotX(i) + (item.giant ? 0.85 : 0), z = plotZ(i) + (item.giant ? 0.85 : 0)) {
+  const { giant } = item;
   spot.set(x, plotY(i) + 0.7, z);
   const size = giant ? 4 : item.size * 1.8;
-  if (space() > 0) toBasket(item, spot, { size });
-  else {
-    pickups.add(item.crop, spot, new THREE.Vector3(x, plotY(i) + 3.2, z), { size, high: 0.6 });
-    if (stock[item.crop].length < ROOM) { stock[item.crop].push(item); sent = 0.6; } else earn(worth(item));
-  }
+  if (kept) toBasket(item, spot, { size });
+  else pickups.add(item.crop, spot, new THREE.Vector3(x, plotY(i) + 3.2, z), { size, high: 0.6 });
   const much = giant ? 26 : 8;
   bits.burst(x, plotY(i) + 0.5, z, much, { color: item.luck ? colors.gold : colors.leaf, size: 0.07, speed: 6, lift: 1.9, float: 0.35, spread: giant ? 1.6 : 0.7 });
   bits.burst(x, plotY(i) + 0.15, z, much / 2, { color: colors.soil, size: 0.06, speed: 4, lift: 1.4, spread: 0.7 });
@@ -1274,7 +1377,7 @@ function plantAt(index) {
 
 function weedAt(index) {
   hold('pull');
-  neighbors.pull(index);
+  if (farm.on) { farm.ask('weed', [], { who: index }); wait = 0.3; } else neighbors.pull(index);
   player.kick(-0.02, 0);
 }
 
@@ -2656,7 +2759,7 @@ $('#known img').src = pictureURL.friend;
 
 function shareGoal() {
   const price = bedPrice(game);
-  if (price === null) return { text: 'Pick and sell together', at: 'next', have: 0, of: 1 };
+  if (price === null) return errands(game, seen, input.device) ?? { text: 'Pick and sell together', at: 'next', have: 0, of: 1 };
   return { text: 'Dig another bed', at: 'next', dollars: true, have: game.money, of: price, ready: game.money >= price ? `$${price}` : '' };
 }
 function hud(dt) {
@@ -2919,17 +3022,19 @@ const grew = {
     if (near({ x, z }, 40)) sound.giant();
   },
 };
+function clump() { garden.clumps = neighbors.all.flatMap((p) => (game.lands[p.land].open ? [] : neighbors.left(p.land).map((n) => [n, neighbors.tugs[n]]))); }
 function simulateShared(dt) {
   magic(dt);
-  sprinklers.update(dt, player.position, false);
+  sprinklers.update(dt, player.position, garden.raining);
+  tractor.update(dt);
   growing(dt);
   world.turning += (Number(game.woke && sprout > 3) - world.turning) * Math.min(1, dt);
   world.valley.update(dt, game.debt.won, world.frustum);
   world.barn.update(dt);
-  weather.update(dt, false);
-  world.raining = world.snowing = false;
-  sound.raining(0);
-  sound.snowing(0);
+  listen(dt);
+  pets.show(dt, player.position);
+  clump();
+  changeWeather(dt);
   kitchen.update(dt);
   noise.update(dt, { x: player.position.x, z: player.position.z, yaw: player.yaw }, cast.workers, cast.robots, kitchen.drone.carries ? kitchen.drone.position : null);
   folk.sync();
@@ -2938,6 +3043,7 @@ function simulateShared(dt) {
   game.time += dt;
   if (game.stand) game.clock += dt;
 }
+const beside = () => player.position;
 function simulate(dt) {
   if (farm.on) { simulateShared(dt); return; }
   garden.grow(dt * pace(game), grew);
@@ -2955,11 +3061,11 @@ function simulate(dt) {
   crowed -= dt;
   team.update(crowed > 0 ? dt * 2 : dt);
   listen(dt);
-  neighbors.update(dt, player.position, task?.kind === 'weed' ? task.index : -1);
-  garden.clumps = neighbors.all.flatMap((p) => (game.lands[p.land].open ? [] : neighbors.left(p.land).map((n) => [n, neighbors.tugs[n]])));
-  robots.update(dt, player.position);
+  neighbors.update(dt, beside, task?.kind === 'weed' ? [task.index] : []);
+  clump();
+  robots.update(dt, beside);
   cooking(dt);
-  pets.update(dt, player.position);
+  pets.update(dt, beside);
   noise.update(dt, { x: player.position.x, z: player.position.z, yaw: player.yaw }, team.workers, robots.all, kitchen.drone.carries ? kitchen.drone.position : null);
   folk.sync();
   folk.update(dt, player.position);
