@@ -1,7 +1,8 @@
 import { PLOTS } from '../place.js';
-import { CROPS, RUN, bedPrice, count, isFruit, newGame, pace, supply, worth } from '../economy.js';
+import { CROPS, RUN, bedPrice, buy, count, isFruit, newGame, offers, pace, supply, worth } from '../economy.js';
 import { Beds, RIPE } from './beds.js';
 import { Staff } from './staff.js';
+import { starts } from './moments.js';
 
 const BIN = 100;
 const SKIES = ['sun', 'rain', 'storm', 'snow', 'bow', 'stars'];
@@ -35,11 +36,12 @@ export class Farm {
     for (const row of rows) if (plots[row[0]]) Object.assign(plots[row[0]], plotOf(row));
     const stock = CROPS.map(() => []);
     for (const [crop, items] of shelves) stock[crop]?.push(...items.map(itemOf));
-    return { game: { ...shared(newGame()), ...shared(game), plain: game.plain ?? 0 }, plots, stock, loads: [], sky: { kind: SKIES.includes(sky[0]) ? sky[0] : 'sun', left: Math.min(300, Math.max(0, Number(sky[1]) || 60)) }, seats: { tractor: null, horse: null }, hands: { [id]: { basket: basket.map(itemOf), run: 0, at: 0 } } };
+    return { game: { ...shared(newGame()), ...shared(game), plain: game.plain ?? 0 }, plots, stock, loads: [], sky: { kind: SKIES.includes(sky[0]) ? sky[0] : 'sun', left: Math.min(300, Math.max(0, Number(sky[1]) || 60)) }, seats: { tractor: null, horse: null }, moments: starts(), hands: { [id]: { basket: basket.map(itemOf), run: 0, at: 0 } } };
   }
 
   constructor(kept) {
     this.kept = kept;
+    kept.moments ??= starts();
     this.game = kept.game;
     this.beds = new Beds(kept.game);
     for (const plot of kept.plots) Object.defineProperty(plot, 'busy', { value: null, writable: true, enumerable: false });
@@ -52,7 +54,7 @@ export class Farm {
   #written() { return Object.fromEntries(Object.entries(shared(this.game)).map(([key, value]) => [key, JSON.stringify(value)])); }
   #open(i) { return Number.isInteger(i) && i >= 0 && i < PLOTS && this.beds.opened(i) && this.beds.in(null).includes(i); }
 
-  get world() { return { sky: this.staff.sky.kind, ...this.kept.seats }; }
+  get world() { return { sky: this.staff.sky.kind, ...this.kept.seats, flight: this.staff.moments.flight }; }
 
   hand(id) { return this.kept.hands[id] ??= { basket: [], run: 0, at: 0 }; }
 
@@ -94,6 +96,11 @@ export class Farm {
     else if (t === 'serve') { count(game); this.staff.serve(this.staff.all.get(who)); }
     else if (t === 'pat') this.staff.pat(who);
     else if (t === 'weed') this.staff.weed(who);
+    else if (t === 'buy') return this.#buy(what);
+    else if (t === 'heard') this.staff.moments.hear();
+    else if (t === 'pay') return this.staff.moments.pay() ? null : { refused: true };
+    else if (t === 'board') this.staff.moments.board(id);
+    else if (t === 'land') this.staff.moments.land(id, what === 'ended');
     else if (t === 'ride') this.staff.ride(id, what);
     else if (t === 'rise') { this.here(id, { at }); this.staff.rise(id); }
     else if (t === 'meet') {
@@ -114,6 +121,8 @@ export class Farm {
     } else if (t === 'stock' && game.stand) {
       const hand = this.hand(id);
       const many = hand.basket.length;
+      count(game);
+      this.staff.moments.grant(hand.basket);
       hand.basket = this.staff.put(hand.basket);
       return { stocked: many - hand.basket.length, basket: hand.basket.map(flat) };
     } else if (t === 'cook') {
@@ -121,6 +130,14 @@ export class Farm {
       const { basket } = this.hand(id);
       return { cooked: this.staff.stove.cook(dish, basket), basket: basket.map(flat) };
     }
+    return null;
+  }
+
+  #buy(what) {
+    const { game } = this;
+    const name = offers(game).find((offer) => offer.id === what)?.name;
+    if (!buy(game, what)) return { refused: true };
+    this.staff.events.push(['bought', what, name]);
     return null;
   }
 

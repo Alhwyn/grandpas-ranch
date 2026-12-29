@@ -96,7 +96,7 @@ export class Shared {
     this.tell.world(world, true);
   }
 
-  #news({ rows, game, by, got, run, sold, crates: shelves, people, events = [], stocked, cooked, basket, world, mown, gave, left }) {
+  #news({ rows, game, by, got, run, sold, crates: shelves, people, events = [], stocked, cooked, basket, world, mown, gave, left, refused }) {
     const { plots } = this.garden;
     const was = game ? { woke: this.game.woke, beds: this.game.beds, dishes: this.game.dishes } : null;
     const helped = new Set(events.filter(([what]) => what === 'took').map(([, , i]) => i));
@@ -117,6 +117,8 @@ export class Shared {
     if (shelves) { this.#shelve(shelves); this.tell.stock(); }
     if (people) this.cast.hear(people);
     for (const [what, ...more] of events) this.tell[what](...more, by);
+    if (game) this.tell.changed();
+    if (refused) this.tell.refused();
     if (was && was.dishes !== this.game.dishes) this.tell.table();
     if (stocked !== undefined) this.tell.stocked(basket.map(itemOf));
     if (world) this.tell.world(world, false);

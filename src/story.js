@@ -144,7 +144,6 @@ export function goal(game, seen, device = 'keyboard') {
   if (next.have < next.of || !next.money) next.ready = '';
   return next;
 }
-export const together = (game, seen, device = 'keyboard') => errand(game, seen, HANDS[device]);
 function errand(game, seen, hands) {
   const open = game.lands.map((_, k) => k).filter((k) => k < game.debt.won && !(game.lands[k].open && game.lands[k].sown));
   if (!open.length) return memory(game, hands);

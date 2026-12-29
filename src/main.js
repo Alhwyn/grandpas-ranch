@@ -11,7 +11,7 @@ import { Story } from './intro.js';
 import { Tree, glow, lastSeed } from './tree.js';
 import { wake, paintWake } from './wake.js';
 import { art } from './art.js';
-import { LETTERS, SKY, mail, goal, together as errands, learning, chapter } from './story.js';
+import { LETTERS, SKY, mail, goal, learning, chapter } from './story.js';
 import { WORDS, TALES, taleLines } from './tales.js';
 import { Garden } from './garden.js';
 import { EMPTY, GROWING, RIPE } from './rules/beds.js';
@@ -30,7 +30,8 @@ import { Pets, petName } from './pets.js';
 import { fur } from './beast.js';
 import { Book } from './book.js';
 import { Kitchen } from './kitchen.js';
-import { newWish, fits, wishText } from './wishes.js';
+import { newWish, fits, granted, handsOver, hopeful, wishText } from './wishes.js';
+import { bloomed, canPay, settleBill, spread, stir, stirs } from './rules/moments.js';
 import { lay, items, light, cropMesh, cropMaterial } from './produce.js';
 import { Pace } from './pace.js';
 import { follow } from './progress.js';
@@ -396,7 +397,7 @@ const farm = new Shared(game, garden, stock, cast, () => together.room, {
     bits.burst(plotX(i), plotY(i) + 0.4, plotZ(i), 10, { color: plot.luck ? colors.gold : colors.leaf, size: 0.05, speed: 3, float: 0.4 });
     if (near({ x: plotX(i), z: plotZ(i) }, 14) && sound.free()) sound.pick(CROPS[plot.crop].id === 'carrot', plot.over);
   },
-  get grew() { return grew; },
+  get grew() { return performance.now() < blooming ? quiet : grew; },
   stock: drawStock,
   table() { kitchen.draw(); },
   served(id, price, many, lucky, fond) { const person = cast.body(id); if (person) thanked(person, price, many, lucky, fond); },
@@ -430,6 +431,29 @@ const farm = new Shared(game, garden, stock, cast, () => together.room, {
   pulled(n) { neighbors.tugs[n] = 0; neighbors.on.pulled(n); },
   opened(i) { neighbors.on.opened(i); },
   gave(items) { if (handed(items).length) noise.say('thanks', neighbors.near(player.position) ?? {}, true); },
+  changed: restock,
+  refused() { sound.no(); if (shop.open) fillShop(); },
+  bought(id, name, by) {
+    const own = by === together.room.me.id;
+    if (own) sound.bought();
+    arrived(id, own);
+    const crop = CROPS.findIndex((one) => one.id === id);
+    if (own && crop >= 0) { game.seed = crop; if (!isFruit(crop)) game.plain = crop; }
+    if (!own && crop < 0 && !id.startsWith('more-')) toast(`${calls(by)} bought: ${name}`, 'friend');
+    if (own && buying && shop.open) settled(buying);
+    if (own) buying = null;
+    restock();
+  },
+  shelves() { cart.draw(); learn('cart'); },
+  awake(land) { views.push({ land }); },
+  wished() { learn('wish'); sound.page(); },
+  granted: thankful,
+  heard(by) { if (by !== together.room.me.id) toast(`${calls(by)} opened the bill from the Tax Department: $${number(BILL)}`, 'bad', 7); },
+  paid(by) { blooming = performance.now() + BLOOMS; views.push({ paid: true }); if (by !== together.room.me.id) toast(`${calls(by)} paid grandpa's bill!`, 'gold', 7); },
+  boarded(left, by) {
+    boards = performance.now() + left * 1000;
+    if (by !== together.room.me.id) toast(`${calls(by)} is in the balloon. Climb in on the hill, it lifts off in ${left} seconds`, 'gold', 8);
+  },
   leaves(land) {
     for (const item of arriving) item.sold = true;
     prize = null;
@@ -441,6 +465,61 @@ const farm = new Shared(game, garden, stock, cast, () => together.room, {
     for (const { i, item, fresh, kept } of got) { if (fresh.length) stamped(item, fresh); mown(i, item, kept); }
   },
 });
+const calls = (id) => together.others.find((one) => one.id === id)?.name ?? 'A friend';
+const BLOOMS = 14000;
+const quiet = {
+  ripe() {}, marked() {}, full() {}, giant() {},
+  lucky(i) { if (Math.random() < 0.6) bits.burst(plotX(i), plotY(i) + 0.8, plotZ(i), 5, { color: colors.bow, size: 0.07, speed: 4, lift: 1.7, float: 0.5, span: 1.2 }); },
+};
+const views = [];
+let blooming = 0;
+let buying = null;
+let boards = 0;
+let voyage = null;
+let back = false;
+let berth = 0;
+const mineAboard = () => Boolean(farm.on && voyage?.aboard.includes(together.room.me.id));
+const boarded = () => mineAboard() && !voyage.up && !flight;
+function nextView() {
+  if (shot || flight || left || tractor.riding || !views.length) return;
+  const { land, paid: whole } = views.shift();
+  task = null;
+  if (whole) { shot = { time: 0, paid: true }; sound.bought(); return; }
+  shot = { time: 0, farm: land };
+  say(HOME[land]);
+  sound.home();
+}
+const SPOTS = [[-0.42, 0.24], [0.42, 0.24], [-0.42, -0.36], [0.42, -0.36]];
+const FLOOR = 0.18;
+const HIGH = 140;
+const GONE = 160;
+function seated(id) {
+  const [x, z] = SPOTS[Math.max(0, voyage?.aboard.indexOf(id) ?? 0) % SPOTS.length];
+  return [HILL.x + flying.position.x + x, hillTop + flying.position.y + FLOOR, HILL.z + flying.position.z + z];
+}
+function shareBalloon(dt) {
+  const riders = [...friends.all].filter(([id, friend]) => friend.seat === 'balloon' && voyage?.aboard.includes(id));
+  if (!flight && !left) {
+    const pilot = voyage?.up ? riders[0]?.[1] : null;
+    if (pilot) {
+      const { x, y, z } = pilot.person.position;
+      const [sx, sz] = SPOTS[voyage.aboard.indexOf(riders[0][0]) % SPOTS.length];
+      const closer = Math.min(1, dt * 0.8);
+      if (y < HIGH) { flying.position.x = x - sx - HILL.x; flying.position.z = z - sz - HILL.z; }
+      flying.position.y += (y - FLOOR - hillTop - flying.position.y) * closer;
+      flame.visible = Math.sin(performance.now() / 900) > 0.4;
+    } else if (!voyage?.up) { flying.position.set(0, 0.12, 0); flame.visible = false; }
+    flying.visible = !voyage?.up || flying.position.y + hillTop < HIGH - 5;
+  }
+  for (const { label, seat } of friends.all.values()) label.visible = !(seat === 'balloon' && mineAboard());
+  for (const [id, { person }] of riders) {
+    person.visible = flying.visible && !left && person.position.y < HIGH;
+    person.position.set(...seated(id));
+  }
+  if (!boarded()) return;
+  player.position.set(...seated(together.room.me.id));
+  player.velocity.set(0, 0, 0);
+}
 const heeds = (land, by) => Boolean(neighbors.all[land]) && (by ? by === together.room.me.id : near(neighbors.all[land].position, 22));
 let seats = { tractor: null, horse: null };
 let asked = null;
@@ -450,6 +529,13 @@ function turned(world, first) {
   weather.set(world.sky, Infinity);
   if (!first && was !== world.sky && world.sky !== 'sun') weather.on.change(world.sky);
   seats = { tractor: world.tractor, horse: world.horse };
+  const waited = mineAboard() && !voyage.up;
+  voyage = world.flight ?? null;
+  if (mineAboard()) berth = voyage.aboard.indexOf(me);
+  if (waited && !mineAboard() && !flight && !left) stepOut();
+  if (first && voyage) boards = performance.now();
+  if (!mineAboard()) back = false;
+  if (mineAboard() && voyage.up && !flight && !left && !back) takeOff();
   if (!seats.tractor && !tractor.riding) { tractor.led = null; tractor.park(); }
   if (seats.tractor === me && !tractor.riding) { if (asked === 'tractor') climb(); else farm.ask('rise', place()); }
   if (seats.horse === me && !pets.ridden) { const horse = pets.all.find(({ who }) => who === 'horse'); if (asked === 'horse' && horse) ride(horse); else farm.ask('rise', place()); }
@@ -468,6 +554,7 @@ function escort(dt) {
   const at = (what) => friends.all.get(seats[what] === together.room.me.id ? null : seats[what]);
   const driver = at('tractor');
   if (driver?.seat === 'tractor') { tractor.follow(driver.person, dt); tractor.led = driver; } else if (tractor.led) { tractor.led = null; tractor.park(); }
+  shareBalloon(dt);
   const horse = pets.all.find(({ who }) => who === 'horse');
   if (!horse) return;
   const rider = at('horse');
@@ -489,8 +576,8 @@ function shareFarm() {
 }
 function startSharing() {
   if (together.guest) mine = structuredClone({ game, seen, basket: [...basket, ...arriving, ...(prize ? [prize.item] : [])], stock, plots: garden.save(), at: Date.now(), place: { x: player.position.x, z: player.position.z, yaw: player.yaw } });
-  shot = task = null;
-  pouch.length = 0;
+  shot = task = buying = voyage = null;
+  views.length = pouch.length = 0;
   hearOut(null);
   for (const group of [visitors, team, robots, folk, neighbors, pets, crowd, kitchen]) group.clear();
   kitchen.shared = true;
@@ -502,6 +589,11 @@ function goHome() {
   if (!farm.on) return;
   hearOut(null);
   farm.close();
+  if (flight && !left) land();
+  if (voyage && !left) flying.position.set(0, 0.12, 0);
+  flying.visible = true;
+  voyage = buying = null;
+  views.length = 0;
   if (tractor.riding) hop();
   if (pets.ridden) dismount();
   seats = { tractor: null, horse: null };
@@ -512,7 +604,12 @@ function goHome() {
   kitchen.shared = false;
   weather.led = false;
   weather.set('sun', 100);
+  if (!mine && game.debt.done && game.debt.won < FARMS.length && !shot?.paid) bloomed(game);
   if (mine) {
+    shot = task = null;
+    rubber.visible = false;
+    $('#paid').hidden = true;
+    $('#sky').classList.remove('on');
     for (const item of arriving) item.sold = true;
     prize = null;
     Object.assign(game, mine.game);
@@ -528,7 +625,7 @@ function goHome() {
     mine = null;
     if (playing) stop();
     started = false;
-    showMenu();
+    if (left) Object.assign(left, { lost: true, at: player.position.clone(), yaw }); else showMenu();
   }
   settle();
   save();
@@ -591,8 +688,8 @@ function follows(dt, now) {
   if (!together.room) return;
   const { x, y, z } = player.position;
   const doing = playing && task ? { water: 'water', plant: 'plant', pick: 'pick', weed: 'pick' }[task.kind] ?? null : null;
-  const seat = tractor.riding ? 'tractor' : pets.ridden ? 'horse' : null;
-  together.send(dt, { x, y, z, seat, yaw: tractor.riding ? tractor.yaw : player.yaw, speed: playing ? Math.hypot(player.velocity.x, player.velocity.z) : 0, doing, done: doing ? task.time / task.span : 0, away: !playing }, now);
+  const seat = tractor.riding ? 'tractor' : pets.ridden ? 'horse' : mineAboard() ? 'balloon' : null;
+  together.send(dt, { x: left ? left.at.x : x, y: left && seat ? GONE : left ? left.at.y : y, z: left ? left.at.z : z, seat, yaw: tractor.riding ? tractor.yaw : player.yaw, speed: playing ? Math.hypot(player.velocity.x, player.velocity.z) : 0, doing, done: doing ? task.time / task.span : 0, away: !playing }, now);
   friends.update(dt);
   if (farm.on) {
     cast.update(dt);
@@ -955,10 +1052,8 @@ const tree = new Tree(scene);
 player.obstacles.push(tree.block);
 
 function awaken() {
-  const { debt } = game;
-  if (!debt.heard || shot || flight || tractor.riding || debt.won >= WAKES.length || game.earned < WAKES[debt.won]) return;
-  const farm = debt.won++;
-  game.known = Math.min(VALLEY, game.known + 4);
+  if (shot || flight || tractor.riding || !stirs(game)) return;
+  const farm = stir(game);
   shot = { time: 0, farm };
   say(HOME[farm]);
   sound.home();
@@ -990,6 +1085,7 @@ const HOLD = () => ({ keyboard: 'Hold E', pad: 'Hold A', touch: 'Hold Use' }[inp
 
 function look() {
   if (flight) return { kind: 'burner', text: `${KEY()}: fire the burner` };
+  if (boarded()) return { kind: 'alight', text: `Lifting off in ${Math.max(0, Math.ceil((boards - performance.now()) / 1000))}. ${KEY()}: climb out` };
   if (tractor.riding) return { kind: 'hop', text: riding() };
   if (pets.ridden) {
     const there = atPlace(player.position.x, player.position.z);
@@ -1046,7 +1142,7 @@ function look() {
   if (friend) {
     const { name, price } = FOLK.find((one) => one.id === friend.who);
     const short_ = name.split(',')[0];
-    return folk.hired(friend) || farm.on ? { kind: 'chat', index: friend, text: `${KEY()}: talk to ${short_}` } : { kind: 'chat', index: friend, text: game.money >= price ? `${KEY()}: hire ${short_} for $${number(price)}` : `${short_} will work for you for $${number(price)}` };
+    return folk.hired(friend) ? { kind: 'chat', index: friend, text: `${KEY()}: talk to ${short_}` } : { kind: 'chat', index: friend, text: game.money >= price ? `${KEY()}: hire ${short_} for $${number(price)}` : `${short_} will work for you for $${number(price)}` };
   }
   const there = atPlace(x, z);
   if (there && there.kind !== 'none') return there;
@@ -1057,10 +1153,8 @@ function look() {
   return there;
 }
 
-const RESTS = [[STAND, 4.6], [CART, 3.6], [DOOR, 4.2], [MAILBOX, 2.6], [HILL, 6.5]];
 function atPlace(x, z) {
   const atPot = kitchen.open && Math.hypot(x - POT.x, z - POT.z) < 3.3;
-  if (farm.on && !atPot && RESTS.some(([place, reach]) => !(place === STAND && game.stand) && Math.hypot(x - place.x, z - place.z) < reach)) return { kind: 'none', text: 'Closed while you farm together' };
   if (turnedUp(game, 'animals') && Math.hypot(x - NEST.x, z - NEST.z) < 2.6) return game.nest ? { kind: 'none', text: 'Something is moving in there' } : game.animals.length < ANIMALS.length ? { kind: 'nest', text: `${KEY()}: find an egg for the nest` } : null;
   if (atPot) return { kind: 'kitchen', text: `${KEY()}: cook something` };
   if (Math.hypot(x - DOOR.x, z - DOOR.z) < 4.2) {
@@ -1081,9 +1175,10 @@ function atPlace(x, z) {
   }
   const atMail = Math.hypot(x - MAILBOX.x, z - MAILBOX.z) < 2.6;
   if (atMail && due(game)) return { kind: 'bill', text: `${KEY()}: open the bill` };
-  if (atMail && called(game) && !freed(game) && game.money >= BILL) return { kind: 'pay', text: `${KEY()}: pay grandpa's bill, all $${number(BILL)}` };
+  if (atMail && canPay(game)) return { kind: 'pay', text: `${KEY()}: pay grandpa's bill, all $${number(BILL)}` };
   if (mail(game) && atMail) return { kind: 'mail', text: `${KEY()}: ${unread() >= 0 ? 'read the new letter' : 'read the letters again'}` };
   if (Math.hypot(x - HILL.x, z - HILL.z) < 6.5) {
+    if (farm.on && voyage?.up) return { kind: 'none', text: `${calls(voyage.aboard.find(Boolean))} is up there, looking at the whole valley` };
     if (ready(game)) return { kind: 'fly', text: inflated > 0.98 ? `${KEY()}: climb in` : 'Filling with warm air...' };
     if (!turnedUp(game, 'balloon')) return { kind: 'none', text: 'Grandpa\'s balloon. He never got to finish it' };
     if (game.parts < PARTS.length) return { kind: 'balloon', text: `${KEY()}: see what the balloon needs` };
@@ -1163,7 +1258,7 @@ function work(dt) {
 
 function act({ kind, index }) {
   wait = Math.max(wait, WORK[kind] ? 0.05 : 0.35);
-  const deed = { plant: plantAt, water: waterAt, pick: pickAt, dig, fix: () => shopFor('stand'), serve, sell, mail: readMail, bill: openBill, pay, seed: plantSeed, fly: () => { if (inflated > 0.98) takeOff(); }, balloon: () => openShop('balloon'), burner, meet, leave, weed: weedAt, cart: () => openShop('cart'), workshop: () => openShop('machines'), kitchen: () => openShop('kitchen'), nest: () => openShop('animals'), pat: (pet) => { if (farm.on) farm.ask('pat', [], { who: cast.who(pet) }); else pets.pat(pet); wait = 0.4; }, chat, climb: () => { if (farm.on) mount('tractor'); else climb(); }, hop: () => { if (farm.on) farm.ask('rise', place()); hop(); }, ride: (pet) => { if (farm.on) mount('horse'); else ride(pet); }, dismount: () => { if (farm.on) farm.ask('rise', place()); dismount(); } }[kind];
+  const deed = { plant: plantAt, water: waterAt, pick: pickAt, dig, fix: () => shopFor('stand'), serve, sell, mail: readMail, bill: openBill, pay, seed: plantSeed, fly: () => { if (inflated > 0.98) climbIn(); }, alight: () => farm.ask('land'), balloon: () => openShop('balloon'), burner, meet, leave, weed: weedAt, cart: () => openShop('cart'), workshop: () => openShop('machines'), kitchen: () => openShop('kitchen'), nest: () => openShop('animals'), pat: (pet) => { if (farm.on) farm.ask('pat', [], { who: cast.who(pet) }); else pets.pat(pet); wait = 0.4; }, chat, climb: () => { if (farm.on) mount('tractor'); else climb(); }, hop: () => { if (farm.on) farm.ask('rise', place()); hop(); }, ride: (pet) => { if (farm.on) mount('horse'); else ride(pet); }, dismount: () => { if (farm.on) farm.ask('rise', place()); dismount(); } }[kind];
   deed?.(index);
 }
 
@@ -1251,7 +1346,7 @@ function sow(i) {
 }
 
 function chat(friend) {
-  if (farm.on || folk.hired(friend) || game.money < FOLK.find((one) => one.id === friend.who).price) folk.talk(friend); else shopFor(friend.id);
+  if (folk.hired(friend) || game.money < FOLK.find((one) => one.id === friend.who).price) folk.talk(friend); else shopFor(friend.id);
 }
 
 function ride(pet) {
@@ -1574,11 +1669,7 @@ function grant() {
   const { wish } = game;
   if (!wish) return;
   for (const list of [basket, stock[wish.crop]]) {
-    while (wish.have < wish.of) {
-      const best = list.filter((item) => fits(wish, item)).sort((a, b) => worth(a) - worth(b))[0];
-      if (!best) break;
-      list.splice(list.indexOf(best), 1);
-      wish.have++;
+    while (handsOver(wish, list)) {
       pickups.add(wish.crop, eye, new THREE.Vector3(STAND.x + 0.4, 1.3, STAND.z - 2.3), { delay: wish.have * 0.05, size: 1.3 });
       drawLoad();
       drawStock();
@@ -1586,11 +1677,12 @@ function grant() {
   }
   if (wish.have < wish.of) return;
   earn(wish.pays);
-  game.wishes++;
-  game.known = Math.min(VALLEY, game.known + 1);
-  game.wish = null;
+  granted(game);
   wishWait = 14;
-  shout(`You made ${nameOf(wish.who)}'s day!`, `They paid $${number(wish.pays)} and told a friend`);
+  thankful(wish.who, wish.pays);
+}
+function thankful(who, pays) {
+  shout(`You made ${nameOf(who)}'s day!`, `They paid $${number(pays)} and told a friend`);
   sound.bought();
   bits.burst(STAND.x + 1.6, 2, STAND.z - 1.6, 30, { color: colors.gold, size: 0.06, speed: 5, lift: 1.6, float: 0.5, span: 1.2 });
 }
@@ -1599,7 +1691,7 @@ function wishing(dt) {
   if (game.wish || !game.stand || game.served < 12 || flight) return;
   wishWait -= dt;
   if (wishWait > 0) return;
-  game.wish = newWish(game, [...new Set(garden.plots.filter((plot) => plot.left > 3 && isFruit(plot.crop)).map((plot) => plot.crop))]);
+  game.wish = newWish(game, hopeful(garden.plots));
   learn('wish');
   sound.page();
 }
@@ -1635,7 +1727,7 @@ function fillStand(dt) {
   if (!game.stand || !near(STAND, 4.6)) return;
   if (farm.on) {
     stocking -= dt;
-    if (stocking > 0 || arriving.length || prize || !basket.some((item) => stock[item.crop].length < ROOM)) return;
+    if (stocking > 0 || arriving.length || prize || !(basket.some((item) => stock[item.crop].length < ROOM) || (game.wish && pantry().some((item) => fits(game.wish, item))))) return;
     stocking = 1.5;
     farm.ask('stock');
     return;
@@ -1671,9 +1763,19 @@ function serve() {
 }
 
 function shopFor(id) {
-  const parts = game.parts;
+  if (farm.on) {
+    const offer = offers(game).find((one) => one.id === id);
+    if (!offer || offer.price === null || offer.locked || game.money < offer.price) sound.no(); else farm.ask('buy', [], { what: id });
+    return false;
+  }
   if (!buy(game, id)) { sound.no(); return false; }
   sound.bought();
+  arrived(id, true);
+  team.sync();
+  save();
+  return true;
+}
+function arrived(id, own) {
   if (id === 'stand') {
     showStand();
     for (let i = 0; i < 5; i++) puffs.burst(STAND.x, 0.6, STAND.z - 2.4 + i * 1.2, 6, { color: colors.dust, size: 0.5, speed: 4, lift: 0.8, float: 0.93, span: 1.1 });
@@ -1687,17 +1789,15 @@ function shopFor(id) {
     showStand();
     for (let i = 0; i < 9; i++) puffs.burst(STAND.x + 0.6, 0.8 + (i % 3), STAND.z - 6 + i * 1.5, 5, { color: colors.dust, size: 0.7, speed: 4, lift: 0.8, float: 0.93, span: 1.3 });
   }
-  if (FOLK.some((one) => one.id === id)) { folk.sync(true); const one = folk.all.find((p) => p.who === id); one.cheer = 2; folk.talk(one); }
-  if (id === 'barn') { shot = { time: 0, barn: game.barn }; if (!playing) play(); }
-  if (id === 'robot') robots.sync();
+  if (FOLK.some((one) => one.id === id)) { folk.sync(true); const one = folk.all.find((p) => p.who === id); one.cheer = 2; if (own) folk.talk(one); }
+  if (id === 'barn' && own) { shot = { time: 0, barn: game.barn }; if (!playing) play(); }
+  if (id === 'barn' && !own) world.barn.show(game.barn);
+  if (id === 'robot' && !farm.on) robots.sync();
   if (id === 'field') {
     const [x, z] = FIELDS[game.fields - 1];
     for (let i = 0; i < 9; i++) puffs.burst(x + (i % 3 - 1) * 2.4, 0.3, z + (Math.floor(i / 3) - 1) * 2.4, 3, { color: colors.dust, size: 0.5, speed: 3, lift: 0.8, float: 0.93, span: 1.2 });
   }
-  if (mail(game) > 0 && unread() >= 0 && game.parts === parts) learn('letter');
-  team.sync();
-  save();
-  return true;
+  if (mail(game) > 0 && unread() >= 0 && !(own && PARTS.some((part) => part.id === id))) learn('letter');
 }
 
 function showStand() {
@@ -1725,13 +1825,13 @@ function letter(i) {
 function openBill() {
   sound.page();
   sound.read('bill-1');
-  paper(DEMAND.title, DEMAND.text, [[DEMAND.answer, () => { sound.read(null); game.debt.heard = 1; save(); play(); }]]);
+  paper(DEMAND.title, DEMAND.text, [[DEMAND.answer, () => { sound.read(null); if (farm.on) farm.ask('heard'); else game.debt.heard = 1; save(); play(); }]]);
 }
 
 function pay() {
-  if (freed(game) || !called(game) || game.money < BILL) { sound.no(); wait = 0.8; return; }
-  game.money -= BILL;
-  game.debt.done = true;
+  if (!canPay(game)) { sound.no(); wait = 0.8; return; }
+  if (farm.on) { farm.ask('pay'); return; }
+  settleBill(game);
   shot = { time: 0, paid: true };
   sound.bought();
   save();
@@ -1832,8 +1932,8 @@ function growing(dt) {
   if (sprout > 0.7) tree.update(dt, game);
   const first = 62 * smooth(0.7, 7, sprout) ** 1.5;
   const { debt } = game;
-  const t = shot?.paid ? shot.time - 4 : debt.done ? 99 : -1;
-  const far = t < 0 ? 0 : 420 * (Math.min(t, 6) / 6) ** 1.9;
+  const t = shot?.paid ? shot.time - 4 : debt.done && !views.some((one) => one.paid) ? 99 : -1;
+  const far = spread(t);
   Object.assign(wake, { x: TREE.x, z: TREE.z, reach: Math.max(first, far), grey: t > 6 ? 0 : 0.94 - 0.36 * smooth(2, 7, sprout), sky: 0.82 * (1 - smooth(1.5, 6, sprout)),
     ring: t >= 0 && t < 6 ? 1.1 * (1 - smooth(4.5, 6, t)) : sprout < 7 ? 0.6 * smooth(0.7, 1.2, sprout) * (1 - smooth(4.6, 7, sprout)) : 0 });
 }
@@ -1867,14 +1967,12 @@ function paid(dt) {
     bits.burst(MAILBOX.x, 1.2, MAILBOX.z, 50, { color: colors.gold, size: 0.07, speed: 8, lift: 1.4, float: 0.35, span: 1.6 });
   }
   if (passed(4)) {
-    game.debt.won = FARMS.length;
-    game.known = Math.min(VALLEY, game.known + 4);
-    weather.set('bow', 60);
+    if (!farm.on) { bloomed(game); weather.set('bow', 60); }
     sound.home(); sound.lucky(2);
     say(HOME.at(-1));
     for (const c of [colors.gold, colors.bow, colors.star, colors.spark]) bits.burst(TREE.x, 4, TREE.z, 60, { color: c, size: 0.13, speed: 11, lift: 1.6, float: 0.5, span: 2.4, spread: 2 });
   }
-  if (t > 4) garden.plots.forEach((plot, i) => {
+  if (t > 4 && !farm.on) garden.plots.forEach((plot, i) => {
     if (plot.crop < 0 || plot.luck === 2 || !garden.in(null).includes(i) || Math.hypot(plotX(i) - TREE.x, plotZ(i) - TREE.z) > wake.reach) return;
     plot.age = 1;
     plot.luck = 2;
@@ -1936,9 +2034,11 @@ function showBalloon(dt) {
 }
 
 const smooth = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+function climbIn() { if (farm.on) { farm.ask('board'); task = null; } else takeOff(); }
+function stepOut() { const x = HILL.x + berth * 1.2; player.position.set(x, height(x, HILL.z + 6), HILL.z + 6); }
 function takeOff() {
-  if (inflated < 0.98) return;
-  flight = { time: 0, line: -1, lift: 0, fire: 2.5, over: game.flown, turned: 0 };
+  if (farm.on) { inflated = 1; shot = task = null; } else if (inflated < 0.98) return;
+  flight = { time: 0, line: -1, lift: 0, fire: 2.5, over: farm.on ? Boolean(game.told.ended) : game.flown, turned: 0 };
   player.velocity.set(0, 0, 0);
   player.yaw = Math.PI;
   player.pitch = -0.12;
@@ -1948,6 +2048,19 @@ function takeOff() {
   sound.burner();
 }
 
+const AROUND = 75;
+function touchDown() {
+  flight.landing = true;
+  $('#wash').classList.add('on');
+  setTimeout(() => {
+    $('#wash').classList.remove('on');
+    if (!flight) return;
+    land();
+    stepOut();
+    back = farm.on;
+    if (farm.on) farm.ask('land');
+  }, 900);
+}
 function burner() {
   flight.fire = 1.1;
   sound.burner();
@@ -1970,13 +2083,13 @@ function fly(dt) {
   flying.position.set(x - HILL.x, y - hillTop + 0.12, z - HILL.z);
   flying.rotation.z = Math.sin(t * 0.7) * 0.012;
   const lean = 0.55 * smooth(0, 3, f.time);
-  player.position.set(x - Math.sin(player.yaw) * lean, y + 0.3, z - Math.cos(player.yaw) * lean);
+  if (farm.on) player.position.set(...seated(together.room.me.id)); else player.position.set(x - Math.sin(player.yaw) * lean, y + 0.3, z - Math.cos(player.yaw) * lean);
   player.velocity.set(0, 0, 0);
   flame.visible = f.fire > 0;
   flame.scale.set(1, 0.8 + Math.random() * 0.45, 1);
   envelope.material.emissiveIntensity += ((f.fire > 0 ? 0.32 : 0.05) - envelope.material.emissiveIntensity) * Math.min(1, dt * 8);
   world.far = 420 + 620 * smooth(8, 60, t);
-  if (f.over) return;
+  if (f.over) { if (farm.on && f.time > AROUND && !f.landing) touchDown(); return; }
   const line = Math.floor((f.time - 9) / 7.5);
   if (line !== f.line && line >= 0) {
     f.line = line;
@@ -2074,7 +2187,7 @@ function comeDown() {
   world.relight();
   camera.fov = left.fov;
   land();
-  if (early) {
+  if (early || left.lost) {
     player.position.copy(left.at);
     player.yaw = left.yaw;
     player.pitch = left.pitch;
@@ -2084,7 +2197,7 @@ function comeDown() {
     return;
   }
   left = null;
-  const at = porch.out(-3.4, -5.6);
+  const at = porch.out(-3.4 - (farm.on ? berth * 1.3 : 0), -5.6);
   player.position.set(at.x, height(at.x, at.z), at.z);
   player.yaw = Math.atan2(at.x - porch.table.position.x, at.z - porch.table.position.z);
   player.pitch = -0.16;
@@ -2093,6 +2206,7 @@ function comeDown() {
 
 function theEnd() {
   game.flown = true;
+  if (farm.on) { back = true; game.told.ended = 1; farm.ask('land', [], { what: 'ended' }); }
   porch.table.visible = true;
   save();
   const helpers = Object.values(game.jobs).reduce((a, b) => a + b, 0);
@@ -2328,7 +2442,6 @@ const tabOf = (offer) => (['seeds', 'more'].includes(offer.page) ? 'cart' : offe
 let page = 'tools';
 function openShop(to) {
   if (!playing || flight || !turnedUp(game, 'tools')) return;
-  if (farm.on && to !== 'kitchen') { toast('The shop is closed while you farm together'); return; }
   stop();
   const tip = nextBuy();
   to ??= tip && tabOf(tip) !== 'cart' ? tabOf(tip) : page === 'cart' ? 'tools' : page;
@@ -2340,13 +2453,12 @@ function openShop(to) {
   shop.focus(card >= 0 ? card : page === 'cart' ? 1 : pages().indexOf(page) + 2);
 }
 function nextBuy() {
-  if (farm.on) return null;
   const { buy: id } = goal(game, seen, input.device);
   return id ? offers(game).find((o) => o.id === id) : advise(game);
 }
 
 const PAGES = { tools: ['Tools', 'Better tools for your own hands. The last of each line works by itself.'], cart: ['Seed store', ''], machines: ['Barn', 'Machines and robots, for when your hands are full.'], help: ['Help', 'People who would love to work here. They stay for good.'], animals: ['Animals', 'Eggs for the nest by the barn. Every one hatches into someone new.'], ranch: ['Ranch', 'More room and better tools.'], kitchen: ['Kitchen', ''], balloon: ['Balloon', 'What grandpa started. Finish it, hire one person for every job, and go.'] };
-const pages = () => Object.keys(PAGES).filter((id) => id !== 'cart' && turnedUp(game, id) && (!farm.on || id === 'kitchen'));
+const pages = () => Object.keys(PAGES).filter((id) => id !== 'cart' && turnedUp(game, id));
 function kitchenText() {
   const queue = game.pot.length - kitchen.moving.length;
   return `Three things from your basket and crates make a dish. Special crops make it worth more. ${queue ? `${queue} in the pot.` : 'The pot is empty.'}`;
@@ -2396,6 +2508,7 @@ function drawKinds() {
   $('#kinds div').replaceChildren(...CROPS.map((crop, i) => Object.assign(new Image(), { src: pictureURL[crop.id], alt: had(i) ? crop.name : 'Not found yet', title: had(i) ? crop.name : 'Not found yet', className: had(i) ? '' : 'unknown' })));
 }
 function fillShop() {
+  shopSeen = offered();
   const tip = nextBuy();
   $('#shop-money').textContent = number(game.money);
   $('#open-book').textContent = `Collection book, ${stamps(game)}`;
@@ -2458,15 +2571,27 @@ function offerCard(offer, tip) {
   button.append(image, words, price);
   button.addEventListener('click', () => {
     if (have) return;
-    const { step } = game;
+    buying = { page: offer.page, step: game.step };
     if (!shopFor(offer.id) || playing) return;
-    goal(game, seen);
-    if (learning(game) && game.step > step) { play(); return; }
-    if (offer.page === 'balloon') { shop.hide(); letter(2 + game.parts); return; }
-    fillShop();
-    shop.refocus();
+    settled(buying);
   });
   return button;
+}
+function settled({ page: from, step }) {
+  goal(game, seen);
+  if (learning(game) && game.step > step) { play(); return; }
+  if (from === 'balloon') { shop.hide(); letter(2 + game.parts); return; }
+  fillShop();
+  shop.refocus();
+}
+const offered = () => JSON.stringify([page, isNight(game), game.cart.goods, offers(game).filter((o) => tabOf(o) === page).map((o) => [o.id, o.price, o.locked, o.hidden, game.money >= o.price])]);
+let shopSeen = '';
+function restock() {
+  if (!shop.open) return;
+  $('#shop-money').textContent = number(game.money);
+  if (page === 'kitchen' || offered() === shopSeen) return;
+  fillShop();
+  shop.refocus();
 }
 
 $('#tune').addEventListener('click', () => toggleTuning(true));
@@ -2757,18 +2882,13 @@ const vine = Array.from({ length: 11 }, (_, i) => {
 });
 $('#known img').src = pictureURL.friend;
 
-function shareGoal() {
-  const price = bedPrice(game);
-  if (price === null) return errands(game, seen, input.device) ?? { text: 'Pick and sell together', at: 'next', have: 0, of: 1 };
-  return { text: 'Dig another bed', at: 'next', dollars: true, have: game.money, of: price, ready: game.money >= price ? `$${price}` : '' };
-}
 function hud(dt) {
   shownMoney += (game.money - shownMoney) * Math.min(1, dt * 10);
   if (Math.abs(shownMoney - game.money) < 1) shownMoney = game.money;
   seen.grown = game.picked ? 1 : garden.plots.reduce((most, plot) => (plot.crop < 0 ? most : Math.max(most, plot.age)), 0);
   seen.sown = garden.plots.reduce((sum, plot) => sum + Number(plot.crop >= 0), 0);
   if (game.lands.some((land, i) => land.met && !land.gave && i < game.debt.won)) { seen.held = {}; for (const { crop } of pantry()) seen.held[crop] = (seen.held[crop] ?? 0) + 1; }
-  const next = farm.on && game.earned ? shareGoal() : goal(game, seen, input.device);
+  const next = goal(game, seen, input.device);
   const inField = next.at === 'bed' || next.at === 'next' ? spotInField(next.at) : null;
   const place = typeof inField === 'string' ? PLACES[inField] : inField !== null ? [plotX(inField), plotY(inField) + 1.35, plotZ(inField)] : next.at ? PLACES[next.at] : unread() >= 0 ? [MAILBOX.x, 2.4, MAILBOX.z] : null;
   marker.visible = !flight && Boolean(place) && Math.hypot(place[0] - player.position.x, place[2] - player.position.z) > (typeof inField === 'number' ? 0 : 3);
@@ -2800,8 +2920,8 @@ function hud(dt) {
     $('#goal div').hidden = Boolean(next.ready) || (next.of <= 1 && !next.bar);
   }
   drawSlots();
-  const tip = flight || farm.on || !game.stand ? null : advise(game);
-  const shopping = turnedUp(game, 'tools') && !farm.on;
+  const tip = flight || !game.stand ? null : advise(game);
+  const shopping = turnedUp(game, 'tools');
   $('#can').hidden = !tip || tip.price > game.money || next.money || !shopping;
   $('#touch .shop').hidden = !shopping;
   const owing = called(game) && !freed(game);
@@ -2810,8 +2930,8 @@ function hud(dt) {
     $('#debt i').style.width = `${progress(game.money) * 100}%`;
     $('#debt').classList.toggle('ready', game.money >= BILL);
   }
-  $('#wish').hidden = !game.wish || farm.on;
-  if (game.wish && !farm.on) {
+  $('#wish').hidden = !game.wish;
+  if (game.wish) {
     const text = `${nameOf(game.wish.who)}: ${wishText(game.wish)}, ${game.wish.have} of ${game.wish.of}`;
     if ($('#wish span').textContent !== text) { $('#wish span').textContent = text; $('#wish img').src = pictureURL[CROPS[game.wish.crop].id]; }
   }
@@ -3025,6 +3145,8 @@ const grew = {
 function clump() { garden.clumps = neighbors.all.flatMap((p) => (game.lands[p.land].open ? [] : neighbors.left(p.land).map((n) => [n, neighbors.tugs[n]]))); }
 function simulateShared(dt) {
   magic(dt);
+  cart.update(dt, player.position);
+  nextView();
   sprinklers.update(dt, player.position, garden.raining);
   tractor.update(dt);
   growing(dt);
@@ -3104,7 +3226,7 @@ function build(dt) {
   }
   if (before < 1.2 && t >= 1.2) {
     world.barn.show(game.barn);
-    robots.sync();
+    if (!farm.on) robots.sync();
     fromBarn(0, 4, 5.4, spot);
     bits.burst(spot.x, spot.y, spot.z, 40, { color: colors.gold, size: 0.08, speed: 6, lift: 1.4, float: 0.4, span: 1.6, spread: 2 });
     sound.home();
@@ -3168,6 +3290,7 @@ function tick(dt) {
       takeSlot(full[(now + step + full.length) % full.length]);
     }
     if (flight) fly(dt);
+    else if (boarded()) player.velocity.set(0, 0, 0);
     else if (tractor.riding && !shot) tractor.drive(dt, input, player);
     else if (!shot) {
       const steps = Math.ceil(dt * 40);
@@ -3181,7 +3304,7 @@ function tick(dt) {
     if (!flight && !shot) {
       fillStand(dt);
       if (near(HILL, 9)) seen.hill = true;
-      if (!farm.on && ready(game) && inflated > 0.5 && near(HILL, 34) && !crowd.people.length) crowd.gather(game.known, team.workers);
+      if (ready(game) && inflated > 0.5 && near(HILL, 34) && !crowd.people.length) crowd.gather(game.known, farm.on ? cast.workers : team.workers);
     }
     crowd.update(dt, flight ? { x: HILL.x, z: HILL.z } : player.position, Boolean(flight));
     if (!shot) use(dt);

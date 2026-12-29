@@ -7,6 +7,7 @@ import { Stove } from './stove.js';
 import { BUILD, Herd } from './herd.js';
 import { Hosts } from './hosts.js';
 import { Sky } from './sky.js';
+import { Moments, starts } from './moments.js';
 
 const NOBODY = { x: 1e6, z: 1e6 };
 const TIRES = 2.2;
@@ -93,7 +94,7 @@ export class Staff {
   #crowd = 100;
   #fresh = true;
 
-  constructor(game, beds, stock, { loads = [], sky, seats }) {
+  constructor(game, beds, stock, { loads = [], sky, seats, moments = starts() }) {
     Object.assign(this, { game, beds, stock, seats });
     const bodies = {
       person: (n, job) => new Body(job ?? 'guest', n),
@@ -178,6 +179,16 @@ export class Staff {
       done: ({ id, tint }) => this.events.push(['cooked', id, tint]),
       landed: () => this.events.push(['landed']),
     });
+    this.moments = new Moments(game, beds, stock, this.sky, moments, {
+      took: (crop) => this.crates.add(crop),
+      stocked: () => this.events.push(['shelves']),
+      awake: (i) => this.events.push(['awake', i]),
+      wished: () => this.events.push(['wished']),
+      granted: (who, pays) => this.events.push(['granted', who, pays]),
+      heard: () => this.events.push(['heard']),
+      paid: () => this.events.push(['paid']),
+      boarded: (left) => this.events.push(['boarded', left]),
+    });
     this.#hire();
     this.#workers().forEach((w, k) => { w.load = loads[k] ?? []; });
   }
@@ -227,8 +238,8 @@ export class Staff {
     if (!this.seats.horse && this.herd.ridden) { this.herd.ridden.idle = AWAY; this.herd.ridden = null; }
   }
 
-  empty(ids) { for (const id of [...this.here.keys(), ...Object.values(this.seats)]) if (id && !ids.includes(id)) this.left(id); }
-  left(id) { this.here.delete(id); this.rise(id); }
+  empty(ids) { for (const id of [...this.here.keys(), ...Object.values(this.seats), ...(this.moments.flight?.aboard ?? [])]) if (id && !ids.includes(id)) this.left(id); }
+  left(id) { this.here.delete(id); this.rise(id); this.moments.land(id); }
 
   host(land) { return Number.isInteger(land) ? this.hosts.all[land] : undefined; }
   talk(land, take) { const host = this.host(land); if (host) this.hosts.talk(host, take); }
@@ -263,6 +274,7 @@ export class Staff {
     if (game.stand) this.sky.update(dt, false);
     if (this.bloom) { this.bloom.rest -= dt; this.crew.tend(this.bloom, dt, BLOOM); }
     this.stove.update(dt);
+    this.moments.update(dt, this.here.keys());
     if (!game.stand || game.served < 16 || (this.#crowd -= dt) > 0) return;
     this.#crowd = (110 + Math.random() * 80) * (has(game, 'crier') ? 0.5 : 1);
     this.visitors.crowd(Math.min(12, 5 + Math.floor(game.known / 8)));
