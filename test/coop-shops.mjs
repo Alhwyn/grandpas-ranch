@@ -160,6 +160,7 @@ await same('the balloon fills', () => __game.inflated > 0.98);
 const [hx, hz] = await spot(ann, 'HILL');
 await stand(ann, hx, hz + 5, 0);
 await stand(ben, hx + 1.5, hz + 14, 0.1);
+await go(160);
 await closed(ann);
 await tap(ann);
 check('Ann climbs in and waits', (await ann.evaluate(() => __game.look()?.kind)) === 'alight' && !(await ann.evaluate(() => __game.flight)), await ann.evaluate(() => __game.look()?.text));
@@ -194,6 +195,7 @@ await same('the balloon is back on the hill', () => !__game.flight && __game.wor
 
 await stand(ann, hx, hz + 5, 0);
 await stand(ben, hx + 2, hz + 24, 0.1);
+await go(200);
 await tap(ann);
 await ann.waitForFunction(() => { __game.tick(0.03); return __game.flight; }, null, { timeout: 40000, polling: 30 });
 await go(220, 0.1);

@@ -16,6 +16,7 @@ export const MILL = { x: -18, z: -25 };
 export const STAND = { x: 17, z: 5 };
 export const TRUCK = { x: 15.6, z: -5 };
 export const MAILBOX = { x: 2.6, z: 9.5 };
+export const PARK = { x: 0.2, z: 4.6, yaw: -1.2 };
 export const CART = { x: -6.6, z: 5.4, turn: 0.55 };
 export const NEST = { x: -12.4, z: 2.4 };
 export const GIFTS = { parcel: { x: 2.05, z: 10.05, turn: 0.5 }, crate: { x: 1.1, z: 5, turn: 0.2 }, scarecrow: { x: 2.35, z: 0.4, turn: 0.1 } };

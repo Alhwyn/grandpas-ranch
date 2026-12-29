@@ -1,8 +1,9 @@
-import { PLOTS } from '../place.js';
+import { CLUMPS, PARK, PLOTS, clumpAt, plotX, plotZ } from '../place.js';
 import { CROPS, RUN, bedPrice, buy, count, isFruit, newGame, offers, pace, supply, worth } from '../economy.js';
 import { Beds, RIPE } from './beds.js';
 import { Staff } from './staff.js';
 import { starts } from './moments.js';
+import { Fair } from './fair.js';
 
 const BIN = 100;
 const SKIES = ['sun', 'rain', 'storm', 'snow', 'bow', 'stars'];
@@ -11,6 +12,8 @@ const CHUNK = 150;
 const MOST = 60;
 const STEP = 0.1;
 const SHELVES = 6;
+const CLOSE = 6.5;
+const HEARS = 26;
 const QUIET = { ripe() {}, lucky() {}, marked() {}, full() {}, giant() {} };
 const short = (part) => (part >= 1 ? 1 : Math.floor(part * 1000) / 1000);
 
@@ -57,6 +60,8 @@ export class Farm {
   constructor(kept) {
     this.kept = kept;
     kept.moments ??= starts();
+    kept.fair ??= {};
+    this.fair = new Fair(kept.game, kept.seats, kept.fair);
     this.game = kept.game;
     this.beds = new Beds(kept.game);
     for (const plot of kept.plots) Object.defineProperty(plot, 'busy', { value: null, writable: true, enumerable: false });
@@ -82,15 +87,40 @@ export class Farm {
 
   close(owner) {
     count(this.game);
-    for (const id of Object.keys(this.kept.hands)) this.staff.left(id);
+    for (const id of Object.keys(this.kept.hands)) this.left(id);
     const others = Object.entries(this.kept.hands).filter(([id]) => id !== owner);
     this.staff.put([...others.flatMap(([, hand]) => hand.basket.splice(0)), ...this.staff.loads.flatMap((load) => load.splice(0))], true);
   }
 
   rows(which = () => true) { return this.kept.plots.flatMap((plot, i) => (plot.crop >= 0 && which(plot) ? [rowOf(plot, i)] : [])); }
 
-  here(id, { at, weed }) {
-    if (Array.isArray(at) && at.length === 3 && at.every(Number.isFinite)) this.staff.walked(id, ...at, Number.isInteger(weed) ? weed : -1);
+  here(id, { at, weed }, now) {
+    if (!Array.isArray(at) || at.length !== 3 || !at.every(Number.isFinite) || this.#flies(id)) return;
+    const { x, z } = this.fair.walk(id, at[0], at[1], now);
+    this.staff.walked(id, x, z, at[2], Number.isInteger(weed) ? weed : this.staff.here.get(id)?.weed ?? -1);
+  }
+
+  left(id) {
+    this.staff.left(id);
+    this.fair.forget(id);
+  }
+
+  hush(id, who, left) {
+    const host = this.staff.host(who);
+    if (host && this.fair.near(id, host.position, HEARS)) this.staff.hush(who, Number(left) || 0);
+  }
+
+  #flies(id) { const { flight } = this.staff.moments; return Boolean(flight?.up && flight.aboard.includes(id)); }
+
+  #beside(id, t, who, what) {
+    const { fair, game, staff } = this;
+    const by = (one, far = CLOSE) => Boolean(one) && fair.near(id, one, far);
+    if (t === 'meet') return by(staff.host(who)?.position);
+    if (t === 'leave') return by(staff.host(who) && staff.hosts.crates[who]?.position);
+    if (t === 'pat') return by(staff.all.get(who)?.position);
+    if (t === 'weed') return Number.isInteger(who) && Boolean(staff.host(Math.floor(who / CLUMPS.length))) && by({ x: clumpAt(who)[0], z: clumpAt(who)[1] }, fair.reach(id, t));
+    if (t === 'ride') return by(what === 'tractor' ? game.tractor ?? PARK : what === 'horse' ? staff.horse?.position : null);
+    return fair.at(id, t);
   }
 
   #holds(id) { return supply(this.game, 'carry') + (this.kept.seats.tractor === id && this.game.machines.harvester ? BIN : 0); }
@@ -109,29 +139,37 @@ export class Farm {
     };
   }
 
-  act(id, { t, at, seed, dish, who, what }, now) {
-    const { beds, game } = this;
-    const list = Array.isArray(at) ? at.slice(0, MOST).filter((i) => this.#open(i)) : [];
+  act(id, { t, at, from, seed, dish, who, what }, now) {
+    const { beds, game, fair } = this;
+    this.here(id, { at: t === 'rise' ? at : from }, now);
+    if (!this.#beside(id, t, who, what)) return null;
+    const spot = (i) => ({ i, x: plotX(i), z: plotZ(i) });
+    const close = (i) => fair.near(id, spot(i), fair.reach(id, t));
+    const asked = Array.isArray(at) && ['plant', 'water', 'pick', 'mow'].includes(t) ? [...new Set(at.slice(0, MOST))].filter((i) => this.#open(i) && close(i)) : [];
+    const list = fair.together(id, t, asked.map(spot)).map(({ i }) => i);
     if (t === 'plant') {
-      if (!CROPS[seed]) return null;
+      if (!Number.isInteger(seed) || !CROPS[seed] || !list.length || !fair.works(id, t, now, list.length)) return null;
       if (!isFruit(seed)) game.plain = seed;
       for (const i of list) beds.sow(i, seed);
-    } else if (t === 'water') { for (const i of list) if (beds.plots[i].crop >= 0 && beds.plots[i].age < 1) beds.water(i); }
+    } else if (t === 'water') { if (list.length && fair.works(id, t, now)) for (const i of list) if (beds.plots[i].crop >= 0 && beds.plots[i].age < 1) beds.water(i); }
     else if (t === 'pick') return this.#pick(id, list, now);
     else if (t === 'mow') return this.kept.seats.tractor === id ? this.#mow(id, list, now) : null;
-    else if (t === 'dig') { if (game.earned && beds.next >= 0 && beds.next === at?.[0] && game.money >= bedPrice(game)) beds.dig(); }
-    else if (t === 'sell') return this.#sell(id);
+    else if (t === 'dig') { if (game.earned && beds.next >= 0 && beds.next === at?.[0] && close(beds.next) && game.money >= bedPrice(game) && fair.works(id, t, now)) beds.dig(); }
+    else if (t === 'sell') return this.hand(id).basket.length && fair.works(id, t, now) ? this.#sell(id) : null;
     else if (t === 'wake') game.woke = true;
-    else if (t === 'serve') { count(game); this.staff.serve(this.staff.all.get(who)); }
+    else if (t === 'serve') { const one = this.staff.all.get(who); count(game); if (one?.want && fair.works(id, t, now)) this.staff.serve(one); }
     else if (t === 'pat') this.staff.pat(who);
-    else if (t === 'weed') this.staff.weed(who);
+    else if (t === 'weed') { if (fair.works(id, t, now)) this.staff.weed(who); }
     else if (t === 'buy') return this.#buy(what);
     else if (t === 'heard') this.staff.moments.hear();
     else if (t === 'pay') return this.staff.moments.pay() ? null : { refused: true };
     else if (t === 'board') this.staff.moments.board(id);
-    else if (t === 'land') this.staff.moments.land(id, what === 'ended');
+    else if (t === 'land') {
+      if (this.#flies(id)) fair.lift(id);
+      this.staff.moments.land(id, what === 'ended');
+    }
     else if (t === 'ride') this.staff.ride(id, what);
-    else if (t === 'rise') { this.here(id, { at }); this.staff.rise(id); }
+    else if (t === 'rise') this.staff.rise(id);
     else if (t === 'meet') {
       count(game);
       const { basket } = this.hand(id);
@@ -174,9 +212,13 @@ export class Farm {
     const { beds, game } = this;
     const hand = this.hand(id);
     if (now - hand.at > RUN.time * 1000) hand.run = 0;
+    const ripe = list.filter((i) => beds.state(i) === RIPE);
+    const pulls = ripe.length > 0 && beds.isGiant(ripe[0]);
+    const mine = pulls ? ripe.slice(0, 1) : ripe.filter((i) => !beds.isGiant(i));
+    if (!mine.length || hand.basket.length >= this.#holds(id) || !this.fair.works(id, 'pick', now, mine.length, pulls)) return null;
     const got = [];
-    for (const i of list) {
-      if (beds.state(i) !== RIPE || hand.basket.length >= this.#holds(id)) continue;
+    for (const i of mine) {
+      if (hand.basket.length >= this.#holds(id)) break;
       const giant = beds.isGiant(i);
       if (giant && !beds.tug(i)) continue;
       const at = giant ? beds.plots[i].part : i;

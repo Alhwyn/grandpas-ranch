@@ -45,7 +45,7 @@ export class Shared {
       this.garden.plots[i].busy = 'asked';
       this.#asked.set(i, PATIENCE);
     }
-    this.#send({ t, at, ...more });
+    this.#send({ t, at, from: this.tell.place(), ...more });
   }
 
   walk(dt, at, weed) {

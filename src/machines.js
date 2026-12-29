@@ -1,11 +1,10 @@
 import * as THREE from 'three';
-import { FIELDS, GAP, height, plotX, plotZ } from './place.js';
+import { FIELDS, GAP, PARK, height, plotX, plotZ } from './place.js';
 import { sculpture } from './models.js';
 import { art } from './art.js';
 import { Person } from './ranch.js';
 
 const { sin, cos } = Math;
-const PARK = { x: 0.2, z: 4.6, yaw: -1.2 };
 const SPEED = 8.5;
 const TURN = 1.9;
 const WIDE = GAP * 1.1;

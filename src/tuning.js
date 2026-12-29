@@ -8,8 +8,11 @@ const GROUPS = {
   World: [['grass', 'Grass height', 0, 3], ['wind', 'Wind', 0, 4]],
 };
 const KEY = 'ranch-tuning-2';
+const SHARED = ['speed', 'grow', 'luck', 'visitors', 'work', 'walkSpeed', 'runSpeed'];
 
 export class TuningPanel {
+  #own = null;
+
   constructor(root, onChange) {
     this.root = root;
     this.onChange = onChange;
@@ -26,8 +29,20 @@ export class TuningPanel {
     }
   }
 
+  share(on) {
+    if (on === Boolean(this.#own)) return;
+    if (on) {
+      this.#own = Object.fromEntries(SHARED.map((name) => [name, tune[name]]));
+      for (const name of SHARED) tune[name] = defaults[name];
+    } else {
+      Object.assign(tune, this.#own);
+      this.#own = null;
+    }
+    this.#build();
+  }
+
   #save() {
-    try { localStorage.setItem(KEY, JSON.stringify(tune)); } catch { }
+    try { localStorage.setItem(KEY, JSON.stringify({ ...tune, ...this.#own })); } catch { }
     this.onChange();
   }
 
@@ -44,6 +59,7 @@ export class TuningPanel {
         field.type = color ? 'color' : 'range';
         if (!color) Object.assign(field, { min, max, step: (max - min) / 200 });
         field.value = tune[name];
+        field.disabled = Boolean(this.#own) && SHARED.includes(name);
         const show = () => {
           shown.textContent = color ? tune[name] : Number(tune[name].toFixed(3));
           row.classList.toggle('changed', tune[name] !== defaults[name]);
@@ -80,12 +96,13 @@ export class TuningPanel {
     });
     reset.addEventListener('click', () => {
       Object.assign(tune, defaults);
+      if (this.#own) for (const name of SHARED) this.#own[name] = defaults[name];
       this.#build();
       this.#save();
     });
     const buttons = make('div');
     buttons.append(copy, reset);
-    const hint = make('p', 'Changes show at once. Click the ranch to play, WASD to walk. T closes this.');
+    const hint = make('p', this.#own ? 'Everyone on a shared farm works and walks at the same speed, so those stay as they are.' : 'Changes show at once. Click the ranch to play, WASD to walk. T closes this.');
     this.root.replaceChildren(make('h2', 'Tuning'), hint, ...rows, buttons, box);
   }
 }

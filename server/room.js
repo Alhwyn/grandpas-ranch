@@ -137,7 +137,7 @@ export default {
   async leave(room, player) {
     if (room.memory.spare === player.id) delete room.memory.spare;
     const farm = farmOf(room);
-    farm?.staff.left(player.id);
+    farm?.left(player.id);
     if (room.players.length) { if (farm) tell(room, farm); return; }
     await keep(room);
     live.delete(room.code);
@@ -156,6 +156,7 @@ export default {
       else room.send({ t: 'over', why: memory.over }, { to: player.id });
       return;
     }
+    if (!memory.farm && room.players[0].id !== player.id) return;
     if (message?.t === 'lay') {
       if (memory.farm) return;
       const laid = memory.laid?.by === player.id ? memory.laid : { rows: [], crates: [] };
@@ -185,9 +186,13 @@ export default {
     }
     const farm = farmOf(room);
     if (!farm) return;
-    if (message?.t === 'here') { farm.here(player.id, message); return; }
-    if (message?.t === 'hush') { farm.staff.hush(message.who, Number(message.left) || 0); return; }
-    if (message?.t === 'open' || message?.t === 'hello') { claim(room, farm, player, message.key); show(room, farm, player.id); return; }
+    if (message?.t === 'here') { farm.here(player.id, message, room.now()); return; }
+    if (message?.t === 'hush') { farm.hush(player.id, message.who, message.left); return; }
+    if (message?.t === 'open' || message?.t === 'hello') {
+      claim(room, farm, player, message.key);
+      if (farm.fair.spend(player.id, 'asks', 1, room.now())) show(room, farm, player.id);
+      return;
+    }
     if (message?.t === 'home') { if (memory.key && message.key === memory.key) await home(room, player); return; }
     tell(room, farm, player.id, farm.act(player.id, message ?? {}, room.now()));
   },

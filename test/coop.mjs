@@ -238,7 +238,7 @@ check('Ben gets off for both', !(await ben.evaluate(() => __game.pets.ridden)) &
 const left = await ann.evaluate(async () => { const { clumpAt } = await import('/src/place.js'); const [x, z] = clumpAt(5); Object.assign(__game.player.position, { x, z: z + 1.5 }); Object.assign(__game.player, { yaw: 0, pitch: -0.75 }); return __game.neighbors.left(0); });
 check('weeds are left', left.includes(5), left.join());
 await ben.evaluate(() => { const { x, z } = __game.neighbors.all[0].position; Object.assign(__game.player.position, { x: x - 6, z: z + 7 }); Object.assign(__game.player, { yaw: -0.7, pitch: -0.12 }); });
-await go(6);
+await go(140);
 await picture(ben, '15-weeds-ben');
 await work(ann, 40);
 await go(10);
@@ -246,7 +246,7 @@ await same('Ann pulls weeds, gone for both', () => __game.neighbors.left(0).incl
 await go(330);
 await same('the neighbor pulls the rest, the field opens for both', () => __game.game.lands[0].open);
 await ben.evaluate(() => { const { x, z } = __game.neighbors.all[1].position; Object.assign(__game.player.position, { x: x + 1.6, z }); Object.assign(__game.player, { yaw: Math.PI / 2, pitch: 0.05 }); });
-await go(10);
+await go(160);
 await tap(ben);
 await same('Ben meets the second neighbor for both', () => __game.game.lands[1].met);
 check('the neighbor speaks to Ben', (await ben.textContent('#words')).length > 5, await ben.textContent('#words'));

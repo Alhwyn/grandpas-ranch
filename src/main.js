@@ -376,6 +376,7 @@ const cast = new Cast(bodies, game, garden, {
 });
 const farm = new Shared(game, garden, stock, cast, () => together.room, () => together.me, {
   started: startSharing,
+  place: () => place(),
   home() { if (left) left.homed = true; else takeHome(); },
   over,
   ready(items, first, owner) {
@@ -750,6 +751,7 @@ function startSharing() {
   stocking = 0;
   garden.clumps = [];
   weather.led = true;
+  tuning.share(true);
 }
 function goHome() {
   homing = 0;
@@ -757,6 +759,7 @@ function goHome() {
   if (!farm.on) { returned(); return; }
   hearOut(null);
   farm.close();
+  tuning.share(false);
   if (flight && !left) land();
   if (voyage && !left) flying.position.set(0, 0.12, 0);
   flying.visible = true;

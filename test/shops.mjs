@@ -1,4 +1,5 @@
 import server from '../server/room.js';
+import { honest } from './honest.mjs';
 import { BEDS, CROPS, newGame } from '../src/economy.js';
 import { Beds } from '../src/rules/beds.js';
 import { itemOf, rowOf } from '../src/rules/farm.js';
@@ -12,16 +13,18 @@ const open = (change, { basket = [], crates = [], ripe = [], sky, code }) => {
   let time = 1e6;
   let sent = [];
   let streams = [];
+  let last = null;
+  const places = () => (last ? unpackPlaces(last).places : null);
   let biggest = 0;
   const room = {
     code, memory: {}, players: names.map((id) => ({ id })), now: () => time,
     send(message, { to } = {}) { const text = JSON.stringify(message); biggest = Math.max(biggest, text.length); if (text.length > 16384) throw new Error('too big'); sent.push({ to, ...JSON.parse(text) }); },
-    stream(bytes) { if (bytes.byteLength > 1024) throw new Error('too big'); streams.push(bytes); },
+    stream(bytes) { if (bytes.byteLength > 1024) throw new Error('too big'); streams.push(bytes); last = bytes; },
   };
   const game = { ...newGame(), woke: true, stand: true, ...change };
   const beds = new Beds(game);
   for (const i of ripe) Object.assign(beds.plots[i], { crop: 0, age: 1, over: 1, left: 1 });
-  const say = (id, message) => { sent = []; server.message(room, { id }, JSON.parse(JSON.stringify(message))); return sent; };
+  const say = (id, message) => { sent = []; server.message(room, { id }, honest(room.memory.farm, id, JSON.parse(JSON.stringify(message)), places())); return sent; };
   say('ann', { t: 'lay', rows: ripe.map((i) => rowOf(beds.plots[i], i)) });
   say('ann', { t: 'lay', crates });
   const first = say('ann', { t: 'open', game, basket, sky });
