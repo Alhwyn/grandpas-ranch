@@ -52,12 +52,12 @@ Friends share a farm through Patch's rooms (`window.patch.rooms`). They see each
 - The balloon waits 20 seconds after the first friend climbs in, or lifts off as soon as everyone is aboard. Who is aboard sees the ending; the others can watch it rise and fly later
 - The tractor and the horse each have one seat. A page asks for it (`ride`), the room gives it to one player and takes it back when they climb down or leave; the others see the rider through the friend's own updates. The room does the tractor's picking (`mow`), so nothing is picked twice
 - `node test/farm.mjs` and `node test/staff.mjs` check the room's rules in plain Node: nobody gets a carrot twice, no customer is served twice, one pot, late joiners, odd messages, a room that restarts
-- The menu's "Single player" and "Co-op" are hidden in a normal build, which keeps the old menu. `npm run dev` shows them inside `pch dev`, and `VITE_COOP=1 npm run build` makes a private version that has them, with the game server bundled into `dist/server`. Never promote that version to public
+- On Patch the menu offers "Single player" and "Co-op"; anywhere else the game has no rooms and keeps a plain menu. `npm run build` bundles the game server into `dist/server`, and Patch runs it for every room
 - `node test/shops.mjs` checks shops, wishes, the bill and the balloon in the room without a browser, and `node test/coop-shops.mjs <folder>` plays them with two friends
 - `node test/back.mjs` checks in plain Node how a farm is stored, moved and taken home, and `node test/coop-back.mjs <folder>` plays closing the game, coming back and losing the connection
 - `node test/coop.mjs <folder>` plays two friends against `npx vite --port 5199`, with `test/rooms.js` standing in for Patch's rooms, and saves pictures
 - `node test/presents.mjs` checks the presents in plain Node, and `node test/gifts.mjs <folder>` plays them as a guest, signed in, past midnight, with a lost connection and in co-op, with `test/account.js` standing in for Patch's sign-in
-- With Patch's real rooms: `VITE_COOP=1 NODE_ENV=development npx vite build --mode development --outDir <folder>`, then `pch dev alhwyn/grandpas-ranch <folder>`, and open `?test=1` and `?test=2`
+- With Patch's real rooms: `NODE_ENV=development npx vite build --mode development --outDir <folder>`, then `pch dev alhwyn/grandpas-ranch <folder>`, and open `?test=1` and `?test=2`
 
 ## Sounds
 
