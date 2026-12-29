@@ -1,7 +1,10 @@
+import { tie, tied } from './save.js';
+
 export const MOST = 4;
 export const OPEN = Boolean(import.meta.env.DEV || import.meta.env.VITE_COOP);
 const EVERY = 1 / 15;
-const KEEP = 1440;
+export const KEEP = 1440;
+export const CLOSED = ['room_not_found', 'room_needs_update'];
 const SIZE = 13;
 const DEEDS = [null, 'water', 'plant', 'pick'];
 const SEATS = [null, 'tractor', 'horse', 'balloon'];
@@ -52,6 +55,11 @@ export class Together {
   room = null;
   busy = false;
   guest = false;
+  back = false;
+  code = null;
+  before = null;
+  me = null;
+  #last = null;
   #wait = 0;
   #lost = false;
 
@@ -60,17 +68,32 @@ export class Together {
   get able() { return OPEN && Boolean(window.patch?.has?.('rooms')); }
   get others() { return this.room ? this.room.players.filter(({ id }) => id !== this.room.me.id) : []; }
 
-  async invited() {
-    if (!this.able) return;
-    const code = (await window.patch.getLaunch())?.room;
-    if (!code) return;
+  async launched() { return this.able ? (await window.patch.getLaunch())?.room ?? null : null; }
+
+  async visit(code) {
     this.guest = true;
+    this.back = false;
+    this.code = code;
     await this.#enter(() => window.patch.rooms.join(code));
   }
 
+  async open() {
+    if (this.room) return;
+    this.guest = false;
+    const own = tied('own');
+    this.back = Boolean(own);
+    await this.#enter(async () => {
+      try { if (own?.code) return await window.patch.rooms.join(own.code); } catch (error) { if (!CLOSED.includes(error?.code)) throw error; }
+      this.back = false;
+      this.before = own;
+      const room = await window.patch.rooms.create({ max: MOST, listed: false, keep: KEEP });
+      tie('own', { code: room.code, key: own?.key ?? crypto.randomUUID(), again: Boolean(own) });
+      return room;
+    });
+  }
+
   async invite() {
-    if (!this.room) this.guest = false;
-    if (!this.room) await this.#enter(() => window.patch.rooms.create({ max: MOST, listed: false, keep: KEEP }));
+    await this.open();
     return this.room ? this.room.invite() : null;
   }
 
@@ -88,7 +111,10 @@ export class Together {
   }
 
   #listen(room) {
-    this.room = room;
+    this.room = this.#last = room;
+    this.code = room.code;
+    this.me = room.me.id;
+    this.#lost = false;
     const mine = (then) => (...all) => { if (this.room === room) then(...all); };
     room.on('stream', mine((bytes, from) => {
       if (!from) { this.on.walked(bytes); return; }
@@ -107,6 +133,13 @@ export class Together {
   }
 
   leave() { this.room?.leave(); }
+
+  forget() {
+    const last = this.#last;
+    this.room = this.#last = null;
+    try { last?.leave(); } catch { }
+    this.on.change();
+  }
 
   send(dt, state, now) {
     this.#wait -= dt;

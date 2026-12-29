@@ -26,6 +26,21 @@ const looksOf = ({ crop, age, wet, luck, size, left, over, part, marks, tug }) =
 const changed = (was, plot) => was.crop !== plot.crop || (plot.crop >= 0 && (plot.age < was.age || (plot.age >= 1 && was.age < 1) || was.wet !== plot.wet || was.luck !== plot.luck || was.size !== plot.size
   || was.left !== plot.left || was.part !== plot.part || was.marks !== plot.marks || was.tug !== plot.tug || was.full !== plot.over >= 1));
 
+const plain = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const filled = (base, value) => (value === undefined ? base : plain(base) && plain(value) ? { ...base, ...value } : value);
+export function renewed(kept) {
+  const base = { ...shared(newGame()), plain: 0 };
+  const game = { ...kept.game, ...Object.fromEntries(Object.entries(base).map(([key, value]) => [key, filled(value, kept.game[key])])) };
+  game.lands = base.lands.map((land, i) => ({ ...land, ...kept.game.lands?.[i] }));
+  const { plots } = new Beds(newGame());
+  return {
+    loads: [], sky: { kind: 'sun', left: 60 }, hands: {}, ...kept, game,
+    plots: plots.map((plot, i) => ({ ...plot, ...kept.plots[i] })),
+    stock: CROPS.map((_, k) => kept.stock?.[k] ?? []),
+    seats: { tractor: null, horse: null, ...kept.seats },
+  };
+}
+
 export class Farm {
   #looks;
   #game;
@@ -57,6 +72,20 @@ export class Farm {
   get world() { return { sky: this.staff.sky.kind, ...this.kept.seats, flight: this.staff.moments.flight }; }
 
   hand(id) { return this.kept.hands[id] ??= { basket: [], run: 0, at: 0 }; }
+
+  move(from, to) {
+    const { hands } = this.kept;
+    if (from === to || !hands[from]) return;
+    hands[to] = hands[from];
+    delete hands[from];
+  }
+
+  close(owner) {
+    count(this.game);
+    for (const id of Object.keys(this.kept.hands)) this.staff.left(id);
+    const others = Object.entries(this.kept.hands).filter(([id]) => id !== owner);
+    this.staff.put([...others.flatMap(([, hand]) => hand.basket.splice(0)), ...this.staff.loads.flatMap((load) => load.splice(0))], true);
+  }
 
   rows(which = () => true) { return this.kept.plots.flatMap((plot, i) => (plot.crop >= 0 && which(plot) ? [rowOf(plot, i)] : [])); }
 

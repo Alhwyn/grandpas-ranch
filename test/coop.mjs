@@ -31,6 +31,7 @@ await ann.click('#invite');
 await ann.waitForFunction(() => __game.farm.on);
 check('co-op opens a farm to share', (await words(ann, '#play')) === 'Start playing' && (await words(ann, '#invite')) === 'Copy invite link');
 await ann.click('#part');
+await ann.waitForFunction(() => !__game.farm.on && !__game.together.room);
 check('back returns to the two choices', (await words(ann, '#play')) === 'Single player' && (await words(ann, '#invite')) === 'Co-op' && !(await ann.isVisible('#part')));
 await ann.click('#invite');
 await ann.waitForFunction(() => __game.farm.on);
@@ -183,7 +184,7 @@ const tap = async (page) => {
   await page.evaluate(() => { const key = (type) => dispatchEvent(new KeyboardEvent(type, { code: 'KeyE', bubbles: true })); __game.tick(0.5); key('keydown'); __game.tick(0.05); __game.tick(0.05); key('keyup'); });
   await go(14);
 };
-const beside = (page, who) => page.evaluate((who) => { const { x, z } = __game.pets.all.find((one) => one.who === who).position; Object.assign(__game.player.position, { x: x + 1.4, z }); Object.assign(__game.player, { yaw: Math.PI / 2, pitch: 0 }); __game.player.velocity.set(0, 0, 0); }, who);
+const beside = (page, who) => page.evaluate((who) => { const pet = __game.pets.all.find((one) => one.who === who); const { x, z } = pet.position; const sides = Array.from({ length: 8 }, (_, i) => ({ x: x + Math.cos(i * Math.PI / 4) * 1.4, z: z + Math.sin(i * Math.PI / 4) * 1.4 })); Object.assign(__game.player.position, sides.find((side) => __game.pets.near(side) === pet) ?? sides[0]); Object.assign(__game.player, { yaw: Math.PI / 2, pitch: 0 }); __game.player.velocity.set(0, 0, 0); }, who);
 await remake((farm) => {
   Object.assign(farm.game, { animals: ['sheep', 'dog', 'duck', 'horse', 'pig'], machines: { sprinkler: 0, tractor: 1, harvester: 1 }, tractor: { x: 0, z: 8, yaw: 0 }, fields: 2, seeds: 3, jobs: { keeper: 0, waterer: 0, picker: 0 }, robots: 0 });
   farm.game.debt.won = 2;
@@ -256,13 +257,13 @@ await same('stars fall for both', () => __game.weather.kind === 'stars' && __gam
 await remake((farm) => { farm.sky = { kind: 'sun', left: 300 }; });
 await stand(ann, 0, 8, 0);
 await stand(ben, 0.6, 3.5, Math.PI);
-const own = await ann.evaluate(() => { const { beds, money } = JSON.parse(localStorage.getItem('ranch')).game; return { beds, money }; });
+const own = await ann.evaluate(async () => { const { beds, money } = (await import('/src/economy.js')).newGame(); return { beds, money }; });
 const dee = await enter('?player=Dee&room=TEST22');
 await dee.waitForFunction(() => __game.farm.on);
 const [d, now] = [await state(dee), await state(ann)];
 check('who comes late sees the farm as it is', d.money === now.money && d.beds === 16 && JSON.stringify(d.plots.map(([crop]) => crop)) === JSON.stringify(now.plots.map(([crop]) => crop)), `$${d.money}, ${d.beds} beds`);
 await dee.evaluate(() => { document.querySelector('#play').click(); });
-await dee.click('#part', { timeout: 5000 }).catch(() => dee.evaluate(() => __game.together.leave()));
+await dee.click('#part', { timeout: 5000 }).catch(() => dee.evaluate(() => __game.leaveFarm()));
 await dee.waitForFunction(() => !__game.farm.on);
 check('a guest goes home to their own ranch', await dee.evaluate(({ beds, money }) => __game.game.beds === beds && __game.game.money === money && !__game.playing, own), `${own.beds} beds, $${own.money}`);
 await dee.close();
@@ -274,7 +275,7 @@ check('the menu says the own ranch is safe', (await ben.textContent('#menu .text
 await ben.click('#part');
 await ann.waitForFunction(() => !__game.friends.all.has('Ben'));
 check('Ben leaves and is gone', true);
-await ann.evaluate(() => __game.together.leave());
+await ann.evaluate(() => __game.leaveFarm());
 await ann.waitForFunction(() => !__game.farm.on);
 await step(ann, 10);
 check('the inviter keeps the farm', await ann.evaluate(() => __game.playing && __game.game.beds === 16 && JSON.parse(localStorage.getItem('ranch')).game.beds === 16));
