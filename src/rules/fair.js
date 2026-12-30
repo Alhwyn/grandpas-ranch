@@ -1,5 +1,5 @@
 import { alone, span, supply, width } from '../economy.js';
-import { HILL, MAILBOX, STAND, TREE, TRUCK } from '../place.js';
+import { HILL, MAILBOX, OUT, STAND, TREE, TRUCK } from '../place.js';
 import { defaults } from './tune.js';
 
 const EASY = 1.15;
@@ -15,7 +15,7 @@ const POUCH = 0.02;
 const SLACK = 2.5;
 const HORSE = 1.65;
 const TRACTOR = 11.5;
-const SPOTS = { sell: [TRUCK, 3.8], stock: [STAND, 4.6], serve: [STAND, 4.6], wake: [TREE, 4.4], heard: [MAILBOX, 2.6], pay: [MAILBOX, 2.6], board: [HILL, 6.5] };
+const SPOTS = { sell: [TRUCK, 3.8], stock: [STAND, 4.6], serve: [STAND, 4.6], wake: [TREE, 4.4], heard: [MAILBOX, 2.6], pay: [MAILBOX, 2.6], board: [HILL, 6.5], out: [OUT, 4.6] };
 const within = (v) => Math.min(EDGE, Math.max(-EDGE, v));
 
 export class Fair {

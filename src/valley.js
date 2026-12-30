@@ -12,7 +12,7 @@ const LINES = 4;
 const dummy = new THREE.Object3D();
 const SPHERE = new THREE.Sphere(new THREE.Vector3(), 24);
 
-function board(...lines) {
+export function board(...lines) {
   const c = document.createElement('canvas');
   c.width = 1024; c.height = 380;
   const g = c.getContext('2d');

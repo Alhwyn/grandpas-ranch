@@ -42,6 +42,14 @@
   <div id="prompt" hidden><small></small><kbd></kbd><img alt=""><span></span></div>
   <div id="bar" hidden><div id="tools"></div><div id="seeds"></div><div id="pack"></div></div>
 </div>
+<div id="acre" hidden>
+  <canvas id="acre-view" aria-label="A machine working a huge field"></canvas>
+  <div class="money"><i class="coin"></i><b>$0</b></div>
+  <div id="acre-top"><b>0%</b> <span></span><div><i></i></div></div>
+  <div id="acre-keys"></div>
+  <div id="acre-side"><button id="acre-home">Back to the ranch</button><button id="acre-map">Farms</button><button id="acre-shop">Seed store</button><button id="acre-eye"></button></div>
+  <div id="acre-sign" hidden><h1></h1><p></p><button></button></div>
+</div>
 <div id="speed" hidden></div>
 <div id="toasts"></div>
 <div id="touch" hidden>
@@ -106,6 +114,22 @@
     <div id="offers"></div>
     <div id="kinds" hidden><b></b><div></div></div>
     <button id="close-shop" class="item primary">Back to the ranch</button>
+  </div>
+</section>
+<section id="farms" class="screen" hidden>
+  <div class="book">
+    <header><h1>The valley's long fields</h1><div class="money"><i class="coin"></i><b></b></div></header>
+    <p class="text">Every farm has its own huge field and its own machine.</p>
+    <div class="cards"></div>
+    <button class="item primary close"></button>
+  </div>
+</section>
+<section id="loads" class="screen" hidden>
+  <div class="book">
+    <header><h1>Seed by the load</h1><div class="money"><i class="coin"></i><b></b></div></header>
+    <p class="text"></p>
+    <div class="cards"></div>
+    <button class="item primary close">Back to the field</button>
   </div>
 </section>
 <section id="bag" class="screen" hidden>

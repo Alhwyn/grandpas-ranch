@@ -27,6 +27,7 @@ export function placeAt(states, time) {
   }
   const a = states[next - 1];
   const b = states[next];
+  if (a.acre !== b.acre) return b;
   if (Math.hypot(b.x - a.x, b.z - a.z) > JUMP) return b;
   const f = (time - a.at) / (b.at - a.at);
   return { ...b, x: mix(a.x, b.x, f), y: mix(a.y, b.y, f), z: mix(a.z, b.z, f), yaw: around(a.yaw, b.yaw, f), done: b.doing === a.doing ? mix(a.done, b.done, f) : b.done };
@@ -66,6 +67,8 @@ export class Friends {
       const late = Math.min(...states.map(({ at, heard }) => heard - at));
       friend.late = friend.late === null || Math.abs(late - friend.late) > 250 ? late : mix(friend.late, late, Math.min(1, dt * 3));
       const state = placeAt(states, now - friend.late - BEHIND);
+      friend.now = state;
+      if (state.acre) { person.visible = false; friend.seat = null; continue; }
       const last = states.at(-1);
       const away = last.away || now - last.heard > QUIET;
       person.position.set(state.x, state.y, state.z);
@@ -89,10 +92,11 @@ export class Friends {
   }
 
   #add(id) {
-    const person = new Person(clothesOf(id));
+    const number = clothesOf(id);
+    const person = new Person(number);
     person.visible = false;
     this.scene.add(person);
-    const friend = { person, states: [], late: null, name: null, label: null, seat: null, speed: 0 };
+    const friend = { person, number, states: [], late: null, name: null, label: null, seat: null, speed: 0 };
     this.all.set(id, friend);
     return friend;
   }

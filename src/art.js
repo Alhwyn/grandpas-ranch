@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { restore } from './squeeze.js';
 
-const files = import.meta.glob('./art/*.bin', { query: '?url', import: 'default', eager: true });
+const files = import.meta.glob(['./art/*.bin', '!./art/fleet-*.bin'], { query: '?url', import: 'default', eager: true });
+const machines = import.meta.glob('./art/fleet-*.bin', { query: '?url', import: 'default', eager: true });
 const HANDS = 1.3;
 
 async function bytes(url) {
@@ -46,7 +47,12 @@ async function read(url, plain, beast) {
   return geometry;
 }
 
-export const art = Object.fromEntries(await Promise.all(Object.entries(files).map(async ([path, url]) => {
+const unpack = async (some) => Object.fromEntries(await Promise.all(Object.entries(some).map(async ([path, url]) => {
   const name = path.match(/([^/]+)\.bin$/)[1];
   return [name, await read(url, name === 'left' || name === 'right', name.startsWith('beast-'))];
 })));
+
+export const art = await unpack(files);
+
+let fetched = null;
+export const fetchMachines = () => (fetched ??= unpack(machines).then((more) => Object.assign(art, more), (error) => { fetched = null; throw error; }));

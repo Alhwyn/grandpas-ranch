@@ -196,6 +196,7 @@ function plain(game, seen, hands) {
   if (!game.woke) return { text: 'Plant grandpa\'s last seed', have: 0, of: 1, at: 'tree', how: `${hands.move} At the bare soil, ${hands.use}.` };
   if (game.money >= BILL && !freed(game) && game.debt.heard) return { text: 'Pay grandpa\'s bill at the mailbox', have: 1, of: 1, at: 'mail', how: 'You have a billion dollars.' };
   while (game.step < FIRST.length && FIRST[game.step].done(game, seen) >= FIRST[game.step].of) game.step++;
+  if (game.machines.tractor && !game.acres[0].turn) return { text: 'Plow grandpa\'s long field', have: game.acres[0].paid, of: 1, bar: true, at: 'out', picture: 'tractor', how: `It is past the road, with his last pumpkins on it. Follow the compass to the sign and ${hands.tap}.` };
   const first = FIRST[game.step];
   if ((!first || first.at === 'hill') && !ready(game) && !game.flown) { const job = errand(game, seen, hands); if (job) return job; }
   if (first?.buy) {
