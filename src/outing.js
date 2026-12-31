@@ -1,6 +1,5 @@
 import { ACRES, awake, opened } from './acres.js';
-import { Acres, loadOf, seedsFor, toolOf, working, worthOf } from './rules/acres.js';
-import { CROPS } from './economy.js';
+import { Acres, cropOf, loadOf, seedsFor, toolOf, working, worthOf } from './rules/acres.js';
 import { Menu } from './menu.js';
 
 const NEAR = 1.2;
@@ -10,8 +9,7 @@ const FULL = 0.975;
 const HINT = 9;
 const DOES = { plow: 'Harvest and plow', pick: 'Start picking', cut: 'Cut it down', load: 'Start the train', float: 'Let the water in' };
 const AFTER = { pick: 'These vines are done. Now set young ones in the rows.', cut: 'Sow right into the stubble.', float: 'The water drains, and the mud is ready for seed.' };
-const nameOf = (id) => CROPS.find((crop) => crop.id === id);
-const many = (id) => { const { many: word } = nameOf(id); return word[0].toUpperCase() + word.slice(1); };
+const many = (id) => { const { many: word } = cropOf(id); return word[0].toUpperCase() + word.slice(1); };
 const make = (tag, more, ...inside) => { const one = Object.assign(document.createElement(tag), more); one.append(...inside); return one; };
 
 export class Outing {
@@ -72,8 +70,8 @@ export class Outing {
       const acre = game.acres[i];
       const mine = opened(game, i);
       const up = awake(game, i);
-      const picture = make('img', { alt: '', src: this.#view?.portraits[farm.uses] ?? this.pictures[farm.crop] });
-      const state = !mine ? farm.about : { stand: `${many(acre.crop)} are ready.`, bare: farm.sows ? 'The rows wait for young vines.' : 'The soil waits for seed.', sow: farm.sows ? 'Half planted.' : 'Half sown.', grow: `${many(acre.crop)} are growing.`, done: 'In full bloom.' }[acre.phase].replace('Corn are', 'Corn is');
+      const picture = make('img', { alt: '', src: this.#view?.portraits[farm.uses] ?? this.pictures[farm.crop] ?? this.pictures.tractor });
+      const state = !mine ? farm.about : { stand: `${many(acre.crop)} are ready.`, bare: farm.sows ? 'The rows wait for young vines.' : 'The soil waits for seed.', sow: farm.sows ? 'Half planted.' : 'Half sown.', grow: `${many(acre.crop)} are growing.`, done: 'In full bloom.' }[acre.phase].replace(/^(Corn|Wheat) are/, '$1 is');
       const here = this.on && i === this.i;
       const button = make('button', { className: `item${mine || (up && game.money >= farm.price) ? ' primary' : ''}` });
       if (here) button.textContent = 'You are here';
@@ -112,13 +110,13 @@ export class Outing {
     store.root.querySelector('.text').textContent = ready ? (sows ? 'One load fills the planter and sets the whole vineyard.' : 'One load fills the seeder and sows the whole field.')
       : acre.phase !== 'stand' ? (sows ? 'These rows are already planted.' : 'This field is already sown.')
       : sows ? 'Pick the whole vineyard first. Then one load of young vines fills all the rows.' : 'Clear the whole field first. Then one load of seed sows all of it.';
-    store.root.querySelector('.cards').replaceChildren(...[...seedsFor(game, i)].sort((a, b) => loadOf(a, i) - loadOf(b, i)).map((id) => {
+    store.root.querySelector('.cards').replaceChildren(...[...seedsFor(game, i)].sort((a, b) => Number(b === 'wheat') - Number(a === 'wheat') || loadOf(a, i) - loadOf(b, i)).map((id) => {
       const load = loadOf(id, i);
       const lacks = load - game.money;
       const pays = worthOf({ crop: id }, i) * times;
       const button = make('button', { className: 'item offer', disabled: !ready || lacks > 0 },
-        make('img', { alt: '', src: this.pictures[id] }),
-        make('strong', { textContent: nameOf(id).name }),
+        make('img', { alt: '', src: this.#view?.portraits[id] ?? this.pictures[id] }),
+        make('strong', { textContent: cropOf(id).name }),
         make('small', { textContent: `${times > 1 ? 'Five pickings pay' : 'The harvest pays'} ${cash(pays)}` }),
         make('em', { textContent: ready && lacks > 0 ? `${cash(lacks)} short` : load ? cash(load) : 'Free' }));
       button.classList.toggle('poor', button.disabled);
@@ -189,7 +187,7 @@ export class Outing {
     const { acre, i } = this;
     const { did, verb } = ACRES[i];
     const crop = many(acre.crop);
-    const corn = acre.crop === 'corn';
+    const corn = acre.crop === 'corn' || acre.crop === 'wheat';
     if (acre.phase === 'bare') this.#sign([`Field ${did}`, `${crop} sold for ${this.cash(this.sold ?? worthOf(acre, i))}. ${AFTER[verb] ?? 'Now the soil needs seed.'}`, ACRES[i].sows ? 'Buy young vines' : 'Buy a load of seed', () => this.openStore()], wait);
     else if (acre.phase === 'done') this.#sign(['The valley is gold', 'Every farm can see it from the road.', 'Fly again', () => { if (this.farm.on) this.farm.ask('again'); else this.acres.again(i); this.#start(); }], wait);
     else if (acre.phase === 'stand') {

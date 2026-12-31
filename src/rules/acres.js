@@ -1,5 +1,5 @@
 import { CROPS } from '../economy.js';
-import { ACRES, DRIVE, GROW, KINDS, LONG, SEEDER, SIDE, WIDE, awake, newTurf, opened } from '../acres.js';
+import { ACRES, DRIVE, GROW, KINDS, LONG, SEEDER, SIDE, WHEAT, WIDE, awake, newTurf, opened } from '../acres.js';
 
 const { sin, cos, min, max, floor, ceil, abs, hypot } = Math;
 export const CELL = 2.5;
@@ -17,8 +17,8 @@ const POINTS = 40;
 const HEX = /^[0-9a-f]*$/;
 const LETTERS = ALL / 4;
 
-const cropOf = (id) => CROPS.find((crop) => crop.id === id);
-export const loadOf = (id, i = 0) => ACRES[i].load ?? cropOf(id).seed * LOAD;
+export const cropOf = (id) => (id === WHEAT.id ? WHEAT : CROPS.find((crop) => crop.id === id));
+export const loadOf = (id, i = 0) => ACRES[i].load ?? cropOf(id).load ?? cropOf(id).seed * LOAD;
 export const worthOf = ({ crop, old }, i) => (i || old ? ACRES[i].worth : cropOf(crop).pays * HARVEST);
 export const seedsFor = (game, i) => (i ? [ACRES[i].crop] : KINDS.filter((id) => CROPS.findIndex((crop) => crop.id === id) < game.seeds));
 export const toolOf = (i, phase) => (phase === 'sow' ? SEEDER : ACRES[i].tool);
@@ -48,7 +48,7 @@ export class Acres {
   #known = [];
 
   constructor(game, turf, on = {}) { Object.assign(this, { game, turf, on }); this.mend(); }
-  mend() { this.game.acres.forEach((acre, i) => { if (i) acre.crop = ACRES[i].crop; }); }
+  mend() { this.game.acres.forEach((acre, i) => { if (i || acre.old) acre.crop = ACRES[i].crop; }); }
 
   cells(i) {
     const text = this.turf().cells[i];

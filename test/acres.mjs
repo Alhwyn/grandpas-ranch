@@ -1,7 +1,7 @@
 import server from '../server/room.js';
 import { newGame } from '../src/economy.js';
 import { ACRES, GROW, LONG, SIDE } from '../src/acres.js';
-import { loadOf, toolOf, worthOf } from '../src/rules/acres.js';
+import { loadOf, toolOf, worthOf, seedsFor } from '../src/rules/acres.js';
 import { OUT } from '../src/place.js';
 
 let failed = 0;
@@ -70,6 +70,7 @@ function drive(world, id, i, { lanes, speed = 15, tell = 0.25 } = {}) {
   say('ann', { t: 'load', what: 'cloudberry', from: gate });
   say('ann', { t: 'load', what: 'watermelon', from: gate });
   check('seed that costs too much is not sold', farm.game.acres[0].phase === 'bare');
+  check('wheat is always in the store', seedsFor(farm.game, 0)[0] === 'wheat' && loadOf('wheat') === 100 && worthOf({ crop: 'wheat' }, 0) === 900);
   say('ann', { t: 'load', what: 'strawberry', from: gate });
   check('a load of seed fills the seeder', farm.game.acres[0].phase === 'sow' && farm.game.money === 600 - loadOf('strawberry'));
   drive(world, 'ann', 0);
@@ -103,7 +104,9 @@ function drive(world, id, i, { lanes, speed = 15, tell = 0.25 } = {}) {
 {
   const acres = newGame().acres.map((acre) => ({ ...acre, open: true }));
   Object.assign(acres[1], { crop: 'strawberry', picks: 3 });
+  acres[0].crop = 'pumpkin';
   const { farm } = open({ money: 10, stock: Array.from({ length: 26 }, () => []), acres });
+  check('grandpa\'s field starts with wheat, in older saves too', farm.game.acres[0].crop === 'wheat' && newGame().acres[0].crop === 'wheat');
   check('an older save keeps its place and gets the vines', farm.game.acres[1].crop === 'greengrapes' && farm.game.acres[1].open && farm.game.money === 10, JSON.stringify(farm.game.acres[1]));
 }
 {

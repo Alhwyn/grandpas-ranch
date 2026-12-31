@@ -69,11 +69,11 @@ const KINDS = {
   greengrapes: ['Green grapes', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map((i) => ({ at: i < 10 ? [-0.5 + floor(i / 2) * 0.25, 0.5 + (i * 3 % 5) * 0.13, (i % 2 ? 0.27 : -0.27)] : [-0.42 + (i - 10) * 0.28, 1.17, (i % 2 ? 0.17 : -0.17)], turn: [0, i * 1.7, 0], s: 1.5 })), 1.48, 'grapes'],
 };
 export const crops = [...ORDER, 'greengrapes'].map((id) => {
-  const [name, list, size, shares = id] = KINDS[id];
+  const [name, list, size, shares = id] = KINDS[id] ?? ['Wheat', null, 1.02];
   let made = null;
   return {
     id, name, size,
-    get near() { return (made ??= build(id, list, shares)); },
+    get near() { return (made ??= list ? build(id, list, shares) : wheat()); },
   };
 });
 function borne(leaves, fruit) {
@@ -111,6 +111,54 @@ function vineyard(levels, plants) {
     posts.setAttribute('borne', new THREE.BufferAttribute(new Float32Array(posts.attributes.position.count).fill(2), 1));
     return join(g, posts);
   });
+}
+const spread = (across) => Array.from({ length: across * across }, (_, i) => {
+  const wild = (k) => abs(sin(i * 12.9898 + k * 78.233) * 43758.5453) % 1;
+  const step = 1.66 / across;
+  return { at: [(i % across + 0.2 + wild(1) * 0.6) * step - 0.83, 0, (floor(i / across) + 0.2 + wild(2) * 0.6) * step - 0.83], turn: [(wild(3) - 0.5) * 0.22, wild(4) * 1.6 - 0.8, (wild(5) - 0.5) * 0.22], s: 0.88 + wild(6) * 0.26 };
+});
+function mean(g, top) {
+  const { position, color, skin } = g.attributes;
+  const sum = [0, 0, 0, 0, 0, 0];
+  let many = 0;
+  for (let i = 0; i < position.count; i++) {
+    if (position.getY(i) < top[0] || position.getY(i) > top[1]) continue;
+    [color.getX(i), color.getY(i), color.getZ(i), skin.getX(i), skin.getY(i), skin.getZ(i)].forEach((v, k) => { sum[k] += v; });
+    many++;
+  }
+  return sum.map((v) => v / many);
+}
+function spindle(rows, sides, tint) {
+  const all = { position: [], normal: [], color: [], skin: [] };
+  const index = [];
+  rows.forEach(([x, y, r], j) => {
+    for (let k = 0; k < sides; k++) {
+      const a = k / sides * Math.PI * 2;
+      all.position.push(x + cos(a) * r, y, sin(a) * r);
+      all.normal.push(cos(a) * 0.8, 0.6, sin(a) * 0.8);
+      const some = tint[min(j, tint.length - 1)];
+      all.color.push(...some.slice(0, 3));
+      all.skin.push(...some.slice(3));
+      const [p, q] = [(j - 1) * sides + k, (j - 1) * sides + (k + 1) % sides];
+      if (j) index.push(p, p + sides, q, q, p + sides, q + sides);
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setIndex(index);
+  for (const [name, list] of Object.entries(all)) g.setAttribute(name, new THREE.Float32BufferAttribute(list, 3));
+  return g;
+}
+export const ear = () => join(...bear(plain(art['fleet-wheat-stalk']), SHEAF), ...bear(plain(art['fleet-wheat-ear']), SHEAF).map((g) => g.translate(0, 0, 0.02)));
+const SHEAF = [-3, -2, -1, 0, 1, 2, 3].map((k) => ({ at: [k * 0.022, abs(k) * -0.03, (k % 2) * 0.03], turn: [0, k < 0 ? Math.PI : 0, -abs(k) * 0.1], s: 1 }));
+function wheat() {
+  const [stalk, far, head, less] = ['stalk', 'stalk-far', 'ear', 'ear-far'].map((name) => plain(art[`fleet-wheat-${name}`]));
+  const [low, high, gold] = [mean(stalk, [0, 0.3]), mean(stalk, [0.5, 1]), mean(head, [0, 2])];
+  const stem = (r) => spindle([[0, 0, r], [0.03, 0.95, r * 0.6]], 3, [low, high]);
+  const grain = (r) => spindle([[0.03, 0.86, r * 0.3], [0.07, 1.0, r], [0.13, 1.16, r * 0.1]], 3, [gold]);
+  const field = (a, b, across) => borne(join(...bear(a, spread(across))), join(...bear(b, spread(across))));
+  const levels = [field(stalk, head, 6), field(far, less, 6), field(stem(0.03), less, 6), field(stem(0.05), grain(0.085), 5), field(stem(0.075), grain(0.13), 4)];
+  for (const g of levels) g.setAttribute('luck', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
+  return levels;
 }
 function build(id, list, shares) {
   const fruit = art[`${id}-small-tiny`] ?? art[`${id}-tiny`] ?? art[`${id}-small-far`];
