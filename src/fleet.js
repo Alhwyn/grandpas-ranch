@@ -359,7 +359,9 @@ const MAKERS = { picker: grapeHarvester, combine, train: pumpkinTrain, reel: mel
 
 function steelPlow() {
   const group = new THREE.Group();
-  group.add(cast('plow'));
+  const steel = cast('plow');
+  steel.scale.x = ACRES[0].tool.wide / 15;
+  group.add(steel);
   const casters = [-1, 1].map((s) => {
     const wheel = mesh(join(part(cylinder(0.46, 0.46, 0.3, 22), DARK, { turn: [0, 0, PI / 2] }), part(cylinder(0.24, 0.24, 0.34, 16), GOLD, { turn: [0, 0, PI / 2] })));
     wheel.position.set(s * ACRES[0].tool.wide * 0.4, 0.46, 0.8);

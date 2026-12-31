@@ -4,14 +4,14 @@ export const SIDE = WIDE / 2;
 export const DRIVE = 15;
 export const FLOW = 0.32;
 export const GROW = 30;
-export const SEEDER = { wide: 30, back: 5.2, press: 1, far: 1 };
+export const SEEDER = { wide: 30, back: 5.2, press: 1, far: 1, quick: 1.2 };
 export const VINES = 3.75;
 export const WHEAT = { id: 'wheat', name: 'Wheat', many: 'wheat', pays: 7.5, load: 100 };
 export const KINDS = ['wheat', 'carrot', 'strawberry', 'corn', 'tomato', 'pumpkin', 'sunflower', 'watermelon'];
 
 export const ACRES = [
   { id: 'grandpa', name: 'Grandpa', machine: 'Tractor and plow', about: 'Turns the crop under and leaves dark soil.', crop: 'wheat', verb: 'plow', did: 'plowed', price: 0, uses: 'plow', worth: 600,
-    tool: { wide: 15, back: 5.2, press: 1, far: 1 }, note: 'Grandpa\'s last wheat is still out here. Nobody came to cut it, but the soil under it is good.' },
+    tool: { wide: 18.75, back: 5.2, press: 1, far: 1, quick: 1.15 }, note: 'Grandpa\'s last wheat is still out here. Nobody came to cut it, but the soil under it is good.' },
   { id: 'nora', name: 'Nora', machine: 'Grape harvester', about: 'Drives over the vines, shakes the green grapes loose and catches them.', crop: 'greengrapes', verb: 'pick', did: 'picked', price: 4000, worth: 2400, load: 400, uses: 'picker', sows: 'planter', who: 4, paint: '#f6d7c8',
     tool: { wide: 30, back: 0, press: 0, far: 1.35 }, note: 'The strawberries by my house are for pies. These grapes are for the whole valley. Drive right over the rows, the rods shake them loose and nothing touches the ground.',
     haze: '#f3dfe6', sun: [0.62, 0.6, 0.42], light: '#ffe9dc', field: ['#8f6bb8', '#d9b4ea'], meadow: ['#4f9a52', '#9fd06a'] },

@@ -1,7 +1,7 @@
 import server from '../server/room.js';
 import { newGame } from '../src/economy.js';
 import { ACRES, GROW, LONG, SIDE } from '../src/acres.js';
-import { loadOf, toolOf, worthOf, seedsFor } from '../src/rules/acres.js';
+import { goldWorth, goldsOf, loadOf, toolOf, worthOf, seedsFor } from '../src/rules/acres.js';
 import { OUT } from '../src/place.js';
 
 let failed = 0;
@@ -24,6 +24,7 @@ const open = (change = {}, turf = []) => {
   say('ann', { t: 'open', game: rest, basket: [] });
   return { room, say, wait, get farm() { return room.memory.farm; }, get biggest() { return biggest; } };
 };
+const full = (acre, i) => worthOf(acre, i) + 4 * goldWorth(acre, i);
 const gate = [OUT.x, OUT.z, 0];
 function drive(world, id, i, { lanes, speed = 15, tell = 0.25 } = {}) {
   const { say, wait, farm } = world;
@@ -61,25 +62,26 @@ function drive(world, id, i, { lanes, speed = 15, tell = 0.25 } = {}) {
   say('ann', { t: 'out', what: 1, from: gate });
   check('a field that is not unlocked stays shut', farm.turf.out.ann.i === 0);
   drive(world, 'ann', 0, { lanes: [0, 1] });
-  check('two of ten lanes pay a fifth', farm.game.money === worthOf(farm.game.acres[0], 0) * 0.2, `$${farm.game.money}`);
+  const lucky = goldsOf(0, farm.game.acres[0]).filter(({ x }) => x < SIDE / -2).length;
+  check('two of eight lanes pay a quarter, and golden wheat on top', farm.game.money === worthOf(farm.game.acres[0], 0) * 0.25 + lucky * goldWorth(farm.game.acres[0], 0), `$${farm.game.money}`);
   const stored = structuredClone(farm.turf.cells[0]);
   check('what is plowed is kept', stored.length > 100);
   check('the other friend sees no field in the small news', world.biggest < 9000, `${world.biggest} bytes`);
-  drive(world, 'ann', 0, { lanes: [2, 3, 4, 5, 6, 7, 8, 9] });
-  check('a plowed field is bare and paid once', farm.game.acres[0].phase === 'bare' && farm.game.money === 600, `${farm.game.acres[0].phase} $${farm.game.money}`);
+  drive(world, 'ann', 0, { lanes: [2, 3, 4, 5, 6, 7] });
+  check('a plowed field is bare and paid once', farm.game.acres[0].phase === 'bare' && farm.game.money === 696, `${farm.game.acres[0].phase} $${farm.game.money}`);
   say('ann', { t: 'load', what: 'cloudberry', from: gate });
   say('ann', { t: 'load', what: 'watermelon', from: gate });
   check('seed that costs too much is not sold', farm.game.acres[0].phase === 'bare');
   check('wheat is always in the store', seedsFor(farm.game, 0)[0] === 'wheat' && loadOf('wheat') === 100 && worthOf({ crop: 'wheat' }, 0) === 900);
   say('ann', { t: 'load', what: 'strawberry', from: gate });
-  check('a load of seed fills the seeder', farm.game.acres[0].phase === 'sow' && farm.game.money === 600 - loadOf('strawberry'));
+  check('a load of seed fills the seeder', farm.game.acres[0].phase === 'sow' && farm.game.money === 696 - loadOf('strawberry'));
   drive(world, 'ann', 0);
   check('a sown field grows', farm.game.acres[0].phase === 'grow', farm.game.acres[0].phase);
   world.wait(GROW + 1);
   check('and stands again', farm.game.acres[0].phase === 'stand');
   const had = farm.game.money;
   drive(world, 'ann', 0);
-  check('the new crop pays by its price', farm.game.money - had === worthOf({ crop: 'strawberry' }, 0), `$${farm.game.money - had}`);
+  check('the new crop pays by its price', farm.game.money - had === full({ crop: 'strawberry' }, 0), `$${farm.game.money - had}`);
 }
 {
   const world = open({ money: 5000, debt: { won: 1, heard: 1, done: false } });
@@ -93,9 +95,9 @@ function drive(world, id, i, { lanes, speed = 15, tell = 0.25 } = {}) {
   check('and not sold twice', farm.game.money === 1000);
   say('eve', { t: 'out', what: 1, from: gate });
   drive(world, 'eve', 1);
-  check('the vines are picked once, then the field is bare', farm.game.acres[1].phase === 'bare' && farm.game.money === 1000 + ACRES[1].worth, `${farm.game.acres[1].phase} $${farm.game.money}`);
+  check('the vines are picked once, then the field is bare', farm.game.acres[1].phase === 'bare' && farm.game.money === 1000 + full({}, 1), `${farm.game.acres[1].phase} $${farm.game.money}`);
   say('eve', { t: 'load', what: 'greengrapes', from: gate });
-  check('a load of young vines is paid', farm.game.acres[1].phase === 'sow' && farm.game.money === 1000 + ACRES[1].worth - ACRES[1].load, `${farm.game.acres[1].phase} $${farm.game.money}`);
+  check('a load of young vines is paid', farm.game.acres[1].phase === 'sow' && farm.game.money === 1000 + full({}, 1) - ACRES[1].load, `${farm.game.acres[1].phase} $${farm.game.money}`);
   drive(world, 'eve', 1);
   check('the planter sets the whole vineyard', farm.game.acres[1].phase === 'grow', farm.game.acres[1].phase);
   world.wait(GROW + 1);
@@ -139,9 +141,9 @@ function drive(world, id, i, { lanes, speed = 15, tell = 0.25 } = {}) {
   const world = open({ money: 0 });
   const { say } = world;
   for (const id of ['ann', 'eve']) { say(id, { t: 'here', at: gate }); say(id, { t: 'out', what: 0, from: gate }); }
-  drive(world, 'ann', 0, { lanes: [0, 1, 2, 3, 4] });
-  drive(world, 'eve', 0, { lanes: [5, 6, 7, 8, 9] });
-  check('two friends plow one field together', world.farm.game.acres[0].phase === 'bare' && world.farm.game.money === 600);
+  drive(world, 'ann', 0, { lanes: [0, 1, 2, 3] });
+  drive(world, 'eve', 0, { lanes: [4, 5, 6, 7] });
+  check('two friends plow one field together', world.farm.game.acres[0].phase === 'bare' && world.farm.game.money === 696);
 }
 console.log(failed ? `${failed} failed` : 'all good');
 process.exit(failed ? 1 : 0);

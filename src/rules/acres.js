@@ -15,6 +15,8 @@ const HARVEST = 120;
 const LEAP = 12;
 const EASY = 1.15;
 const SAVED = 3;
+const GOLDS = 4;
+const GOLDEN = 0.04;
 const POINTS = 40;
 const HEX = /^[0-9a-f]*$/;
 const LETTERS = ALL / 4;
@@ -23,6 +25,14 @@ export const cropOf = (id) => (id === WHEAT.id ? WHEAT : CROPS.find((crop) => cr
 export const loadOf = (id, i = 0) => ACRES[i].load ?? cropOf(id).load ?? cropOf(id).seed * LOAD;
 export const worthOf = ({ crop, old }, i) => (i || old ? ACRES[i].worth : cropOf(crop).pays * HARVEST);
 export const seedsFor = (game, i) => (i ? [ACRES[i].crop] : KINDS.filter((id) => CROPS.findIndex((crop) => crop.id === id) < game.seeds));
+const luck = (n) => { const v = sin(n * 12.9898) * 43758.5453; return v - floor(v); };
+export const goldsOf = (i, { phase, turn }) => (phase !== 'stand' || !ACRES[i].worth ? [] : Array.from({ length: GOLDS }, (_, n) => {
+  const own = i * 71 + turn * 13 + n * 5 + 3;
+  const c = 3 + floor(luck(own) * (COLUMNS - 6));
+  const l = floor((n + 0.2 + luck(own + 0.5) * 0.6) * LINES / GOLDS);
+  return { k: l * COLUMNS + c, x: (c + 0.5) * CELL - SIDE, z: -(l + 0.5) * CELL };
+}));
+export const goldWorth = (acre, i) => Math.round(worthOf(acre, i) * GOLDEN);
 export const toolOf = (i, phase) => (phase === 'sow' ? SEEDER : ACRES[i].tool);
 export const working = (phase) => phase === 'stand' || phase === 'sow';
 
@@ -70,6 +80,7 @@ export class Acres {
     const known = this.cells(i);
     const xs = [a.l[0], a.r[0], b.l[0], b.r[0]];
     const zs = [a.l[1], a.r[1], b.l[1], b.r[1]];
+    const golds = goldsOf(i, this.game.acres[i]).filter(({ k }) => !known.cells[k]);
     let fresh = 0;
     for (let c = max(0, floor((min(...xs) + SIDE) / CELL)); c < min(COLUMNS, ceil((max(...xs) + SIDE) / CELL)); c++) {
       for (let l = max(0, floor(-max(...zs) / CELL)); l < min(LINES, ceil(-min(...zs) / CELL)); l++) {
@@ -85,9 +96,16 @@ export class Acres {
       }
     }
     if (fresh && keep) this.#keep(i);
+    for (const gold of golds) if (known.cells[gold.k]) this.#strike(i, gold);
     return fresh;
   }
   store(i) { this.#keep(i); }
+  #strike(i, gold) {
+    const { game } = this;
+    const sum = goldWorth(game.acres[i], i);
+    if (this.on.owns?.() ?? true) { game.money += sum; game.earned += sum; }
+    this.on.struck?.(i, gold, sum);
+  }
 
   #earn(i, share) {
     const { game } = this;

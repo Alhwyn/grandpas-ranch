@@ -83,7 +83,7 @@ check('each sees the rows the other picked', share.every((one) => one > 0.68) &&
 await Promise.all([ann, ben].map((page, k) => picture(page, `1-picking-${k}`)));
 await go(430);
 check('picked by two, the vineyard is done for both', (await vines()).phase === 'bare' && equal(await phases(), 'bare'), JSON.stringify([await vines(), await phases()]));
-check('the harvest is paid once and shared', equal(await money(), 7400), JSON.stringify([before, await money()]));
+check('the harvest is paid once and shared', equal(await money(), 7496), JSON.stringify([before, await money()]));
 await go(60);
 check('both are asked for young vines', (await both(() => document.querySelector('#acre-sign button').textContent)).every((text) => text === 'Buy young vines'));
 await picture(ben, '2-picked');
@@ -91,7 +91,7 @@ await picture(ben, '2-picked');
 await both(() => __game.outing.openStore());
 await both(() => document.querySelector('#loads .offer').click());
 await go(40);
-check('two who buy at the same time pay one load', equal(await money(), 7000), JSON.stringify(await money()));
+check('two who buy at the same time pay one load', equal(await money(), 7096), JSON.stringify(await money()));
 check('both get a vine planter', equal(await phases(), 'sow'), JSON.stringify(await phases()));
 check('both see the vines that are set already', await mostly());
 await Promise.all([lane(ann, 60), lane(ben, 30)]);
