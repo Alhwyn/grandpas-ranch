@@ -801,6 +801,7 @@ function goHome() {
     garden.plots.forEach((plot) => Object.assign(plot, { wait: 0, tug: 0, busy: null }));
     garden.load(mine.plots);
     garden.skip((Date.now() - mine.at) / 1000);
+    outing.acres.mend();
     outing.acres.grow((Date.now() - mine.at) / 1000);
     const { x, z, yaw } = mine.place;
     player.position.set(x, height(x, z), z);
@@ -3788,6 +3789,7 @@ if (saved) {
     player.yaw = saved.player.yaw;
   }
   garden.skip(Math.max(0, (Date.now() - saved.at) / 1000));
+  outing.acres.mend();
   outing.acres.grow(Math.max(0, (Date.now() - saved.at) / 1000));
 }
 if (!Object.keys(game.book).length) for (const id of game.grown) game.book[id] = 1;

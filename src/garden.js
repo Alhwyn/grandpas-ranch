@@ -10,9 +10,9 @@ import { tune } from './rules/tune.js';
 const WEEDS = 26;
 const TUFTS = 6;
 const GIANTS = { carrot: [4.6, -0.75], strawberry: [7.5, -0.15], corn: [4, -0.1], tomato: [7, -0.12], pumpkin: [3.1, -0.05], sunflower: [3.6, 0.25], watermelon: [3.2, -0.05], cloudberry: [7.5, -0.2],
-  blueberry: [7.5, -0.05], lemon: [6.4, -0.1], apple: [7, -0.1], banana: [5.6, -0.05], pineapple: [4.6, -0.05], grapes: [5.4, -0.05], mango: [6, -0.1], dragonfruit: [5.6, -0.1], starfruit: [5.8, -0.1],
+  blueberry: [7.5, -0.05], lemon: [6.4, -0.1], apple: [7, -0.1], banana: [5.6, -0.05], pineapple: [4.6, -0.05], grapes: [5.4, -0.05], greengrapes: [5.4, -0.05], mango: [6, -0.1], dragonfruit: [5.6, -0.1], starfruit: [5.8, -0.1],
   raspberry: [7.5, -0.05], orange: [7.5, -0.1], pear: [5.8, -0.1], cherry: [5.6, -0.05], peach: [7.2, -0.1], kiwi: [6.8, -0.05], coconut: [5.8, -0.1], papaya: [4.8, -0.1], pomegranate: [6.6, -0.1] };
-const LEVEL = ['grapes', 'kiwi'];
+const LEVEL = ['grapes', 'greengrapes', 'kiwi'];
 const SPHERE = new THREE.Sphere();
 const SPARE = Array.from({ length: PLOTS * 2 }, () => new THREE.Matrix4());
 const DRY = new THREE.Color('#ffffff');

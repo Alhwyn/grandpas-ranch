@@ -4,13 +4,14 @@ export const SIDE = WIDE / 2;
 export const DRIVE = 15;
 export const GROW = 30;
 export const SEEDER = { wide: 30, back: 5.2, press: 1, far: 1 };
+export const VINES = 3.75;
 export const KINDS = ['carrot', 'strawberry', 'corn', 'tomato', 'pumpkin', 'sunflower', 'watermelon'];
 
 export const ACRES = [
   { id: 'grandpa', name: 'Grandpa', machine: 'Tractor and plow', about: 'Turns the crop under and leaves dark soil.', crop: 'pumpkin', verb: 'plow', did: 'plowed', price: 0, uses: 'plow', worth: 600,
     tool: { wide: 15, back: 5.2, press: 1, far: 1 }, note: 'Grandpa\'s last pumpkins are still out here. Nobody wants them now, but the soil under them is good.' },
-  { id: 'nora', name: 'Nora', machine: 'Berry picker', about: 'Rolls over the plants and combs off the berries. They grow back.', crop: 'strawberry', verb: 'pick', did: 'picked', price: 4000, worth: 1000, times: 5, uses: 'picker', who: 4, paint: '#f6d7c8',
-    tool: { wide: 30, back: 0, press: 0, far: 1.35 }, note: 'My berries come back five times if you are gentle. This comb is gentle.',
+  { id: 'nora', name: 'Nora', machine: 'Grape harvester', about: 'Drives over the vines, shakes the green grapes loose and catches them.', crop: 'greengrapes', verb: 'pick', did: 'picked', price: 4000, worth: 2400, load: 400, uses: 'picker', sows: 'planter', who: 4, paint: '#f6d7c8',
+    tool: { wide: 30, back: 0, press: 0, far: 1.35 }, note: 'Sweet, green and ready. Drive right over the rows. The rods shake the grapes loose and nothing touches the ground.',
     haze: '#f3dfe6', sun: [0.62, 0.6, 0.42], light: '#ffe9dc', field: ['#8f6bb8', '#d9b4ea'], meadow: ['#4f9a52', '#9fd06a'] },
   { id: 'kofi', name: 'Kofi', machine: 'Combine harvester', about: 'Cuts the corn down and pours it in the tank.', crop: 'corn', verb: 'cut', did: 'cut', price: 120000, worth: 30000, uses: 'combine', who: 19, paint: '#ffe9a8',
     tool: { wide: 25, back: -6.8, press: 0, far: 1.5 }, note: 'Forty rows of corn and only two hands. Climb up, I kept the key warm.',

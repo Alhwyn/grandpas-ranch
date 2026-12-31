@@ -73,6 +73,7 @@ export const CRATES = Array.from({ length: 8 }, (_, i) => [-1.96 + i * 0.56, 1.0
 export const TABLES = [-3.95, 3.95];
 const DEEP = 0.42;
 for (const at of TABLES) for (const [y, z] of [[0.62, 0.5], [0.9, 0.1], [1.18, -0.3]]) for (const x of [-0.6, 0, 0.6]) CRATES.push([at + x, y + 0.02, DEEP + z]);
+CRATES.push([-2.52, 1.05, 0.62]);
 function green(leaves) {
   const tint = new THREE.Color(LOOK.leaf[1]);
   const { color } = leaves.attributes;

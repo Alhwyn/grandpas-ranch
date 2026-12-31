@@ -3,7 +3,7 @@ const files = import.meta.glob(['./sound/{bird,coin,coins,splash,chime,pop,pluck
 const SCENES = {
   plow: { lift: 0.9, motor: 'engine', work: 'soil', loud: 0.62, enter: ['clunk', 'drop', 'plant'], rumble: 0.42, beat: [['plant', 0.62, 0.92], ['pull', 0.5, 0.8], ['plant', 0.5, 1.04], ['pop', 0.4, 0.62]] },
   sow: { lift: 1.6, motor: 'engine', work: 'seeds', loud: 0.42, enter: ['clunk', 'drop'], rumble: 0.1, beat: [['pop', 0.3, 1.5], ['plant', 0.3, 1.25], ['pop', 0.24, 1.7], ['plant', 0.26, 1.35]] },
-  pick: { lift: 1.35, motor: 'engine', work: 'leaves', loud: 0.42, enter: ['grab'], pitch: 1.18, rumble: 0, beat: [['pluck', 0.62, 1.1], ['pop', 0.34, 1.2], ['pluck', 0.55, 1.22], ['basket', 0.34, 1.25]] },
+  pick: { lift: 1.35, motor: 'engine', work: 'leaves', loud: 0.42, enter: ['clunk', 'grab'], pitch: 1.05, rumble: 0.16, beat: [['pluck', 0.62, 1.1], ['pop', 0.34, 1.2], ['pluck', 0.55, 1.22], ['basket', 0.34, 1.25]] },
   cut: { lift: 1.3, motor: 'engine', work: 'corn', loud: 0.5, enter: ['clunk', 'tear'], pitch: 0.86, rumble: 0.1, beat: [['tear', 0.5, 1.15], ['pluck', 0.5, 0.82], ['tear', 0.44, 1.3], ['basket', 0.42, 1.05]] },
   load: { lift: 1.0, motor: 'engine', work: 'belt', loud: 0.3, enter: ['whistle'], pitch: 0.78, rumble: 0.1, beat: [['basket', 0.7, 0.72], ['pull', 0.42, 0.9], ['basket', 0.6, 0.8], ['pop', 0.36, 0.7]] },
   float: { lift: 1.0, motor: 'engine', work: 'water', loud: 0.6, enter: ['splash'], pitch: 0.94, rumble: 0, beat: [['pop', 0.6, 0.7], ['splash', 0.2, 1.25], ['pop', 0.55, 0.82], ['pluck', 0.3, 0.8]] },

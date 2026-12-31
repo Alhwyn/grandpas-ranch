@@ -53,17 +53,14 @@ for (const i of which) {
   const { money } = await acre(i);
   await lanes();
   let now = await acre(i);
-  check(`field ${i}: the first harvest is done`, now.turn === 1 && now.phase === { 1: 'grow', 5: 'done' }[i] || now.phase === 'bare', `${now.phase} $${now.money - money}`);
+  check(`field ${i}: the first harvest is done`, now.turn === 1 && now.phase === (i === 5 ? 'done' : 'bare'), `${now.phase} $${now.money - money}`);
   await tick(100);
   await picture(`${i}-b-after`);
-  if (i === 1 || i === 5) {
-    if (i === 1) {
-      await tick(620);
-      check('the berries come back', (await acre(1)).phase === 'stand');
-      await press();
-      await lanes(0.4);
-      await picture('1-c-again');
-    } else { await p.waitForTimeout(5600); await press(); await tick(2); check('the plane flies again', (await acre(5)).phase === 'stand'); }
+  if (i === 5) {
+    await p.waitForTimeout(5600);
+    await press();
+    await tick(2);
+    check('the plane flies again', (await acre(5)).phase === 'stand');
     continue;
   }
   await p.waitForTimeout(i === 4 ? 6600 : 2300);

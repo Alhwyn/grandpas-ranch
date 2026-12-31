@@ -91,8 +91,20 @@ function drive(world, id, i, { lanes, speed = 15, tell = 0.25 } = {}) {
   say('ann', { t: 'acre', what: 1, from: gate });
   check('and not sold twice', farm.game.money === 1000);
   say('eve', { t: 'out', what: 1, from: gate });
-  for (let n = 1; n <= 5; n++) { drive(world, 'eve', 1); if (n < 5) world.wait(GROW + 1); }
-  check('five pickings, then new seed', farm.game.acres[1].phase === 'bare' && farm.game.money === 1000 + 5 * ACRES[1].worth, `${farm.game.acres[1].phase} $${farm.game.money}`);
+  drive(world, 'eve', 1);
+  check('the vines are picked once, then the field is bare', farm.game.acres[1].phase === 'bare' && farm.game.money === 1000 + ACRES[1].worth, `${farm.game.acres[1].phase} $${farm.game.money}`);
+  say('eve', { t: 'load', what: 'greengrapes', from: gate });
+  check('a load of young vines is paid', farm.game.acres[1].phase === 'sow' && farm.game.money === 1000 + ACRES[1].worth - ACRES[1].load, `${farm.game.acres[1].phase} $${farm.game.money}`);
+  drive(world, 'eve', 1);
+  check('the planter sets the whole vineyard', farm.game.acres[1].phase === 'grow', farm.game.acres[1].phase);
+  world.wait(GROW + 1);
+  check('the young vines grow grapes', farm.game.acres[1].phase === 'stand' && farm.game.acres[1].crop === 'greengrapes', JSON.stringify(farm.game.acres[1]));
+}
+{
+  const acres = newGame().acres.map((acre) => ({ ...acre, open: true }));
+  Object.assign(acres[1], { crop: 'strawberry', picks: 3 });
+  const { farm } = open({ money: 10, stock: Array.from({ length: 26 }, () => []), acres });
+  check('an older save keeps its place and gets the vines', farm.game.acres[1].crop === 'greengrapes' && farm.game.acres[1].open && farm.game.money === 10, JSON.stringify(farm.game.acres[1]));
 }
 {
   const world = open({ money: 0, debt: { won: 4, heard: 1, done: false }, acres: newGame().acres.map((acre) => ({ ...acre, open: true })) });
