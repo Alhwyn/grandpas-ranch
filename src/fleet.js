@@ -17,6 +17,7 @@ function hops(geometry, size, many) {
   const m = new THREE.InstancedMesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), many);
   m.castShadow = true;
   m.frustumCulled = false;
+  m.count = 0;
   const all = Array.from({ length: many }, () => ({ t: 1 }));
   const dummy = new THREE.Object3D();
   let next = 0;
@@ -24,18 +25,18 @@ function hops(geometry, size, many) {
     m,
     toss(from, to, high, long, land) { Object.assign(all[next = (next + 1) % many], { t: 0, from, to, high, long, land, spin: Math.random() * 6 }); },
     update(dt) {
-      all.forEach((c, i) => {
-        if (c.t < 1) {
-          c.t = min(1, c.t + dt / c.long);
-          if (c.t === 1) c.land?.();
-          dummy.position.set(...c.from.map((v, k) => v + (c.to[k] - v) * c.t));
-          dummy.position.y += sin(c.t * PI) * c.high;
-          dummy.rotation.set(c.spin + c.t * 7, c.spin, c.t * 5);
-        }
-        dummy.scale.setScalar(c.t < 1 ? size : 0.0001);
+      m.count = 0;
+      for (const c of all) {
+        if (c.t >= 1) continue;
+        c.t = min(1, c.t + dt / c.long);
+        if (c.t === 1) { c.land?.(); continue; }
+        dummy.position.set(...c.from.map((v, k) => v + (c.to[k] - v) * c.t));
+        dummy.position.y += sin(c.t * PI) * c.high;
+        dummy.rotation.set(c.spin + c.t * 7, c.spin, c.t * 5);
+        dummy.scale.setScalar(size);
         dummy.updateMatrix();
-        m.setMatrixAt(i, dummy.matrix);
-      });
+        m.setMatrixAt(m.count++, dummy.matrix);
+      }
       m.instanceMatrix.needsUpdate = true;
     },
   };

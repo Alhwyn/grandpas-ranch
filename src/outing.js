@@ -1,11 +1,10 @@
 import { ACRES, awake, opened } from './acres.js';
-import { Acres, cropOf, loadOf, seedsFor, toolOf, working, worthOf } from './rules/acres.js';
+import { Acres, DONE, cropOf, loadOf, outside, seedsFor, toolOf, working, worthOf } from './rules/acres.js';
 import { Menu } from './menu.js';
 
 const NEAR = 1.2;
 const TELL = 0.25;
 const DOUBT = 2;
-const FULL = 0.975;
 const HINT = 9;
 const DOES = { plow: 'Harvest and plow', pick: 'Start picking', cut: 'Cut it down', load: 'Start the train', float: 'Let the water in' };
 const AFTER = { pick: 'These vines are done. Now set young ones in the rows.', cut: 'Sow right into the stubble.', float: 'The water drains, and the mud is ready for seed.' };
@@ -27,6 +26,7 @@ export class Outing {
   #shown = '';
   #last = 0;
   #ripe = {};
+  #paid = null;
 
   constructor(tools) {
     Object.assign(this, tools);
@@ -50,7 +50,7 @@ export class Outing {
 
   load() {
     return this.#coming ??= Promise.all([import('./longfield.js'), import('./art.js').then(({ fetchMachines }) => fetchMachines())])
-      .then(([{ openLongField }]) => openLongField({ canvas: this.#part('canvas'), sound: this.sound, small: this.small, tag: this.tag }))
+      .then(([{ openLongField }]) => openLongField({ canvas: this.#part('canvas'), sound: this.sound, small: this.small, tag: this.tag, cheered: () => this.#pop('Full row!', true), revived: () => this.#again() }))
       .then((view) => { this.#view = view; if (this.map.open) this.#fillMap(); return view; })
       .catch((error) => { this.#coming = null; throw error; });
   }
@@ -76,7 +76,7 @@ export class Outing {
       const button = make('button', { className: `item${mine || (up && game.money >= farm.price) ? ' primary' : ''}` });
       if (here) button.textContent = 'You are here';
       else if (mine) button.textContent = 'Drive there';
-      else if (!up) button.textContent = i === ACRES.length - 1 ? 'After the bill is paid' : `${farm.name}'s farm still sleeps`;
+      else if (!up) button.textContent = i === ACRES.length - 1 ? 'After the bill is paid' : 'Still asleep';
       else button.textContent = farm.price ? `Unlock for $${this.short(farm.price)}` : 'Climb in';
       button.disabled = here || !(mine || (up && game.money >= farm.price));
       button.addEventListener('click', () => (mine ? this.go(i) : this.#unlock(i)));
@@ -234,7 +234,7 @@ export class Outing {
     if (acre.phase === 'sow') { this.#sign(null); this.#view.begin(this.#slot); }
     else if (acre.phase === 'stand' && was === 'done') this.#start();
     else if (acre.phase === 'grow') this.#sign(null);
-    else this.#tellPhase({ stand: 0.9, done: 5.2 }[acre.phase] ?? (ACRES[i].verb === 'float' ? 6.5 : 2.2));
+    else this.#tellPhase({ stand: 0.9, done: 5.2 }[acre.phase] ?? (ACRES[i].verb === 'float' ? 6.5 : 3.6));
     this.#label();
   }
 
@@ -242,6 +242,30 @@ export class Outing {
     if (this.game.turf.cells[i] === text) return;
     this.game.turf.cells[i] = text;
     if (this.on && i === this.i && working(this.acre.phase)) this.#view.repaint(this.acres.cells(i).cells);
+  }
+
+  #pop(text, big = false) {
+    const one = make('b', { className: big ? 'big' : '', textContent: text });
+    const all = this.#part('#acre-pops');
+    all.append(one);
+    while (all.childElementCount > 4) all.firstElementChild.remove();
+    setTimeout(() => one.remove(), 1500);
+  }
+  #earned() {
+    const { paid, phase, turn } = this.acre;
+    const was = this.#paid;
+    this.#paid = { paid, phase, turn, i: this.i };
+    if (was?.i !== this.i || was.phase !== 'stand') return;
+    const share = was.turn === turn ? paid - was.paid : 1 - was.paid;
+    const sum = Math.round(this.was * share);
+    if (sum <= 0) return;
+    this.#pop(`+${this.cash(sum)}`);
+    this.#view.ear.hit('coin');
+  }
+  #again() {
+    if (!this.on) return;
+    const { acre } = this;
+    this.#view.revive(acre, this.acres.cells(this.i).cells, this.game.turf.left[this.i], !acre.picks);
   }
 
   #turnCamera() { this.#view.turnCamera(); this.#label(); }
@@ -262,7 +286,7 @@ export class Outing {
     this.back();
   }
 
-  #cover = (from, to) => { this.acres.cover(this.i, toolOf(this.i, this.acre.phase), from, to); };
+  #cover = (from, to) => this.acres.cover(this.i, toolOf(this.i, this.acre.phase), from, to);
 
   #work(dt) {
     const { state } = this.#view;
@@ -270,15 +294,15 @@ export class Outing {
     const { x, z, yaw } = state;
     const mark = this.#mark;
     if (!mark || Math.hypot(x - mark.x, z - mark.z) > NEAR) {
-      if (mark && state.speed > 0) this.#cover(mark, { x, z, yaw });
+      if (mark && state.speed > 0 && this.#cover(mark, { x, z, yaw })) this.#view.fresh();
       this.#mark = { x, z, yaw };
       if (this.farm.on) this.#path.push([Math.round(x * 100) / 100, Math.round(z * 100) / 100, Math.round(yaw * 1000) / 1000]);
-      else if (mark) this.acres.settle(this.i);
+      else if (mark) this.acres.settle(this.i, outside(z));
     }
     if (!this.farm.on) return;
     this.#since += dt;
     if (this.#since > TELL) this.#flush();
-    this.#doubt = this.acres.share(this.i) >= FULL ? this.#doubt + dt : 0;
+    this.#doubt = this.acres.share(this.i) >= DONE ? this.#doubt + dt : 0;
     if (this.#doubt > DOUBT) { this.#doubt = 0; this.farm.ask('turf'); }
   }
   #flush() {
@@ -304,16 +328,18 @@ export class Outing {
     if (input.pressed('shop') && !this.#part('#acre-shop').hidden) { this.openStore(); return; }
     if (input.pressed('bag') || input.pressed('book')) { this.openMap(); return; }
     view.zoom(Number(input.pressed('next')) - Number(input.pressed('previous')));
-    const { x, y } = input.move;
+    let { x, y } = input.move;
+    if (input.device === 'touch' && y > -0.5) y = Math.min(1, Math.hypot(x, y));
     if (view.state.note && y) this.#sign(null);
     const friends = this.friends().filter(({ now }) => now?.acre === this.i + 1);
     view.update(dt, { go: y > 0 ? Math.min(1, y * 1.3) : y * 0.5, turn: x }, { share: this.acres.share(this.i), friends, cover: this.#cover });
     this.#work(dt);
+    this.#earned();
     const now = performance.now();
     view.pace((now - this.#last) / 1000);
     this.#last = now;
     this.#hint -= dt;
-    const share = Math.min(1, this.acres.share(this.i) / FULL);
+    const share = Math.min(1, this.acres.share(this.i) / DONE);
     const all = { stand: share, sow: share, grow: view.grown() }[this.acre.phase] ?? 1;
     const percent = `${Math.floor(all * 100)}%`;
     const shown = `${percent}${this.acre.phase}${Math.floor(game.money)}${this.i}${input.device}${this.#hint > 0}`;
@@ -324,7 +350,7 @@ export class Outing {
     this.#part('#acre-top span').textContent = { sow: ACRES[this.i].sows ? 'planted' : 'sown', grow: 'grown' }[this.acre.phase] ?? ACRES[this.i].did;
     this.#part('.money b').textContent = this.cash(game.money);
     const keys = this.#part('#acre-keys');
-    keys.textContent = { keyboard: 'W to drive, A and D to steer, C for the camera, wheel to zoom', touch: 'Drag on the left: up to drive, sideways to steer', pad: 'Left stick to drive and steer, X for the camera' }[input.device];
+    keys.textContent = { keyboard: 'W to drive, A and D to steer, C for the camera, wheel to zoom', touch: 'Drag up to drive, sideways to steer', pad: 'Left stick to drive and steer, X for the camera' }[input.device];
     keys.classList.toggle('gone', this.#hint <= 0);
   }
 

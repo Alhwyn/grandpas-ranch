@@ -152,7 +152,7 @@ export class Input {
     }
     this.device = 'touch';
     this.canvas.setPointerCapture(e.pointerId);
-    if (e.clientX < innerWidth * 0.45 && !this.#moveTouch) {
+    if ((this.free() || e.clientX < innerWidth * 0.45) && !this.#moveTouch) {
       this.#moveTouch = { id: e.pointerId, x: e.clientX, y: e.clientY };
       Object.assign(this.stick.style, { display: 'block', left: `${e.clientX}px`, top: `${e.clientY}px` });
       this.stick.firstElementChild.style.transform = '';
