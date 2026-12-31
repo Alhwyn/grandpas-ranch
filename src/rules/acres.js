@@ -70,6 +70,8 @@ export class Acres {
     return this.#known[i] = { text, cells, count: cells.reduce((sum, one) => sum + one, 0) };
   }
   share(i) { return this.cells(i).count / ALL; }
+  #golds(i) { const { cells } = this.cells(i); return goldsOf(i, this.game.acres[i]).filter(({ k }) => !cells[k]); }
+  done(i) { return this.share(i) >= DONE && !this.#golds(i).length; }
   #keep(i) { const known = this.cells(i); this.turf().cells[i] = known.text = known.count ? pack(known.cells) : ''; }
   wipe(i) { this.turf().cells[i] = ''; this.#known[i] = null; }
 
@@ -80,7 +82,7 @@ export class Acres {
     const known = this.cells(i);
     const xs = [a.l[0], a.r[0], b.l[0], b.r[0]];
     const zs = [a.l[1], a.r[1], b.l[1], b.r[1]];
-    const golds = goldsOf(i, this.game.acres[i]).filter(({ k }) => !known.cells[k]);
+    const golds = this.#golds(i);
     let fresh = 0;
     for (let c = max(0, floor((min(...xs) + SIDE) / CELL)); c < min(COLUMNS, ceil((max(...xs) + SIDE) / CELL)); c++) {
       for (let l = max(0, floor(-max(...zs) / CELL)); l < min(LINES, ceil(-min(...zs) / CELL)); l++) {
@@ -121,7 +123,7 @@ export class Acres {
     const acre = this.game.acres[i];
     if (!working(acre.phase)) return;
     const share = this.share(i);
-    if (share >= (out ? NEARLY : DONE)) { this.#finish(i); return; }
+    if (this.done(i) || (out && share >= NEARLY)) { this.#finish(i); return; }
     const step = floor(share * TICKS) / TICKS;
     if (acre.phase === 'stand' && step > acre.paid) this.#earn(i, step);
   }
@@ -129,6 +131,7 @@ export class Acres {
   #finish(i) {
     const acre = this.game.acres[i];
     const { verb, times = 1 } = ACRES[i];
+    for (const gold of this.#golds(i)) this.#strike(i, gold);
     this.wipe(i);
     acre.turn++;
     if (acre.phase === 'sow') acre.phase = 'grow';

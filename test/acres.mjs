@@ -1,7 +1,7 @@
 import server from '../server/room.js';
 import { newGame } from '../src/economy.js';
 import { ACRES, GROW, LONG, SIDE } from '../src/acres.js';
-import { goldWorth, goldsOf, loadOf, toolOf, worthOf, seedsFor } from '../src/rules/acres.js';
+import { Acres, goldWorth, goldsOf, loadOf, outside, toolOf, worthOf, seedsFor } from '../src/rules/acres.js';
 import { OUT } from '../src/place.js';
 
 let failed = 0;
@@ -144,6 +144,30 @@ function drive(world, id, i, { lanes, speed = 15, tell = 0.25 } = {}) {
   drive(world, 'ann', 0, { lanes: [0, 1, 2, 3] });
   drive(world, 'eve', 0, { lanes: [4, 5, 6, 7] });
   check('two friends plow one field together', world.farm.game.acres[0].phase === 'bare' && world.farm.game.money === 696);
+}
+for (const i of [0, 1, 2, 3, 4]) {
+  const { wide } = ACRES[i].tool;
+  const all = Math.ceil((SIDE * 2) / wide);
+  const short = [];
+  for (let turn = 0; turn < 40; turn++) for (const flip of [0, 1]) for (const far of [0, 1]) {
+    const game = newGame();
+    game.acres[i].turn = turn;
+    const pays = full(game.acres[i], i);
+    let found = 0;
+    const acres = new Acres(game, () => game.turf, { struck() { found++; } });
+    for (let k = 0; k < all && game.acres[i].phase === 'stand'; k++) {
+      const x = -SIDE + wide * ((flip ? all - 1 - k : k) + 0.5);
+      const up = (k + far) % 2;
+      const yaw = up ? Math.PI : 0;
+      for (let step = 0; step < 300 && game.acres[i].phase === 'stand'; step++) {
+        const at = (n) => (up ? -LONG - 12 + n * 1.3 : 12 - n * 1.3);
+        acres.cover(i, ACRES[i].tool, { x, z: at(step), yaw }, { x, z: at(step + 1), yaw });
+        acres.settle(i, outside(at(step + 1)));
+      }
+    }
+    if (found !== 4 || game.money !== pays || game.acres[i].phase !== 'bare') short.push([turn, flip, far, found, game.money, game.acres[i].phase]);
+  }
+  check(`field ${i}: all four golden patches pay before it ends, from either side`, !short.length, `${short.length} of 160 ${JSON.stringify(short.slice(0, 2))}`);
 }
 console.log(failed ? `${failed} failed` : 'all good');
 process.exit(failed ? 1 : 0);

@@ -328,7 +328,7 @@ export class Outing {
     if (!this.farm.on) return;
     this.#since += dt;
     if (this.#since > TELL) this.#flush();
-    this.#doubt = this.acres.share(this.i) >= DONE ? this.#doubt + dt : 0;
+    this.#doubt = this.acres.done(this.i) ? this.#doubt + dt : 0;
     if (this.#doubt > DOUBT) { this.#doubt = 0; this.farm.ask('turf'); }
   }
   #flush() {
@@ -367,7 +367,7 @@ export class Outing {
     this.#hint -= dt;
     const share = Math.min(1, this.acres.share(this.i) / DONE);
     const all = { stand: share, sow: share, grow: view.grown() }[this.acre.phase] ?? 1;
-    const percent = `${Math.floor(all * 100)}%`;
+    const percent = `${Math.min(working(this.acre.phase) ? 99 : 100, Math.floor(all * 100))}%`;
     const shown = `${percent}${this.acre.phase}${Math.floor(game.money)}${this.i}${input.device}${this.#hint > 0 && view.state.moving}`;
     if (shown === this.#shown) return;
     this.#shown = shown;
