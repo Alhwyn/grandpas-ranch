@@ -182,7 +182,7 @@ function build(id, list, shares) {
   fruit.computeBoundingSphere();
   const r = fruit.boundingSphere.radius;
   const wide = leaves.index.count > 5000 || !thin || thin.index.count > 1500;
-  const far = id === 'strawberry' ? list.map((one) => ({ ...one, s: one.s * 1.4 })) : id === 'corn' ? list.map(({ at: [x, y, z], turn, s }) => ({ at: [x * 1.6, y + 0.32, z * 1.6], turn, s: s * 1.3 })) : list;
+  const far = id === 'strawberry' ? list.map((one) => ({ ...one, s: one.s * 1.4 })) : id === 'corn' ? list.map(({ at: [x, y, z], turn, s }) => ({ at: [x * 1.6, y + 0.32, z * 1.6], turn, s: s * 1.3 })) : parted ? list.map(({ at: [x, y, z], turn, s }) => ({ at: [x, y + 0.2, z * 1.7], turn, s: s * 1.45 })) : list;
   const tall = id === 'corn' || id === 'sunflower';
   const whole = art[`${id}-small`] ?? art[id];
   const less = art[`${id}-small-far`] ?? art[`${id}-far`];
@@ -194,6 +194,7 @@ function build(id, list, shares) {
     borne(coarse(plain(thin ?? leaves), parted ? 0.36 : tall ? 0.24 : 0.22), bear(coarse(plain(fruit), r * (parted ? 1.9 : id === 'tomato' ? 1 : 0.75)), far)),
   ];
   if (id === 'corn') levels.forEach(golden);
+  if (parted) for (const g of levels.slice(3)) { const { color, borne: kind } = g.attributes; for (let i = 0; i < color.count; i++) if (kind.getX(i)) color.setXYZ(i, min(1, color.getX(i) * 1.7), min(1, color.getY(i) * 1.45), color.getZ(i) * 1.5); }
   const done = parted ? vineyard(levels, [0, 1, 1, 1, 1].map((k) => parted[k].posts)) : levels;
   for (const g of done) g.setAttribute('luck', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
   return done;
