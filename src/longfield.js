@@ -22,7 +22,7 @@ const VIEWS = ['high', 'behind', 'front'];
 const KERNELS = { carrot: ['#b98f55', '#8d6a3a'], strawberry: ['#e2b04a', '#c9762f'], corn: ['#f6c22e', '#ffe08a'], tomato: ['#ecd9a4', '#d2b36c'], pumpkin: ['#f8ecc8', '#e2cf98'], wheat: ['#e9bd62', '#b98236'], sunflower: ['#2c2a30', '#efe9dc'], watermelon: ['#3a2119', '#6b3f28'], greengrapes: ['#b9dc4c', '#e4f79a'] };
 
 export async function openLongField({ canvas, sound, small, tag }) {
-  const land = { meadowA: { value: new THREE.Color('#4f9130') }, meadowB: { value: new THREE.Color('#94bf4a') }, fieldA: { value: new THREE.Color('#dba62c') }, fieldB: { value: new THREE.Color('#f6d55c') }, straw: { value: 0 }, press: { value: 1 }, water: { value: 0 }, gather: { value: 0 }, quick: { value: 1 }, big: { value: 0 }, vines: { value: 0 }, grain: { value: 0 }, shake: { value: 0 } };
+  const land = { meadowA: { value: new THREE.Color('#4f9130') }, meadowB: { value: new THREE.Color('#94bf4a') }, fieldA: { value: new THREE.Color('#dba62c') }, fieldB: { value: new THREE.Color('#f6d55c') }, straw: { value: 0 }, press: { value: 1 }, water: { value: 0 }, gather: { value: 0 }, quick: { value: 1 }, big: { value: 0 }, vines: { value: 0 }, grain: { value: 0 }, maize: { value: 0 }, shake: { value: 0 } };
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.05;
@@ -112,7 +112,7 @@ export async function openLongField({ canvas, sound, small, tag }) {
 
   const groundMaterial = new THREE.MeshLambertMaterial();
   groundMaterial.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uMask: mask, uClock: clock, uMeadowA: land.meadowA, uMeadowB: land.meadowB, uFieldA: land.fieldA, uFieldB: land.fieldB, uStraw: land.straw, uWater: land.water, uTime: wind, uQuick: land.quick, uVines: land.vines, uGrain: land.grain, uSkyTint: air.uHaze });
+    Object.assign(shader.uniforms, { uMask: mask, uClock: clock, uMeadowA: land.meadowA, uMeadowB: land.meadowB, uFieldA: land.fieldA, uFieldB: land.fieldB, uStraw: land.straw, uWater: land.water, uTime: wind, uQuick: land.quick, uVines: land.vines, uGrain: land.grain, uMaize: land.maize, uSkyTint: air.uHaze });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vLand;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand = position.xz;');
@@ -120,7 +120,7 @@ export async function openLongField({ canvas, sound, small, tag }) {
       .replace('#include <common>', `#include <common>
         varying vec2 vLand;
         uniform vec3 uMeadowA, uMeadowB, uFieldA, uFieldB;
-        uniform float uStraw, uWater, uTime, uVines, uGrain;
+        uniform float uStraw, uWater, uTime, uVines, uGrain, uMaize;
         uniform vec3 uSkyTint;
         ${noiseGLSL}
         ${maskGLSL}
@@ -161,6 +161,10 @@ export async function openLongField({ canvas, sound, small, tag }) {
           float row = line(vLand.x / (25.0 / 21.0) + 0.25, 0.8);
           vec3 under = mix(${glsl('#3f7a24')}, ${glsl('#6fae35')}, row * 0.7 + noise2(vLand * 0.4) * 0.3);
           under = mix(under, mix(${glsl('#9a7426')}, ${glsl('#d9ab45')}, noise2(vLand * 3.0) * 0.6 + row * 0.4), uGrain * (1.0 - step(0.001, m.b) * (1.0 - smoothstep(0.45, 0.95, m.b))));
+          if (uMaize > 0.5) {
+            float lane = abs(fract((vLand.x + ${SIDE.toFixed(1)}) * ${(9 / 15).toFixed(4)}) - 0.5);
+            under = mix(${glsl('#2f5a1e')}, mix(${glsl('#5a3823')}, ${glsl('#8a5c3b')}, noise2(vLand * 4.0)), smoothstep(0.14, 0.3, lane + (noise2(vLand * 2.4) - 0.5) * 0.12));
+          }
           if (uVines > 0.5) {
             float lane = abs(fract(vLand.x / ${VINES.toFixed(2)}) - 0.5) * ${VINES.toFixed(2)};
             float bare = 1.0 - smoothstep(0.55, 0.8, lane + (noise2(vLand * 2.4) - 0.5) * 0.4);
@@ -573,6 +577,7 @@ export async function openLongField({ canvas, sound, small, tag }) {
   function plant(id) {
     crop.set(id);
     land.grain.value = Number(id === 'wheat');
+    land.maize.value = Number(id === 'corn');
     const [seed, dark] = KERNELS[id];
     outfits.seeder?.machine.fill([seed, dark]);
     grains.m.material.color.set(here().verb === 'bloom' ? '#ffd257' : seed);
