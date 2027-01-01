@@ -11,6 +11,11 @@ export function warm(scene, draw) {
     }
     const many = it.isInstancedMesh && count === 0;
     back.push(() => { it.visible = visible; it.frustumCulled = frustumCulled; if (many) it.count = 0; });
+    if (it.isLOD) {
+      const { autoUpdate } = it;
+      back.push(() => { it.autoUpdate = autoUpdate; });
+      it.autoUpdate = false;
+    }
     it.frustumCulled = false;
     if (many) it.count = 1;
   });
