@@ -162,6 +162,17 @@ function wheat() {
 }
 const TASSEL = new THREE.Color('#f2b632');
 const golden = (g) => { const { color } = g.attributes; for (let i = 0; i < color.count; i++) if (color.getY(i) < color.getX(i) * 1.15) color.setXYZ(i, min(1, color.getX(i) * 1.25), color.getY(i) * 1.25, color.getZ(i)); return g; };
+function facing(g, k) {
+  const { position, color, borne: kind } = g.attributes;
+  const big = [1.15, 1.4, 1.6][k];
+  for (let i = 0; i < position.count; i++) {
+    if (!kind.getX(i)) continue;
+    position.setXYZ(i, position.getX(i) * big, 1.74 + (position.getY(i) - 1.72) * big, 0.04 + (position.getZ(i) - 0.04) * big);
+    const petal = [0, 0.45, 0.75][k];
+    color.setXYZ(i, color.getX(i) + (PETAL.r - color.getX(i)) * petal, color.getY(i) + (PETAL.g - color.getY(i)) * petal, color.getZ(i) + (PETAL.b - color.getZ(i)) * petal);
+  }
+}
+const PETAL = new THREE.Color('#ffc928');
 function tasseled(g) {
   const { position, color } = g.attributes;
   for (let i = 0; i < position.count; i++) {
@@ -197,6 +208,7 @@ function build(id, list, shares) {
     borne(coarse(plain(thin ?? leaves), parted ? 0.85 : tall ? 0.4 : 0.36), bear(coarse(plain(fruit), r * (parted ? 3.4 : 1.15)), least)),
   ];
   if (id === 'corn') levels.forEach(golden);
+  if (id === 'sunflower') levels.slice(3).forEach(facing);
   if (parted) for (const g of levels.slice(3)) { const { color, borne: kind } = g.attributes; for (let i = 0; i < color.count; i++) if (kind.getX(i)) color.setXYZ(i, min(1, color.getX(i) * 1.7), min(1, color.getY(i) * 1.45), color.getZ(i) * 1.5); }
   const done = parted ? vineyard(levels, [0, 1, 1, 1, 1, 1].map((k) => parted[k].posts)) : levels;
   for (const g of done) g.setAttribute('luck', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));

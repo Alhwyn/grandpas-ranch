@@ -78,7 +78,7 @@ for (const i of which) {
   check(`field ${i}: sown, now it grows`, (await acre(i)).phase === 'grow');
   await tick(240);
   await picture(`${i}-f-growing`);
-  await tick(400);
+  await tick(i === 1 ? 1600 : 400);
   check(`field ${i}: ripe again`, (await acre(i)).phase === 'stand');
 }
 await p.click('#acre-home');

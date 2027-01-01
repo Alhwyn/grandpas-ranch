@@ -6,8 +6,8 @@ import { art } from './art.js';
 import { Person, cottage } from './ranch.js';
 import { cropMaterial } from './produce.js';
 import { crops, ear as sheaf } from './rows.js';
-import { ACRES, DRIVE, FLOW, GROW, LONG, SIDE, VINES, WIDE } from './acres.js';
-import { CELL, COLUMNS, LINES, blade, toolOf } from './rules/acres.js';
+import { ACRES, DRIVE, FLOW, GROW, LONG, SIDE, VINES, WIDE, growsOf } from './acres.js';
+import { CELL, COLUMNS, LINES, blade, goldsOf, toolOf } from './rules/acres.js';
 import { Outfit } from './fleet.js';
 import { Ear } from './ear.js';
 
@@ -26,7 +26,7 @@ const VIEWS = ['high', 'behind', 'front'];
 const KERNELS = { carrot: ['#b98f55', '#8d6a3a'], strawberry: ['#e2b04a', '#c9762f'], corn: ['#f6c22e', '#ffe08a'], tomato: ['#ecd9a4', '#d2b36c'], pumpkin: ['#f8ecc8', '#e2cf98'], wheat: ['#e9bd62', '#b98236'], sunflower: ['#2c2a30', '#efe9dc'], watermelon: ['#3a2119', '#6b3f28'], greengrapes: ['#b9dc4c', '#e4f79a'] };
 
 export async function openLongField({ canvas, sound, small, tag, cheered = () => {}, revived = () => {} }) {
-  const land = { meadowA: { value: new THREE.Color('#4f9130') }, meadowB: { value: new THREE.Color('#94bf4a') }, fieldA: { value: new THREE.Color('#dba62c') }, fieldB: { value: new THREE.Color('#f6d55c') }, straw: { value: 0 }, press: { value: 1 }, water: { value: 0 }, gather: { value: 0 }, quick: { value: 1 }, big: { value: 0 }, vines: { value: 0 }, grain: { value: 0 }, maize: { value: 0 }, shake: { value: 0 } };
+  const land = { meadowA: { value: new THREE.Color('#4f9130') }, meadowB: { value: new THREE.Color('#94bf4a') }, fieldA: { value: new THREE.Color('#dba62c') }, fieldB: { value: new THREE.Color('#f6d55c') }, straw: { value: 0 }, press: { value: 1 }, water: { value: 0 }, gather: { value: 0 }, quick: { value: 1 }, big: { value: 0 }, vines: { value: 0 }, grain: { value: 0 }, maize: { value: 0 }, shake: { value: 0 }, golds: { value: Array.from({ length: 4 }, () => new THREE.Vector2(0, 999)) } };
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.05;
@@ -224,9 +224,9 @@ export async function openLongField({ canvas, sound, small, tag, cheered = () =>
     const inner = material.onBeforeCompile;
     material.onBeforeCompile = (shader, r) => {
       inner.call(material, shader, r);
-      Object.assign(shader.uniforms, { uMask: mask, uClock: clock, uRig: rigAt, uPress: land.press, uWater: land.water, uGather: land.gather, uBig: land.big, uQuick: land.quick, uShake: land.shake, uGrain: land.grain, uVines: land.vines });
+      Object.assign(shader.uniforms, { uMask: mask, uClock: clock, uRig: rigAt, uPress: land.press, uWater: land.water, uGather: land.gather, uBig: land.big, uQuick: land.quick, uShake: land.shake, uGrain: land.grain, uVines: land.vines, uGolds: land.golds });
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>\nuniform vec3 uRig;\nuniform float uPress;\nuniform float uWater;\nuniform float uGather;\nuniform float uBig;\nuniform float uShake;\nuniform float uGrain;\nuniform float uVines;\nattribute float borne;\n${maskGLSL}`)
+        .replace('#include <common>', `#include <common>\nuniform vec3 uRig;\nuniform float uPress;\nuniform float uWater;\nuniform float uGather;\nuniform float uBig;\nuniform float uShake;\nuniform float uGrain;\nuniform float uVines;\nuniform vec2 uGolds[4];\nattribute float borne;\n${maskGLSL}`)
         .replace('#include <project_vertex>', `
           vec2 spot = instanceMatrix[3].xz;
           float post = step(1.5, borne);
@@ -240,6 +240,10 @@ export async function openLongField({ canvas, sound, small, tag, cheered = () =>
           float again = stands * bed.a;
           transformed *= 1.0 - ripe * again * (1.0 - smoothstep(0.15, 0.9, bed.b));
           vLuck = -(1.0 - post) * (1.0 - max(stands * (1.0 - bed.a * ripe), max(smoothstep(0.72, 1.0, bed.b), step(0.01, loose) * ripe)));
+          float rich = 0.0;
+          for (int n = 0; n < 4; n++) rich = max(rich, step(distance(spot, uGolds[n]), 5.5));
+          rich *= step(0.5, stands) * (1.0 - bed.a) * (1.0 - post);
+          if (rich > 0.5) { vLuck = 1.0; vColor.rgb = vColor.rgb * 1.6 + 0.12; transformed *= 1.3; }
           vec2 off = spot - uRig.xy;
           vec2 ahead = vec2(-sin(uRig.z), -cos(uRig.z));
           float along = dot(off, ahead);
@@ -446,6 +450,13 @@ export async function openLongField({ canvas, sound, small, tag, cheered = () =>
   const chaff = loose('#f0c95c', 0.1, false);
   const splash = loose('#eafcff', 0.12, false);
   const grains = loose('#f8ecc8', 0.11, true);
+  const gleam = loose('#ffc52e', 0.17, true);
+
+  const glow = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uTime: wind },
+    vertexShader: 'varying vec2 vAt; void main() { vAt = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `varying vec2 vAt; uniform float uTime; void main() { float fade = pow(1.0 - vAt.y, 1.8) * smoothstep(0.0, 0.16, vAt.y); float rays = 0.72 + 0.28 * sin(vAt.x * 75.4 + uTime * 0.9) * sin(vAt.x * 31.4 - uTime * 0.6); gl_FragColor = vec4(${glsl('#ffc02a')} * fade * rays * (0.34 + 0.07 * sin(uTime * 2.4)), 1.0);\n#include <colorspace_fragment>\n}`,
+  });
 
   const dust = (() => {
     const many = 90;
@@ -510,7 +521,7 @@ export async function openLongField({ canvas, sound, small, tag, cheered = () =>
   dress(scene);
 
   const pals = new Map();
-  const state = { x: 0, z: 11, yaw: 0, speed: 0, steer: 0, down: 0, rolled: 0, row: 0, idle: 0, look: 0, zoom: 1, view: 0, acre: 0, phase: 'stand', moving: false, note: false, digging: false, dug: false, raft: 0, last: 0, drove: false, busy: false, flow: 0, fresh: 0, cheer: 0 };
+  const state = { x: 0, z: 11, yaw: 0, speed: 0, steer: 0, down: 0, rolled: 0, row: 0, idle: 0, look: 0, zoom: 1, view: 0, acre: 0, phase: 'stand', moving: false, note: false, digging: false, dug: false, raft: 0, last: 0, drove: false, busy: false, flow: 0, fresh: 0, cheer: 0, streak: 0 };
   let tool = toolOf(0, 'stand');
   let mine = null;
   let edge = null;
@@ -563,7 +574,7 @@ export async function openLongField({ canvas, sound, small, tag, cheered = () =>
     } else if (phase === 'sow') { fillAll(false); paintCells(cells, true); }
     else if (phase === 'bare') { if (verb === 'pick') fillAll(true); else fillAll(false); }
     else if (phase === 'done') { fillAll(false); fillAll(true); clock.value = 20; }
-    else { if (state.sown) fillAll(false); fillAll(true); clock.value = GROW - left; }
+    else { if (state.sown) fillAll(false); fillAll(true); clock.value = growsOf(state.acre) - left; }
   }
 
   function scenery() {
@@ -580,13 +591,31 @@ export async function openLongField({ canvas, sound, small, tag, cheered = () =>
     for (const [id, { group }] of Object.entries(neighbors)) group.visible = id === f.id;
     for (const g of grandpaOnly) g.visible = !f.who;
     land.vines.value = Number(f.sows === 'planter');
-    land.quick.value = f.verb === 'bloom' ? 4 : 1;
+    land.quick.value = f.verb === 'bloom' ? 4 : GROW / growsOf(state.acre);
     land.big.value = Number(f.verb === 'bloom');
     land.water.value = Number(f.verb === 'float' && state.phase === 'stand');
     land.gather.value = 0;
     state.raft = 0;
   }
   const homeSun = sunward.clone();
+
+  const beams = land.golds.value.map(() => {
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(7, 4.6, 15, 28, 1, true).translate(0, 7.5, 0), glow);
+    beam.visible = false;
+    beam.renderOrder = 6;
+    scene.add(beam);
+    return beam;
+  });
+  function gild(acre, cells) {
+    const golds = goldsOf(state.acre, acre);
+    beams.forEach((beam, n) => {
+      const gold = golds[n];
+      beam.visible = Boolean(gold && !cells?.[gold.k]);
+      beam.k = gold?.k;
+      if (gold) beam.position.set(gold.x, 0, gold.z);
+      land.golds.value[n].set(gold?.x ?? 0, gold?.z ?? 999);
+    });
+  }
 
   function plant(id) {
     crop.set(id);
@@ -631,7 +660,8 @@ export async function openLongField({ canvas, sound, small, tag, cheered = () =>
     state.fresh = max(0, state.fresh - max(0, state.speed) * dt);
     state.busy = state.digging && state.fresh > 0;
     if (state.busy) state.row += state.speed * dt;
-    state.flow = clamp(state.flow + (state.busy && !turn ? dt / 7 : -dt * 1.4), 0, 1);
+    const held = min(0.6, state.streak * 0.15);
+    state.flow = state.busy && !turn ? min(1, state.flow + dt / 7) : max(min(state.flow, held), state.flow - dt * (state.busy ? 0.6 : 1.4));
     if (state.digging && edge) {
       brush.paint(edge, b, state.phase === 'sow' || soft());
       if (state.busy) crumbs(dt, b, state, tool, high);
@@ -640,7 +670,8 @@ export async function openLongField({ canvas, sound, small, tag, cheered = () =>
       state.dug = state.digging;
       if (state.digging) ear.enter();
       else {
-        if (state.row > LONG * 0.9) { ear.leave(true); confetti(40); cheered(); }
+        if (state.row > LONG * 0.88) { state.streak++; ear.leave(state.streak); confetti(30 + min(6, state.streak) * 12); cheered(state.streak); }
+        else if (state.row > 30) state.streak = 0;
         state.row = 0;
       }
     }
@@ -690,7 +721,7 @@ export async function openLongField({ canvas, sound, small, tag, cheered = () =>
         pal.label?.removeFromParent();
         pal.name = name;
         pal.label = tag(name);
-        pal.label.scale.multiplyScalar(4);
+        pal.size = pal.label.scale.clone();
         scene.add(pal.label);
       }
       const { at } = pal;
@@ -715,6 +746,7 @@ export async function openLongField({ canvas, sound, small, tag, cheered = () =>
       pal.one.pose(dt, { ...at, high: tool.high, busy: digging, share }, wind.value);
       fumes(dt, pal.one, { ...at, digging });
       pal.label.position.set(at.x, 9 + (tool.high ?? 0), at.z);
+      pal.label.scale.copy(pal.size).multiplyScalar(clamp(camera.position.distanceTo(pal.label.position) * 0.17, 4, 18));
     }
     for (const [id, pal] of pals) if (!seen.has(id)) { if (pal.one) pal.one.visible = false; pal.last = pal.mark = null; if (pal.label) { pal.label.removeFromParent(); pal.label = pal.name = null; } }
   }
@@ -853,10 +885,12 @@ export async function openLongField({ canvas, sound, small, tag, cheered = () =>
     zoom(by) { state.zoom = clamp(state.zoom * (1 + by * 0.12), 0.3, 2.2); },
     lift() { edge = null; },
     fresh() { state.fresh = 4; },
+    struck({ x, z, k }) { ear.struck(); for (const beam of beams) if (beam.k === k) beam.visible = false; for (let i = 0; i < 70; i++) gleam.burst(x, z); },
     quiet() { ear.open(false); },
     show(i, acre, cells, left, sown) {
-      Object.assign(state, { acre: i, phase: acre.phase, sown, moving: false, note: false, digging: false, dug: false, busy: false, speed: 0, row: 0, flow: 0, fresh: 0, cheer: 0 });
+      Object.assign(state, { acre: i, phase: acre.phase, sown, moving: false, note: false, digging: false, dug: false, busy: false, speed: 0, row: 0, flow: 0, fresh: 0, cheer: 0, streak: 0 });
       equip();
+      gild(acre, cells);
       scenery();
       plant(acre.crop);
       soil(cells, left);
@@ -866,17 +900,18 @@ export async function openLongField({ canvas, sound, small, tag, cheered = () =>
       for (const pal of pals.values()) pal.last = pal.mark = null;
       film(0, true);
     },
-    repaint(cells) { soil(cells, 0); },
+    repaint(cells) { soil(cells, 0); for (const beam of beams) if (cells[beam.k]) beam.visible = false; },
     revive(acre, cells, left, sown) { state.sown = sown; soil(cells, left); edge = null; },
     begin(spot = 0, note = false) {
       const lane = floor(spot * lanes() / 4) % lanes();
-      Object.assign(state, { x: laneX(lane), z: 11, yaw: 0, speed: 0, steer: 0, down: 0, look: 0, row: 0, flow: 0, fresh: 0, cheer: 0, moving: true, note, drove: false });
+      Object.assign(state, { x: laneX(lane), z: 11, yaw: 0, speed: 0, steer: 0, down: 0, look: 0, row: 0, flow: 0, fresh: 0, cheer: 0, streak: 0, moving: true, note, drove: false });
       edge = null;
       film(0, true);
     },
     turned(acre, sown) {
       const was = state.phase;
       state.phase = acre.phase;
+      gild(acre);
       state.digging = state.dug = state.busy = false;
       state.row = 0;
       edge = null;
@@ -905,7 +940,7 @@ export async function openLongField({ canvas, sound, small, tag, cheered = () =>
         state.last = min(clock.value, 850);
       } else fillAll(true);
     },
-    grown() { return state.phase === 'grow' ? clamp((clock.value - state.last) / GROW, 0, 0.99) : 0; },
+    grown() { return state.phase === 'grow' ? clamp((clock.value - state.last) / growsOf(state.acre), 0, 0.99) : 0; },
     where() { return state.moving ? { x: state.x, z: state.z, yaw: state.yaw, speed: abs(state.speed) } : { x: -SIDE - 9, z: 24, yaw: 0, speed: 0 }; },
     update(dt, push, { share, friends, cover }) {
       wind.value += dt;
@@ -923,7 +958,7 @@ export async function openLongField({ canvas, sound, small, tag, cheered = () =>
       if (pal) { pal.arms[1].rotation.set(0, 0, 2.5 + sin(wind.value * 6) * 0.35); pal.elbows[1].rotation.z = sin(wind.value * 6 + 0.6) * 0.3; pal.top.rotation.z = sin(wind.value * 3) * 0.04; }
       for (const t of turbines) t.rotation.z -= dt * 0.8;
       friendsIn(dt, friends, share, cover);
-      for (const some of [clods, grains, chaff, splash, dust]) some.update(dt);
+      for (const some of [clods, grains, chaff, splash, gleam, dust]) some.update(dt);
       fly(dt, wind.value);
       film(dt);
       crop.look();

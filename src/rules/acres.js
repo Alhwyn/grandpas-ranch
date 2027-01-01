@@ -1,5 +1,5 @@
 import { CROPS } from '../economy.js';
-import { ACRES, DRIVE, FLOW, GROW, KINDS, LONG, SEEDER, SIDE, WHEAT, WIDE, awake, newTurf, opened } from '../acres.js';
+import { ACRES, DRIVE, FLOW, KINDS, LONG, SEEDER, SIDE, WHEAT, WIDE, awake, growsOf, newTurf, opened } from '../acres.js';
 
 const { sin, cos, min, max, floor, ceil, abs, hypot } = Math;
 export const CELL = 2.5;
@@ -15,6 +15,8 @@ const HARVEST = 120;
 const LEAP = 12;
 const EASY = 1.15;
 const SAVED = 3;
+const GOLDS = 4;
+const GOLDEN = 0.04;
 const POINTS = 40;
 const HEX = /^[0-9a-f]*$/;
 const LETTERS = ALL / 4;
@@ -23,6 +25,15 @@ export const cropOf = (id) => (id === WHEAT.id ? WHEAT : CROPS.find((crop) => cr
 export const loadOf = (id, i = 0) => ACRES[i].load ?? cropOf(id).load ?? cropOf(id).seed * LOAD;
 export const worthOf = ({ crop, old }, i) => (i || old ? ACRES[i].worth : cropOf(crop).pays * HARVEST);
 export const seedsFor = (game, i) => (i ? [ACRES[i].crop] : KINDS.filter((id) => CROPS.findIndex((crop) => crop.id === id) < game.seeds));
+const luck = (n) => { const v = sin(n * 12.9898) * 43758.5453; return v - floor(v); };
+export const goldsOf = (i, { phase, turn }) => (phase !== 'stand' || !ACRES[i].worth ? [] : Array.from({ length: GOLDS }, (_, n) => {
+  const own = i * 71 + turn * 13 + n * 5 + 3;
+  const c = 3 + floor(luck(own) * (COLUMNS - 6));
+  const l = floor((n + 0.2 + luck(own + 0.5) * 0.6) * LINES / GOLDS);
+  return { k: l * COLUMNS + c, x: (c + 0.5) * CELL - SIDE, z: -(l + 0.5) * CELL };
+}));
+export const goldWorth = (acre, i) => Math.round(worthOf(acre, i) * GOLDEN);
+export const wholeOf = (acre, i) => worthOf(acre, i) + GOLDS * goldWorth(acre, i);
 export const toolOf = (i, phase) => (phase === 'sow' ? SEEDER : ACRES[i].tool);
 export const working = (phase) => phase === 'stand' || phase === 'sow';
 
@@ -60,6 +71,8 @@ export class Acres {
     return this.#known[i] = { text, cells, count: cells.reduce((sum, one) => sum + one, 0) };
   }
   share(i) { return this.cells(i).count / ALL; }
+  #golds(i) { const { cells } = this.cells(i); return goldsOf(i, this.game.acres[i]).filter(({ k }) => !cells[k]); }
+  done(i) { return this.share(i) >= DONE && !this.#golds(i).length; }
   #keep(i) { const known = this.cells(i); this.turf().cells[i] = known.text = known.count ? pack(known.cells) : ''; }
   wipe(i) { this.turf().cells[i] = ''; this.#known[i] = null; }
 
@@ -70,6 +83,7 @@ export class Acres {
     const known = this.cells(i);
     const xs = [a.l[0], a.r[0], b.l[0], b.r[0]];
     const zs = [a.l[1], a.r[1], b.l[1], b.r[1]];
+    const golds = this.#golds(i);
     let fresh = 0;
     for (let c = max(0, floor((min(...xs) + SIDE) / CELL)); c < min(COLUMNS, ceil((max(...xs) + SIDE) / CELL)); c++) {
       for (let l = max(0, floor(-max(...zs) / CELL)); l < min(LINES, ceil(-min(...zs) / CELL)); l++) {
@@ -85,9 +99,16 @@ export class Acres {
       }
     }
     if (fresh && keep) this.#keep(i);
+    for (const gold of golds) if (known.cells[gold.k]) this.#strike(i, gold);
     return fresh;
   }
   store(i) { this.#keep(i); }
+  #strike(i, gold) {
+    const { game } = this;
+    const sum = goldWorth(game.acres[i], i);
+    if (this.on.owns?.() ?? true) { game.money += sum; game.earned += sum; }
+    this.on.struck?.(i, gold, sum);
+  }
 
   #earn(i, share) {
     const { game } = this;
@@ -103,7 +124,7 @@ export class Acres {
     const acre = this.game.acres[i];
     if (!working(acre.phase)) return;
     const share = this.share(i);
-    if (share >= (out ? NEARLY : DONE)) { this.#finish(i); return; }
+    if (this.done(i) || (out && share >= NEARLY)) { this.#finish(i); return; }
     const step = floor(share * TICKS) / TICKS;
     if (acre.phase === 'stand' && step > acre.paid) this.#earn(i, step);
   }
@@ -111,6 +132,7 @@ export class Acres {
   #finish(i) {
     const acre = this.game.acres[i];
     const { verb, times = 1 } = ACRES[i];
+    for (const gold of this.#golds(i)) this.#strike(i, gold);
     this.wipe(i);
     acre.turn++;
     if (acre.phase === 'sow') acre.phase = 'grow';
@@ -121,7 +143,7 @@ export class Acres {
       else if (verb === 'pick' && ++acre.picks < times) acre.phase = 'grow';
       else acre.phase = 'bare';
     }
-    this.turf().left[i] = acre.phase === 'grow' ? GROW : 0;
+    this.turf().left[i] = acre.phase === 'grow' ? growsOf(i) : 0;
     this.on.turned?.(i);
   }
 
@@ -129,7 +151,7 @@ export class Acres {
     this.game.acres.forEach((acre, i) => {
       if (acre.phase !== 'grow') return;
       const { left } = this.turf();
-      left[i] = (left[i] > 0 ? left[i] : GROW) - seconds;
+      left[i] = (left[i] > 0 ? left[i] : growsOf(i)) - seconds;
       if (left[i] > 0) return;
       left[i] = 0;
       acre.phase = 'stand';

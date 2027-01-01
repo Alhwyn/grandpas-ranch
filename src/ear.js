@@ -12,6 +12,7 @@ const SCENES = {
 const CHORDS = [[0, 4, 7], [-3, 0, 4], [-7, -3, 0], [-5, -1, 2]];
 const ROLL = [0, 1, 2, 1, 3, 2, 4, 3];
 const HOME = 261.63;
+const CLIMB = [0, 2, 4, 5, 7, 9, 11, 12];
 const NOTES = { 'pop-1': 1056, 'pop-2': 667 };
 const HITS = { berry: [0.2, 0.07], cob: [0.13, 0.09], thump: [0.45, 0.1], plop: [0.32, 0.09], coin: [0.3, 0.05], coins: [0.7, 0], clunk: [0.6, 0], whistle: [0.32, 0.5], splash: [0.6, 0], fanfare: [0.55, 0], chime: [0.55, 0], bird: [0.3, 0] };
 const FROM = { cob: 'thump' };
@@ -104,9 +105,15 @@ export class Ear {
   scene(verb) { this.now = SCENES[verb]; this.lift = this.now.lift; this.#count = 0; }
   enter() { this.now.enter?.forEach((name, i) => (HITS[name] && name !== 'splash' ? this.hit(name) : this.#play(name, { loud: 0.8, rate: name === 'drop' ? 0.8 : 0.9, wait: i * 0.05 }))); this.#due = 0; }
 
-  leave(whole) {
-    if (!whole) return;
-    [0, 4, 7, 12].forEach((n, i) => this.#note(12 + n, 0.62 + i * 0.08, i * 0.08));
+  struck() {
+    this.#play('golden', { loud: 0.95 });
+    this.#play('coins', { loud: 0.6, wait: 0.12 });
+    [0, 7, 12, 16, 19].forEach((n, i) => this.#note(12 + n, 0.42 + i * 0.05, i * 0.06));
+  }
+
+  leave(streak) {
+    const up = CLIMB[Math.min(streak, CLIMB.length) - 1];
+    [0, 4, 7, 12].forEach((n, i) => this.#note(12 + up + n, 0.62 + i * 0.08, i * 0.08));
     this.#play('golden', { loud: 0.8, wait: 0.28 });
     this.#play('coins', { loud: 0.62, wait: 0.32 });
   }
