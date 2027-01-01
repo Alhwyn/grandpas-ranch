@@ -74,7 +74,7 @@ await go(60);
 await picture(ben, '2-done');
 await ben.evaluate(() => { __game.outing.openStore(); [...document.querySelectorAll('#loads .offer')][0].click(); });
 await go(30);
-check('the seed is paid once', JSON.stringify(await both(() => __game.game.money)) === JSON.stringify([5600, 5600]), JSON.stringify(await both(() => __game.game.money)));
+check('the seed is paid once', JSON.stringify(await both(() => __game.game.money)) === JSON.stringify([5500, 5500]), JSON.stringify(await both(() => __game.game.money)));
 check('one buys seed, both get a seeder', (await both(() => __game.outing.view.state.phase)).every((phase) => phase === 'sow'));
 await picture(ann, '3-sowing');
 await ben.evaluate(() => { __game.outing.openMap(); document.querySelectorAll('#farms .farm')[1].querySelector('button').click(); });

@@ -5,7 +5,7 @@ import { skyShader } from './sky.js';
 import { art } from './art.js';
 import { Person, cottage } from './ranch.js';
 import { cropMaterial } from './produce.js';
-import { crops } from './rows.js';
+import { crops, ear as sheaf } from './rows.js';
 import { ACRES, DRIVE, GROW, LONG, SIDE, VINES, WIDE } from './acres.js';
 import { CELL, COLUMNS, LINES, blade, toolOf } from './rules/acres.js';
 import { Outfit } from './fleet.js';
@@ -19,10 +19,10 @@ const bend = (a) => atan2(sin(a), cos(a));
 const FURROWS = 24;
 const TURN = 1.75;
 const VIEWS = ['high', 'behind', 'front'];
-const KERNELS = { carrot: ['#b98f55', '#8d6a3a'], strawberry: ['#e2b04a', '#c9762f'], corn: ['#f6c22e', '#ffe08a'], tomato: ['#ecd9a4', '#d2b36c'], pumpkin: ['#f8ecc8', '#e2cf98'], sunflower: ['#2c2a30', '#efe9dc'], watermelon: ['#3a2119', '#6b3f28'], greengrapes: ['#b9dc4c', '#e4f79a'] };
+const KERNELS = { carrot: ['#b98f55', '#8d6a3a'], strawberry: ['#e2b04a', '#c9762f'], corn: ['#f6c22e', '#ffe08a'], tomato: ['#ecd9a4', '#d2b36c'], pumpkin: ['#f8ecc8', '#e2cf98'], wheat: ['#e9bd62', '#b98236'], sunflower: ['#2c2a30', '#efe9dc'], watermelon: ['#3a2119', '#6b3f28'], greengrapes: ['#b9dc4c', '#e4f79a'] };
 
 export async function openLongField({ canvas, sound, small, tag }) {
-  const land = { meadowA: { value: new THREE.Color('#4f9130') }, meadowB: { value: new THREE.Color('#94bf4a') }, fieldA: { value: new THREE.Color('#dba62c') }, fieldB: { value: new THREE.Color('#f6d55c') }, straw: { value: 0 }, press: { value: 1 }, water: { value: 0 }, gather: { value: 0 }, quick: { value: 1 }, big: { value: 0 }, vines: { value: 0 }, shake: { value: 0 } };
+  const land = { meadowA: { value: new THREE.Color('#4f9130') }, meadowB: { value: new THREE.Color('#94bf4a') }, fieldA: { value: new THREE.Color('#dba62c') }, fieldB: { value: new THREE.Color('#f6d55c') }, straw: { value: 0 }, press: { value: 1 }, water: { value: 0 }, gather: { value: 0 }, quick: { value: 1 }, big: { value: 0 }, vines: { value: 0 }, grain: { value: 0 }, shake: { value: 0 } };
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.05;
@@ -112,7 +112,7 @@ export async function openLongField({ canvas, sound, small, tag }) {
 
   const groundMaterial = new THREE.MeshLambertMaterial();
   groundMaterial.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, { uMask: mask, uClock: clock, uMeadowA: land.meadowA, uMeadowB: land.meadowB, uFieldA: land.fieldA, uFieldB: land.fieldB, uStraw: land.straw, uWater: land.water, uTime: wind, uQuick: land.quick, uVines: land.vines, uSkyTint: air.uHaze });
+    Object.assign(shader.uniforms, { uMask: mask, uClock: clock, uMeadowA: land.meadowA, uMeadowB: land.meadowB, uFieldA: land.fieldA, uFieldB: land.fieldB, uStraw: land.straw, uWater: land.water, uTime: wind, uQuick: land.quick, uVines: land.vines, uGrain: land.grain, uSkyTint: air.uHaze });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vLand;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLand = position.xz;');
@@ -120,7 +120,7 @@ export async function openLongField({ canvas, sound, small, tag }) {
       .replace('#include <common>', `#include <common>
         varying vec2 vLand;
         uniform vec3 uMeadowA, uMeadowB, uFieldA, uFieldB;
-        uniform float uStraw, uWater, uTime, uVines;
+        uniform float uStraw, uWater, uTime, uVines, uGrain;
         uniform vec3 uSkyTint;
         ${noiseGLSL}
         ${maskGLSL}
@@ -160,6 +160,7 @@ export async function openLongField({ canvas, sound, small, tag }) {
           dug = smoothstep(0.5 - 0.12, 0.5 + 0.12, m.r + (noise2(vLand * 6.0) - 0.5) * 0.35) * gone;
           float row = line(vLand.x / (25.0 / 21.0) + 0.25, 0.8);
           vec3 under = mix(${glsl('#3f7a24')}, ${glsl('#6fae35')}, row * 0.7 + noise2(vLand * 0.4) * 0.3);
+          under = mix(under, mix(${glsl('#9a7426')}, ${glsl('#d9ab45')}, noise2(vLand * 3.0) * 0.6 + row * 0.4), uGrain * (1.0 - step(0.001, m.b) * (1.0 - smoothstep(0.45, 0.95, m.b))));
           if (uVines > 0.5) {
             float lane = abs(fract(vLand.x / ${VINES.toFixed(2)}) - 0.5) * ${VINES.toFixed(2)};
             float bare = 1.0 - smoothstep(0.55, 0.8, lane + (noise2(vLand * 2.4) - 0.5) * 0.4);
@@ -212,9 +213,9 @@ export async function openLongField({ canvas, sound, small, tag }) {
     const inner = material.onBeforeCompile;
     material.onBeforeCompile = (shader, r) => {
       inner.call(material, shader, r);
-      Object.assign(shader.uniforms, { uMask: mask, uClock: clock, uRig: rigAt, uPress: land.press, uWater: land.water, uGather: land.gather, uBig: land.big, uQuick: land.quick, uShake: land.shake });
+      Object.assign(shader.uniforms, { uMask: mask, uClock: clock, uRig: rigAt, uPress: land.press, uWater: land.water, uGather: land.gather, uBig: land.big, uQuick: land.quick, uShake: land.shake, uGrain: land.grain });
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>\nuniform vec3 uRig;\nuniform float uPress;\nuniform float uWater;\nuniform float uGather;\nuniform float uBig;\nuniform float uShake;\nattribute float borne;\n${maskGLSL}`)
+        .replace('#include <common>', `#include <common>\nuniform vec3 uRig;\nuniform float uPress;\nuniform float uWater;\nuniform float uGather;\nuniform float uBig;\nuniform float uShake;\nuniform float uGrain;\nattribute float borne;\n${maskGLSL}`)
         .replace('#include <project_vertex>', `
           vec2 spot = instanceMatrix[3].xz;
           float post = step(1.5, borne);
@@ -236,7 +237,12 @@ export async function openLongField({ canvas, sound, small, tag }) {
           float across = dot(off, vec2(-ahead.y, ahead.x));
           float inside = (1.0 - smoothstep(14.8, 15.2, abs(across))) * (1.0 - smoothstep(1.6, 3.4, abs(along))) * uShake * (1.0 - post);
           transformed.z += sin(uTime * 34.0 + spot.x * 2.0 + position.x * 3.0) * 0.13 * inside * position.y;
+          float young = (1.0 - stands) * (1.0 - smoothstep(0.45, 0.95, bed.b));
+          float wave = sin(spot.x * 0.11 + spot.y * 0.05 + uTime * 1.5 + sin(spot.y * 0.045 + uTime * 0.4) * 1.6);
+          vColor.rgb = mix(vColor.rgb, vColor.rgb * vec3(0.42, 0.95, 0.55), young * uGrain) * mix(vec3(1.0), vec3(1.26, 1.18, 0.98), uGrain) * (1.0 + 0.16 * wave * uGrain * smoothstep(0.3, 1.0, position.y));
           #include <project_vertex>
+          float blow = uGrain * transformed.y * transformed.y * (0.10 + 0.13 * wave + 0.03 * sin(uTime * 4.0 + spot.x * 2.1 + spot.y * 1.3));
+          mvPosition.xyz += (viewMatrix * vec4(-blow, -abs(blow) * 0.25, -blow * 0.35, 0.0)).xyz;
           vec2 sway = vec2(sin(uTime * 0.7 + spot.x * 0.9 + spot.y * 0.3), cos(uTime * 0.6 + spot.y * 0.8)) * 0.3;
           float bob = sin(uTime * 1.9 + spot.x * 1.3 + spot.y * 0.7) * 0.07;
           vec2 even = (spot - vec2(0.0, -160.0)) / vec2(75.0, 160.0);
@@ -263,6 +269,7 @@ export async function openLongField({ canvas, sound, small, tag }) {
         const key = k + (px * PZ + pz) * many;
         return [-SIDE + px * w + (k % 4 + 0.5) * VINES, -pz * l - (floor(k / 4) + 0.5) * l / 9, PI / 2 + (rand(key, 1) < 0.5 ? PI : 0), 0.97 + rand(key, 4) * 0.06];
       });
+      one.sheaves = one.places.map(([x, z, turn, s]) => [x, z, floor(turn / 1.57) * PI / 2, s]);
       one.at = new THREE.Vector3(-SIDE + (px + 0.5) * w, 0, -(pz + 0.5) * l);
       one.receiveShadow = true;
       one.boundingSphere = new THREE.Sphere(one.at.clone().setY(1), 13);
@@ -281,7 +288,7 @@ export async function openLongField({ canvas, sound, small, tag }) {
         for (const one of patches) {
           one.level = -1;
           one.count = vines ? 36 : many;
-          const places = vines ? one.vines : one.places;
+          const places = vines ? one.vines : id === 'wheat' ? one.sheaves : one.places;
           places.forEach(([x, z, turn, s], i) => one.setMatrixAt(i, m.compose(new THREE.Vector3(x, 0, z), q.setFromAxisAngle(up, turn), new THREE.Vector3().setScalar(size * s))));
           one.instanceMatrix.needsUpdate = true;
         }
@@ -565,6 +572,7 @@ export async function openLongField({ canvas, sound, small, tag }) {
 
   function plant(id) {
     crop.set(id);
+    land.grain.value = Number(id === 'wheat');
     const [seed, dark] = KERNELS[id];
     outfits.seeder?.machine.fill([seed, dark]);
     grains.m.material.color.set(here().verb === 'bloom' ? '#ffd257' : seed);
@@ -621,7 +629,7 @@ export async function openLongField({ canvas, sound, small, tag }) {
     const many = picking && !flying ? 0 : speed * dt * (sowing ? 22 : 14);
     for (let n = floor(many + Math.random()); n > 0; n--) {
       const u = (Math.random() - 0.5) * wide;
-      ((sowing && !land.vines.value) || flying ? grains : land.water.value ? splash : land.straw.value ? chaff : clods).throw(b.cx + b.rx * u, b.cz + b.rz * u, yaw, flying ? high - 1.6 : 0);
+      ((sowing && !land.vines.value) || flying ? grains : land.water.value ? splash : land.straw.value || (land.grain.value && !sowing && n % 2) ? chaff : clods).throw(b.cx + b.rx * u, b.cz + b.rz * u, yaw, flying ? high - 1.6 : 0);
     }
     if (!picking && !land.water.value && Math.random() < dt * speed * 2.2) { const u = (Math.random() - 0.5) * wide; dust.puff(b.cx + b.rx * u, 0.4, b.cz + b.rz * u); }
   }
@@ -776,12 +784,21 @@ export async function openLongField({ canvas, sound, small, tag }) {
       scene.add(group);
       group.visible = false;
     }
+    const wheat = new THREE.Mesh(sheaf(), skinMaterial());
+    stage.add(wheat);
+    eye.position.set(0, 0.86, 1.75);
+    eye.lookAt(0, 0.8, 0);
+    renderer.setSize(256, 256, false);
+    eye.aspect = 1;
+    eye.updateProjectionMatrix();
+    renderer.render(stage, eye);
+    portraits.wheat = canvas.toDataURL('image/webp', 0.9);
     size();
   }
 
   shoot();
   outfit('seeder');
-  crop.set('pumpkin');
+  crop.set('wheat');
   equip();
   scenery();
   film(0, true);

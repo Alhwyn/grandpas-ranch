@@ -580,12 +580,57 @@ def cloudberry_plant():
     return things
 
 
+def wheat_line(t):
+    lean = 0.17 * max(0, t - 0.55) ** 2 * 6
+    return np.array([lean, 1.24 * t - lean * 0.42, 0.0])
+
+
+def wheat_ear():
+    rows, sides = 14, 6
+    pale, gold, deep = linear('#ffe08a'), linear('#f0b63a'), linear('#a8691a')
+
+    def point(t, a):
+        u = 1 - t
+        at = wheat_line(0.76 + 0.24 * u)
+        row = u * rows / 2
+        swell = (0.5 + 0.5 * math.cos((row - 0.5 * (int(a / TAU * sides + 0.5) % 2)) * TAU)) ** 0.7
+        r = 0.052 * math.sin(math.pi * min(1, 0.10 + 0.90 * t) ** 0.8) ** 0.55 * (0.62 + 0.42 * swell)
+        return at + np.array([math.cos(a) * r, 0.10 * r * math.cos(a) * -1, math.sin(a) * r * 0.86])
+
+    def color(p, n):
+        side = 0.5 + 0.5 * math.sin((p[1] - 0.94) * 150 + 3 * math.atan2(n[2], n[0]))
+        return mix(mix(deep, gold, 0.35 + 0.65 * side), pale, 0.55 * side * max(0, n[1] + 0.4))
+    things = [round_thing(rows, sides, point, color, 0.55, 0.2, 0.5)]
+    for i in range(9):
+        a = i * GOLDEN
+        base = wheat_line(0.82 + 0.018 * i)
+        out = np.array([math.cos(a) * 0.075 + 0.05, 0.20, math.sin(a) * 0.075])
+        root = base + np.array([math.cos(a) * 0.03, 0, math.sin(a) * 0.03])
+        across = np.array([-math.sin(a), 0, math.cos(a)]) * 0.0045
+        things.append(finish(make('awn', [tuple(root - across), tuple(root + across), tuple(root + out)], [(0, 1, 2)]), '#ffe9a6', 0.4, 0.0, 0.7))
+    return things
+
+
+def wheat_stalk():
+    straw = ('#a98a34', '#dcb84e', '#f7e4a0')
+    low, high = linear('#8f8a35'), linear('#e6c259')
+
+    def point(t, a):
+        at = wheat_line(0.78 * (1 - t))
+        r = 0.0105 + 0.004 * t
+        return at + np.array([math.cos(a) * r, 0, math.sin(a) * r])
+    things = [round_thing(4, 4, point, lambda p, n: mix(low, high, min(1, p[1] / 0.8)), 0.4, 0.3, 0.3)]
+    for i, (y, a, size) in enumerate(((0.22, 0.6, 0.46), (0.45, 3.4, 0.42), (0.66, 5.2, 0.34))):
+        things.append(blade(size, 0.026, (0, y, 0), a, 1.15, 1.9, 0.35, 5, 2, 0.35, wave=0.2, veins=1, tones=straw, seed=i, thin=0.8))
+    return things
+
+
 def save(name, build, reach=0.12, floor=None, strength=0.85):
     if ONLY and not any(name == o or name.startswith(o + '-') for o in ONLY):
         return
     things = build()
     shade(things, reach, floor, strength)
-    write(OUT, name, things, 0.45 if name in ('grapes-plant', 'papaya-plant') else 0.22 if name.endswith('-plant') else 0.3 if name.endswith('-small') or name == 'pumpkin' else None)
+    write(OUT, name, things, 0.36 if name.startswith('fleet-wheat') else 0.45 if name in ('grapes-plant', 'papaya-plant') else 0.22 if name.endswith('-plant') else 0.3 if name.endswith('-small') or name == 'pumpkin' else None)
 
 
 if __name__ == '__main__':
@@ -600,3 +645,5 @@ if __name__ == '__main__':
         save(name, lambda: item(False), 0.06)
         save(name + '-small', lambda: item(True), 0.06)
         save(name + '-plant', plant, 0.22, -0.02, 0.85)
+    save('fleet-wheat-ear', wheat_ear, 0.05)
+    save('fleet-wheat-stalk', wheat_stalk, 0.4, 0.0, 0.8)
