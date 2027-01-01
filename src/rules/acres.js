@@ -1,5 +1,5 @@
 import { CROPS } from '../economy.js';
-import { ACRES, DRIVE, FLOW, GROW, KINDS, LONG, SEEDER, SIDE, WHEAT, WIDE, awake, newTurf, opened } from '../acres.js';
+import { ACRES, DRIVE, FLOW, KINDS, LONG, SEEDER, SIDE, WHEAT, WIDE, awake, growsOf, newTurf, opened } from '../acres.js';
 
 const { sin, cos, min, max, floor, ceil, abs, hypot } = Math;
 export const CELL = 2.5;
@@ -143,7 +143,7 @@ export class Acres {
       else if (verb === 'pick' && ++acre.picks < times) acre.phase = 'grow';
       else acre.phase = 'bare';
     }
-    this.turf().left[i] = acre.phase === 'grow' ? GROW : 0;
+    this.turf().left[i] = acre.phase === 'grow' ? growsOf(i) : 0;
     this.on.turned?.(i);
   }
 
@@ -151,7 +151,7 @@ export class Acres {
     this.game.acres.forEach((acre, i) => {
       if (acre.phase !== 'grow') return;
       const { left } = this.turf();
-      left[i] = (left[i] > 0 ? left[i] : GROW) - seconds;
+      left[i] = (left[i] > 0 ? left[i] : growsOf(i)) - seconds;
       if (left[i] > 0) return;
       left[i] = 0;
       acre.phase = 'stand';

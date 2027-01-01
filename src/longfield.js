@@ -6,7 +6,7 @@ import { art } from './art.js';
 import { Person, cottage } from './ranch.js';
 import { cropMaterial } from './produce.js';
 import { crops, ear as sheaf } from './rows.js';
-import { ACRES, DRIVE, FLOW, GROW, LONG, SIDE, VINES, WIDE } from './acres.js';
+import { ACRES, DRIVE, FLOW, GROW, LONG, SIDE, VINES, WIDE, growsOf } from './acres.js';
 import { CELL, COLUMNS, LINES, blade, goldsOf, toolOf } from './rules/acres.js';
 import { Outfit } from './fleet.js';
 import { Ear } from './ear.js';
@@ -574,7 +574,7 @@ export async function openLongField({ canvas, sound, small, tag, cheered = () =>
     } else if (phase === 'sow') { fillAll(false); paintCells(cells, true); }
     else if (phase === 'bare') { if (verb === 'pick') fillAll(true); else fillAll(false); }
     else if (phase === 'done') { fillAll(false); fillAll(true); clock.value = 20; }
-    else { if (state.sown) fillAll(false); fillAll(true); clock.value = GROW - left; }
+    else { if (state.sown) fillAll(false); fillAll(true); clock.value = growsOf(state.acre) - left; }
   }
 
   function scenery() {
@@ -591,7 +591,7 @@ export async function openLongField({ canvas, sound, small, tag, cheered = () =>
     for (const [id, { group }] of Object.entries(neighbors)) group.visible = id === f.id;
     for (const g of grandpaOnly) g.visible = !f.who;
     land.vines.value = Number(f.sows === 'planter');
-    land.quick.value = f.verb === 'bloom' ? 4 : 1;
+    land.quick.value = f.verb === 'bloom' ? 4 : GROW / growsOf(state.acre);
     land.big.value = Number(f.verb === 'bloom');
     land.water.value = Number(f.verb === 'float' && state.phase === 'stand');
     land.gather.value = 0;
@@ -940,7 +940,7 @@ export async function openLongField({ canvas, sound, small, tag, cheered = () =>
         state.last = min(clock.value, 850);
       } else fillAll(true);
     },
-    grown() { return state.phase === 'grow' ? clamp((clock.value - state.last) / GROW, 0, 0.99) : 0; },
+    grown() { return state.phase === 'grow' ? clamp((clock.value - state.last) / growsOf(state.acre), 0, 0.99) : 0; },
     where() { return state.moving ? { x: state.x, z: state.z, yaw: state.yaw, speed: abs(state.speed) } : { x: -SIDE - 9, z: 24, yaw: 0, speed: 0 }; },
     update(dt, push, { share, friends, cover }) {
       wind.value += dt;

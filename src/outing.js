@@ -1,4 +1,4 @@
-import { ACRES, awake, opened } from './acres.js';
+import { ACRES, awake, growsOf, opened } from './acres.js';
 import { Acres, DONE, cropOf, loadOf, outside, seedsFor, toolOf, wholeOf, working, worthOf } from './rules/acres.js';
 import { Menu } from './menu.js';
 
@@ -168,7 +168,7 @@ export class Outing {
     this.#mark = null;
     this.#since = 0;
     if (this.farm.on) this.farm.ask('out', [], { what: i });
-    const grown = this.#ripe[i] ? Math.max(0, (this.#ripe[i] - performance.now()) / 1000) : 30;
+    const grown = this.#ripe[i] ? Math.max(0, (this.#ripe[i] - performance.now()) / 1000) : growsOf(i);
     const { cells } = this.acres.cells(i);
     this.#view.show(i, acre, cells, this.farm.on ? grown : this.game.turf.left[i], !acre.picks);
     this.#hint = HINT;
@@ -225,7 +225,7 @@ export class Outing {
   turned(i) {
     const acre = this.game.acres[i];
     this.acres.wipe(i);
-    if (acre.phase === 'grow') this.#ripe[i] = performance.now() + 30000;
+    if (acre.phase === 'grow') this.#ripe[i] = performance.now() + growsOf(i) * 1000;
     if (this.store.open && i === this.i) this.#fillStore();
     if (this.map.open) this.#fillMap();
     if (!this.on || i !== this.i) return;

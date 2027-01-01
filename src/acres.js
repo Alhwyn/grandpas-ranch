@@ -12,7 +12,7 @@ export const KINDS = ['wheat', 'carrot', 'strawberry', 'corn', 'tomato', 'pumpki
 export const ACRES = [
   { id: 'grandpa', name: 'Grandpa', machine: 'Tractor and plow', about: 'Turns the crop under and leaves dark soil.', crop: 'wheat', verb: 'plow', did: 'plowed', price: 0, uses: 'plow', worth: 600,
     tool: { wide: 18.75, back: 5.2, press: 1, far: 1, quick: 1.15 }, note: 'Grandpa\'s last wheat is still out here. Nobody came to cut it, but the soil under it is good.' },
-  { id: 'nora', name: 'Nora', machine: 'Grape harvester', about: 'Drives over the vines, shakes the green grapes loose and catches them.', crop: 'greengrapes', verb: 'pick', did: 'picked', price: 4000, worth: 2400, load: 400, uses: 'picker', sows: 'planter', who: 4, paint: '#f6d7c8',
+  { id: 'nora', name: 'Nora', machine: 'Grape harvester', about: 'Drives over the vines, shakes the green grapes loose and catches them.', crop: 'greengrapes', verb: 'pick', did: 'picked', price: 4000, worth: 2400, load: 400, grows: 90, uses: 'picker', sows: 'planter', who: 4, paint: '#f6d7c8',
     tool: { wide: 30, back: 0, press: 0, far: 1.35 }, note: 'The strawberries by my house are for pies. These grapes are for the whole valley. Drive right over the rows, the rods shake them loose and nothing touches the ground.',
     haze: '#f3dfe6', sun: [0.62, 0.6, 0.42], light: '#ffe9dc', field: ['#8f6bb8', '#d9b4ea'], meadow: ['#4f9a52', '#9fd06a'] },
   { id: 'kofi', name: 'Kofi', machine: 'Combine harvester', about: 'Cuts the corn down and pours it in the tank.', crop: 'corn', verb: 'cut', did: 'cut', price: 120000, worth: 30000, uses: 'combine', who: 19, paint: '#ffe9a8',
@@ -29,6 +29,7 @@ export const ACRES = [
     haze: '#f7dcc9', sun: [0.55, 0.42, -0.6], light: '#ffe2bd', field: ['#c98a2b', '#f3cf5e'], meadow: ['#5f9a3c', '#b4cf58'] },
 ];
 
+export const growsOf = (i) => ACRES[i].grows ?? GROW;
 export const newAcres = () => ACRES.map(({ crop }, i) => ({ open: false, phase: 'stand', crop, turn: 0, picks: 0, paid: 0, old: !i }));
 export const newTurf = () => ({ cells: ACRES.map(() => ''), left: ACRES.map(() => 0), out: {} });
 export const awake = (game, i) => game.machines.tractor > 0 && (i === ACRES.length - 1 ? game.debt.done : game.debt.won >= i);

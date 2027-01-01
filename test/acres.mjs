@@ -1,6 +1,6 @@
 import server from '../server/room.js';
 import { newGame } from '../src/economy.js';
-import { ACRES, GROW, LONG, SIDE } from '../src/acres.js';
+import { ACRES, GROW, LONG, SIDE, growsOf } from '../src/acres.js';
 import { Acres, goldWorth, goldsOf, loadOf, outside, toolOf, worthOf, seedsFor } from '../src/rules/acres.js';
 import { OUT } from '../src/place.js';
 
@@ -100,7 +100,9 @@ function drive(world, id, i, { lanes, speed = 15, tell = 0.25 } = {}) {
   check('a load of young vines is paid', farm.game.acres[1].phase === 'sow' && farm.game.money === 1000 + full({}, 1) - ACRES[1].load, `${farm.game.acres[1].phase} $${farm.game.money}`);
   drive(world, 'eve', 1);
   check('the planter sets the whole vineyard', farm.game.acres[1].phase === 'grow', farm.game.acres[1].phase);
-  world.wait(GROW + 1);
+  world.wait(growsOf(1) - 20);
+  check('vines take their time', growsOf(1) === 90 && farm.game.acres[1].phase === 'grow');
+  world.wait(21);
   check('the young vines grow grapes', farm.game.acres[1].phase === 'stand' && farm.game.acres[1].crop === 'greengrapes', JSON.stringify(farm.game.acres[1]));
 }
 {
