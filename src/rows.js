@@ -60,7 +60,7 @@ const plain = (g) => {
 
 const KINDS = {
   pumpkin: ['Pumpkins', [{ at: [0, -0.035, 0], s: 1.25 }], 1.5],
-  corn: ['Corn', [{ at: [0.05, 0.85, 0.02], turn: [0, 0, -0.42], s: 1.1 }, { at: [-0.05, 1.05, -0.02], turn: [0, 1, 0.42], s: 1.1 }, { at: [0, 0.65, 0.05], turn: [0.45, 0, 0] }], 1.3],
+  corn: ['Corn', Array.from({ length: 5 }, (_, i) => ({ at: [cos(i * TURN) * 0.1, 0.72 + i * 0.17, sin(i * TURN) * 0.1], turn: [0, -i * TURN, -0.95], s: 1.75 - i * 0.08 })), 1.36],
   carrot: ['Carrots', [{ at: [0, -0.23, 0], s: 1.25 }], 1.75],
   strawberry: ['Strawberries', around(7, 0.36, 0.0, { s: 1.15 }), 2],
   tomato: ['Tomatoes', around(8, 0.2, (i) => 0.24 + i * 0.105), 1.45],
@@ -160,16 +160,29 @@ function wheat() {
   for (const g of levels) g.setAttribute('luck', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
   return levels;
 }
+const TASSEL = new THREE.Color('#f2b632');
+const golden = (g) => { const { color } = g.attributes; for (let i = 0; i < color.count; i++) if (color.getY(i) < color.getX(i) * 1.15) color.setXYZ(i, min(1, color.getX(i) * 1.25), color.getY(i) * 1.25, color.getZ(i)); return g; };
+function tasseled(g) {
+  const { position, color } = g.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const k = min(1, max(0, (position.getY(i) - 1.66) / 0.08));
+    if (!k) continue;
+    position.setXYZ(i, position.getX(i) * (1 + k * 1.1), position.getY(i) + k * 0.06, position.getZ(i) * (1 + k * 1.1));
+    color.setXYZ(i, color.getX(i) + (TASSEL.r - color.getX(i)) * k, color.getY(i) + (TASSEL.g - color.getY(i)) * k, color.getZ(i) + (TASSEL.b - color.getZ(i)) * k);
+  }
+  return g;
+}
 function build(id, list, shares) {
   const fruit = art[`${id}-small-tiny`] ?? art[`${id}-tiny`] ?? art[`${id}-small-far`];
   const parted = shares === id ? null : [art[`${shares}-plant`], art[`${shares}-plant-far`]].map((g) => trellis(plain(g)));
-  const near = parted?.[0].vine ?? art[`${id}-plant`];
-  const leaves = parted?.[1].vine ?? art[`${id}-plant-far`];
-  const thin = art[`${id}-plant-tiny`];
+  const leafy = (g) => (g && id === 'corn' ? tasseled(plain(g)) : g);
+  const near = parted?.[0].vine ?? leafy(art[`${id}-plant`]);
+  const leaves = parted?.[1].vine ?? leafy(art[`${id}-plant-far`]);
+  const thin = leafy(art[`${id}-plant-tiny`]);
   fruit.computeBoundingSphere();
   const r = fruit.boundingSphere.radius;
   const wide = leaves.index.count > 5000 || !thin || thin.index.count > 1500;
-  const far = id === 'strawberry' ? list.map((one) => ({ ...one, s: one.s * 1.4 })) : list;
+  const far = id === 'strawberry' ? list.map((one) => ({ ...one, s: one.s * 1.4 })) : id === 'corn' ? list.map(({ at: [x, y, z], turn, s }) => ({ at: [x * 1.6, y + 0.32, z * 1.6], turn, s: s * 1.3 })) : list;
   const tall = id === 'corn' || id === 'sunflower';
   const whole = art[`${id}-small`] ?? art[id];
   const less = art[`${id}-small-far`] ?? art[`${id}-far`];
@@ -180,6 +193,7 @@ function build(id, list, shares) {
     borne(wide ? coarse(plain(thin ?? leaves), parted ? 0.26 : id === 'carrot' || id === 'tomato' ? 0.17 : 0.12) : plain(thin), bear(id === 'sunflower' ? plain(fruit) : coarse(plain(fruit), r * (parted ? 1.3 : id === 'tomato' ? 0.8 : 0.42)), far)),
     borne(coarse(plain(thin ?? leaves), parted ? 0.36 : tall ? 0.24 : 0.22), bear(coarse(plain(fruit), r * (parted ? 1.9 : id === 'tomato' ? 1 : 0.75)), far)),
   ];
+  if (id === 'corn') levels.forEach(golden);
   const done = parted ? vineyard(levels, [0, 1, 1, 1, 1].map((k) => parted[k].posts)) : levels;
   for (const g of done) g.setAttribute('luck', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
   return done;
