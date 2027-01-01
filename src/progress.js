@@ -1,4 +1,5 @@
 import { CROPS, hired } from './economy.js';
+import { ACRES, opened } from './acres.js';
 
 const ONCE = {
   tree_woken: (g) => g.woke,
@@ -29,12 +30,26 @@ const MORE = {
   animal_hatched: (g) => ({ animal: g.animals.at(-1) }),
 };
 
+const STEPS = [
+  ['unlocked', opened],
+  ['visited', (g, i) => g.told[`acre${i}`] > 0],
+  ['driving', (g, i) => g.acres[i].paid > 0],
+  ['harvested', (g, i) => g.acres[i].turn > 0],
+  ['seeds_bought', (g, i) => sows(i) && g.acres[i].turn > 1],
+  ['sown', (g, i) => sows(i) && g.acres[i].turn > 2],
+  ['harvested_again', (g, i) => sows(i) && g.acres[i].turn > 4],
+];
+const sows = (i) => ACRES[i].verb !== 'bloom';
+const reached = (game, i) => (opened(game, i) ? STEPS.findLastIndex(([, of]) => of(game, i)) + 1 : 0);
+
 export const track = (name, props) => window.patch?.track?.(name, props);
 const read = (game) => ({
   time: game.time,
   once: Object.fromEntries(Object.entries(ONCE).map(([name, of]) => [name, Boolean(of(game))])),
+  farms: ACRES.map((acre, i) => reached(game, i)),
   counted: Object.fromEntries(Object.entries(COUNTED).map(([name, of]) => [name, of(game)])),
 });
+const farmed = (i, step, more) => track('long_field', { farm: ACRES[i].id, step, reached: STEPS[step - 1][0], ...more });
 
 let was = null;
 let open = false;
@@ -50,6 +65,7 @@ export function follow(game, started, playing) {
   if (started && !open) {
     telling = !game.woke;
     track('farm_opened', { new_farm: telling });
+    was.farms.forEach((step, i) => { if (step) farmed(i, step, { from_before: true }); });
   }
   open = started;
   if (telling && playing) {
@@ -59,5 +75,6 @@ export function follow(game, started, playing) {
   const minute = Math.floor(game.time / 60);
   for (const name in ONCE) if (now.once[name] && !was.once[name]) track(name, { minute });
   for (const name in COUNTED) if (now.counted[name] > was.counted[name]) track(name, { count: now.counted[name], minute, ...MORE[name]?.(game) });
+  now.farms.forEach((step, i) => { if (step > was.farms[i]) farmed(i, step, { from_before: false, minute }); });
   was = now;
 }
