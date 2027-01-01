@@ -2,6 +2,7 @@ export const WIDE = 150;
 export const LONG = 320;
 export const SIDE = WIDE / 2;
 export const DRIVE = 15;
+export const FLOW = 0.32;
 export const GROW = 30;
 export const SEEDER = { wide: 30, back: 5.2, press: 1, far: 1 };
 export const VINES = 3.75;
@@ -12,7 +13,7 @@ export const ACRES = [
   { id: 'grandpa', name: 'Grandpa', machine: 'Tractor and plow', about: 'Turns the crop under and leaves dark soil.', crop: 'wheat', verb: 'plow', did: 'plowed', price: 0, uses: 'plow', worth: 600,
     tool: { wide: 15, back: 5.2, press: 1, far: 1 }, note: 'Grandpa\'s last wheat is still out here. Nobody came to cut it, but the soil under it is good.' },
   { id: 'nora', name: 'Nora', machine: 'Grape harvester', about: 'Drives over the vines, shakes the green grapes loose and catches them.', crop: 'greengrapes', verb: 'pick', did: 'picked', price: 4000, worth: 2400, load: 400, uses: 'picker', sows: 'planter', who: 4, paint: '#f6d7c8',
-    tool: { wide: 30, back: 0, press: 0, far: 1.35 }, note: 'Sweet, green and ready. Drive right over the rows. The rods shake the grapes loose and nothing touches the ground.',
+    tool: { wide: 30, back: 0, press: 0, far: 1.35 }, note: 'The strawberries by my house are for pies. These grapes are for the whole valley. Drive right over the rows, the rods shake them loose and nothing touches the ground.',
     haze: '#f3dfe6', sun: [0.62, 0.6, 0.42], light: '#ffe9dc', field: ['#8f6bb8', '#d9b4ea'], meadow: ['#4f9a52', '#9fd06a'] },
   { id: 'kofi', name: 'Kofi', machine: 'Combine harvester', about: 'Cuts the corn down and pours it in the tank.', crop: 'corn', verb: 'cut', did: 'cut', price: 120000, worth: 30000, uses: 'combine', who: 19, paint: '#ffe9a8',
     tool: { wide: 25, back: -6.8, press: 0, far: 1.5 }, note: 'Forty rows of corn and only two hands. Climb up, I kept the key warm.',

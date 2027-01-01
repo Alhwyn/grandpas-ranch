@@ -1,0 +1,82 @@
+import { mkdirSync } from 'node:fs';
+import { open } from './lib.mjs';
+const out = process.argv[2] ?? '/tmp/phone';
+const [w, h] = (process.argv[3] ?? '844x390').split('x').map(Number);
+mkdirSync(out, { recursive: true });
+let failed = 0;
+const check = (what, ok, more = '') => { if (!ok) failed++; console.log(ok ? 'ok  ' : 'FAIL', what, more); };
+const { b, p } = await open(w, h, { hasTouch: true, isMobile: true });
+p.on('pageerror', (e) => check('no page error', false, e.message));
+const picture = async (name) => { await p.evaluate(() => { __game.render(); }); await p.screenshot({ path: `${out}/${w}-${name}.jpg`, type: 'jpeg', quality: 85, timeout: 120000 }); };
+const tick = (n, dt = 0.05) => p.evaluate(([n, dt]) => { for (let i = 0; i < n; i++) __game.tick(dt); }, [n, dt]);
+const cdp = await p.context().newCDPSession(p);
+const touch = (type, ...points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y]) => ({ x, y })) });
+const apart = (...names) => p.evaluate((names) => {
+  const seen = names.flatMap((name) => [...document.querySelectorAll(name)].map((one) => [name, one.getBoundingClientRect(), getComputedStyle(one)])).filter(([, r, s]) => r.width && s.visibility !== 'hidden' && s.opacity !== '0');
+  const bad = [];
+  for (const [i, [name, a]] of seen.entries()) {
+    if (a.left < -1 || a.top < -1 || a.right > innerWidth + 1 || a.bottom > innerHeight + 1) bad.push(`${name} is cut off`);
+    for (const [other, c] of seen.slice(i + 1)) if (Math.min(a.right, c.right) - Math.max(a.left, c.left) > 3 && Math.min(a.bottom, c.bottom) - Math.max(a.top, c.top) > 3) bad.push(`${name} on ${other}`);
+  }
+  return bad;
+}, names);
+const ALL = ['#acre > .money', '#acre-top', '#acre-keys', '#acre-side button', '#acre-sign', '#touch [data-action=pause]'];
+
+await p.evaluate(() => {
+  const { game, tree, play, player } = __game;
+  Object.assign(game, { woke: true, stand: true, earned: 5000, money: 5000, beds: 12, picked: 40, seeds: 8, known: 5, step: 24 });
+  Object.assign(game.debt, { heard: 1, won: 1 });
+  game.machines.tractor = 1;
+  game.told.crowd = 1;
+  tree.settle(game);
+  play();
+  player.position.set(20.5, 0, 12);
+  __game.input.device = 'touch';
+  __game.tick(0.05);
+  __game.outing.openMap();
+});
+await p.waitForFunction(() => __game.outing.view, null, { timeout: 100000 });
+await picture('1-map');
+const wide = await p.evaluate(() => { const book = document.querySelector('#farms .book'); return book.scrollWidth <= book.clientWidth + 1 && [...document.querySelectorAll('#farms .item')].every((one) => one.getBoundingClientRect().height >= 36); });
+check('the map fits and its buttons are big enough for a thumb', wide);
+await p.evaluate(() => document.querySelectorAll('#farms .farm')[1].querySelector('button').click());
+await p.waitForFunction(() => __game.outing.on && __game.playing, null, { timeout: 100000 });
+await tick(3);
+await p.waitForTimeout(700);
+await picture('2-sign');
+let bad = await apart(...ALL);
+check('with the sign up nothing lies on anything else', !bad.length, bad.join(', '));
+await p.tap('#acre-sign button');
+await tick(4);
+await p.waitForTimeout(700);
+await touch('touchStart', [w * 0.6, h * 0.5]);
+await touch('touchMove', [w * 0.6, h * 0.5 - 60]);
+await tick(60);
+const far = await p.evaluate(() => __game.outing.view.state.z);
+check('a thumb anywhere drives the machine', far < -10, far);
+await picture('3-drive');
+bad = await apart(...ALL);
+check('while driving nothing lies on anything else', !bad.length, bad.join(', '));
+await touch('touchMove', [w * 0.6 + 60, h * 0.5]);
+await p.waitForTimeout(250);
+await tick(30);
+const turned = await p.evaluate(() => { const { yaw, speed } = __game.outing.view.state; return { yaw, speed }; });
+check('pulling sideways turns without stopping', turned.yaw < -0.8 && turned.speed > 8, JSON.stringify(turned));
+await touch('touchEnd');
+await tick(60);
+check('letting go stops it', await p.evaluate(() => Math.abs(__game.outing.view.state.speed) < 0.3));
+
+const share = await p.evaluate(() => __game.outing.acres.share(1));
+const light = () => p.evaluate(() => { __game.render(); __game.render(); const { width, height } = document.querySelector('#acre-view'); const gl = __game.outing.view.renderer.getContext(); __game.render(); const px = new Uint8Array(4 * 64); let sum = 0; for (let k = 0; k < 8; k++) { gl.readPixels(Math.floor(width * (k + 0.5) / 8), Math.floor(height * 0.4), 8, 8, gl.RGBA, gl.UNSIGNED_BYTE, px); sum += px.reduce((a, v) => a + v, 0); } return sum / (8 * 256); });
+const before = await light();
+await p.evaluate(async () => { const lose = __game.outing.view.renderer.getContext().getExtension('WEBGL_lose_context'); lose.loseContext(); await new Promise((r) => setTimeout(r, 300)); lose.restoreContext(); await new Promise((r) => setTimeout(r, 600)); });
+await tick(2);
+const after = await light();
+await picture('4-restored');
+check('the field comes back after the phone took the screen away', Math.abs(after - before) < 14 && await p.evaluate((share) => __game.outing.acres.share(1) === share, share), `${before.toFixed(1)} ${after.toFixed(1)}`);
+
+const drawn = await p.evaluate(() => { let most = 0; for (let k = 0; k < 6; k++) { __game.render(); most = Math.max(most, __game.outing.view.renderer.info.render.triangles); } return most; });
+check('a phone draws less than 3 million triangles', drawn < 3e6, `${(drawn / 1e6).toFixed(2)} million`);
+await b.close();
+console.log(failed ? `${failed} failed` : 'all passed');
+process.exit(failed ? 1 : 0);

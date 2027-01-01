@@ -1,12 +1,14 @@
 import { CROPS } from '../economy.js';
-import { ACRES, DRIVE, GROW, KINDS, LONG, SEEDER, SIDE, WHEAT, WIDE, awake, newTurf, opened } from '../acres.js';
+import { ACRES, DRIVE, FLOW, GROW, KINDS, LONG, SEEDER, SIDE, WHEAT, WIDE, awake, newTurf, opened } from '../acres.js';
 
 const { sin, cos, min, max, floor, ceil, abs, hypot } = Math;
 export const CELL = 2.5;
 export const COLUMNS = WIDE / CELL;
 export const LINES = LONG / CELL;
 export const ALL = COLUMNS * LINES;
-const DONE = 0.975;
+export const DONE = 0.985;
+const NEARLY = 0.94;
+export const outside = (z) => z > 6 || z < -LONG - 6;
 const TICKS = 20;
 const LOAD = 48;
 const HARVEST = 120;
@@ -97,11 +99,11 @@ export class Acres {
     game.earned += sum;
   }
 
-  settle(i) {
+  settle(i, out = false) {
     const acre = this.game.acres[i];
     if (!working(acre.phase)) return;
     const share = this.share(i);
-    if (share >= DONE) { this.#finish(i); return; }
+    if (share >= (out ? NEARLY : DONE)) { this.#finish(i); return; }
     const step = floor(share * TICKS) / TICKS;
     if (acre.phase === 'stand' && step > acre.paid) this.#earn(i, step);
   }
@@ -181,7 +183,7 @@ export class Acres {
     if (acre.turn !== turn || !working(acre.phase)) return false;
     if (one.turn !== turn) Object.assign(one, { turn, x: null, z: null });
     const tool = toolOf(i, acre.phase);
-    const top = DRIVE * (tool.quick ?? 1) * EASY;
+    const top = DRIVE * (tool.quick ?? 1) * (EASY + FLOW);
     const passed = max(0, now - one.at) / 1000;
     one.stride = min(max(SAVED, passed) * top, one.stride + passed * top);
     one.at = now;
@@ -199,7 +201,8 @@ export class Acres {
       }
       Object.assign(one, to);
     }
-    if (fresh) { this.store(i); this.settle(i); }
+    if (fresh) this.store(i);
+    if (fresh || outside(one.z)) this.settle(i, outside(one.z));
     return fresh > 0;
   }
 }

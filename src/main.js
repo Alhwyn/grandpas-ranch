@@ -255,7 +255,7 @@ const NOTE_GAP = 90;
 let lastNote = -Infinity;
 function learn(id) {
   game.told[id] ??= 0;
-  if (game.told[id] || !TIPS[id].note || !playing || learning(game) || game.time - lastNote < NOTE_GAP) return;
+  if (game.told[id] || !TIPS[id].note || !playing || outing.on || learning(game) || game.time - lastNote < NOTE_GAP) return;
   game.told[id] = 1;
   lastNote = game.time;
   toast(TIPS[id].note);

@@ -6,7 +6,7 @@ import { art } from './art.js';
 import { Person, cottage } from './ranch.js';
 import { cropMaterial } from './produce.js';
 import { crops, ear as sheaf } from './rows.js';
-import { ACRES, DRIVE, GROW, LONG, SIDE, VINES, WIDE } from './acres.js';
+import { ACRES, DRIVE, FLOW, GROW, LONG, SIDE, VINES, WIDE } from './acres.js';
 import { CELL, COLUMNS, LINES, blade, toolOf } from './rules/acres.js';
 import { Outfit } from './fleet.js';
 import { Ear } from './ear.js';
@@ -18,16 +18,21 @@ const bend = (a) => atan2(sin(a), cos(a));
 
 const FURROWS = 24;
 const TURN = 1.75;
+const FULL = [12, 30, 46, 74, 150, Infinity];
+const LIGHT = [0, 11, 21, 38, 64, Infinity];
+const BARE = [0, 0, 12, 22, 34, Infinity];
+const CHEER = 1.8;
 const VIEWS = ['high', 'behind', 'front'];
 const KERNELS = { carrot: ['#b98f55', '#8d6a3a'], strawberry: ['#e2b04a', '#c9762f'], corn: ['#f6c22e', '#ffe08a'], tomato: ['#ecd9a4', '#d2b36c'], pumpkin: ['#f8ecc8', '#e2cf98'], wheat: ['#e9bd62', '#b98236'], sunflower: ['#2c2a30', '#efe9dc'], watermelon: ['#3a2119', '#6b3f28'], greengrapes: ['#b9dc4c', '#e4f79a'] };
 
-export async function openLongField({ canvas, sound, small, tag }) {
+export async function openLongField({ canvas, sound, small, tag, cheered = () => {}, revived = () => {} }) {
   const land = { meadowA: { value: new THREE.Color('#4f9130') }, meadowB: { value: new THREE.Color('#94bf4a') }, fieldA: { value: new THREE.Color('#dba62c') }, fieldB: { value: new THREE.Color('#f6d55c') }, straw: { value: 0 }, press: { value: 1 }, water: { value: 0 }, gather: { value: 0 }, quick: { value: 1 }, big: { value: 0 }, vines: { value: 0 }, grain: { value: 0 }, maize: { value: 0 }, shake: { value: 0 } };
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(50, 1, 0.3, 2200);
   const air = { ...Object.fromEntries(Object.entries(skyShader.uniforms).map(([name, { value }]) => [name, { value: value?.isColor || value?.isVector3 ? value.clone() : 0 }])), uTime: wind };
@@ -38,14 +43,15 @@ export async function openLongField({ canvas, sound, small, tag }) {
   sky.renderOrder = 5;
   const sunward = air.uSun.value.set(-0.62, 0.72, 0.36).normalize();
   air.uHaze.value.set('#d3e6ef');
-  {
+  function reflect() {
     const around = new THREE.Scene();
     around.add(sky);
     const maker = new THREE.PMREMGenerator(renderer);
     plain.envMap = smooth.envMap = maker.fromScene(around, 0.02, 1, 2000).texture;
     maker.dispose();
+    scene.add(sky);
   }
-  scene.add(sky);
+  reflect();
   scene.fog = new THREE.Fog('#d3e6ef', 240, 1100);
   scene.add(new THREE.HemisphereLight(LOOK.fillSky, LOOK.fillGround, 1.75));
   const sunColor = '#fff0d2';
@@ -284,11 +290,12 @@ export async function openLongField({ canvas, sound, small, tag }) {
       patches.push(one);
     }
     const made = {
-      share: 1, now: null, material,
+      steps: small ? LIGHT : FULL, now: null, material,
       set(id) {
         if (this.now === id) return;
         this.now = id;
         const { size, near } = crops.find((one) => one.id === id);
+        for (const old of this.levels ?? []) old.dispose();
         this.levels = near;
         const vines = id === 'greengrapes';
         for (const one of patches) {
@@ -303,11 +310,11 @@ export async function openLongField({ canvas, sound, small, tag }) {
       look() {
         for (const one of patches) {
           const d = camera.position.distanceTo(one.at);
-          const level = this.share < 1 ? (d < 26 ? 1 : d < 62 ? 3 : 4) : d < 19 ? 0 : d < 38 ? 1 : d < 52 ? 2 : d < 125 ? 3 : 4;
+          const level = this.steps.findIndex((far) => d < far);
           if (level !== one.level) { one.level = level; one.geometry = this.levels[level]; }
         }
       },
-      thin() { this.share = 0.5; },
+      thin() { const last = this.steps === BARE; this.steps = this.steps === FULL ? LIGHT : BARE; return !last; },
     };
     return made;
   })();
@@ -414,18 +421,23 @@ export async function openLongField({ canvas, sound, small, tag }) {
         const side = (Math.random() - 0.5) * 2.2;
         Object.assign(c, fall ? { x, y: 0.9 + high, z, vx: cos(yaw) * side * 0.4, vy: 0.4, vz: -sin(yaw) * side * 0.4, s: 0.8 + Math.random() * 0.5 } : { x, y: 0.25, z, vx: sin(yaw) * 2.4 + cos(yaw) * side, vy: 2 + Math.random() * 2.8, vz: cos(yaw) * 2.4 - sin(yaw) * side, s: 0.5 + Math.random() * 1.3 });
       },
+      burst(x, z) {
+        const a = Math.random() * 6.28;
+        const out = 2 + Math.random() * 7;
+        Object.assign(all[next = (next + 1) % many], { x, y: 3, z, vx: cos(a) * out, vy: 7 + Math.random() * 7, vz: sin(a) * out, s: 0.6 + Math.random() * 0.7 });
+      },
       update(dt) {
-        all.forEach((c, i) => {
-          if (c.s > 0) {
-            c.vy -= 13 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; c.a += dt * 7;
-            if (c.y < 0.04) { c.y = 0.04; c.vx = c.vz = c.vy = 0; c.s -= dt * 0.35; }
-          }
+        m.count = 0;
+        for (const c of all) {
+          if (c.s <= 0) continue;
+          c.vy -= 13 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; c.a += dt * 7;
+          if (c.y < 0.04) { c.y = 0.04; c.vx = c.vz = c.vy = 0; c.s -= dt * 0.35; }
           dummy.position.set(c.x, c.y, c.z);
           dummy.rotation.set(c.a, c.a * 0.7, 0);
           dummy.scale.setScalar(max(0.0001, c.s));
           dummy.updateMatrix();
-          m.setMatrixAt(i, dummy.matrix);
-        });
+          m.setMatrixAt(m.count++, dummy.matrix);
+        }
         m.instanceMatrix.needsUpdate = true;
       },
     };
@@ -498,7 +510,7 @@ export async function openLongField({ canvas, sound, small, tag }) {
   dress(scene);
 
   const pals = new Map();
-  const state = { x: 0, z: 11, yaw: 0, speed: 0, steer: 0, down: 0, rolled: 0, row: 0, idle: 0, look: 0, zoom: 1, view: 0, acre: 0, phase: 'stand', moving: false, note: false, digging: false, dug: false, raft: 0, last: 0, drove: false };
+  const state = { x: 0, z: 11, yaw: 0, speed: 0, steer: 0, down: 0, rolled: 0, row: 0, idle: 0, look: 0, zoom: 1, view: 0, acre: 0, phase: 'stand', moving: false, note: false, digging: false, dug: false, raft: 0, last: 0, drove: false, busy: false, flow: 0, fresh: 0, cheer: 0 };
   let tool = toolOf(0, 'stand');
   let mine = null;
   let edge = null;
@@ -596,14 +608,14 @@ export async function openLongField({ canvas, sound, small, tag }) {
         let lean = 0;
         if (abs(cos(straight)) > 0.5) {
           const lane = laneX(clamp(Math.round((state.x + SIDE) / tool.wide - 0.5), 0, lanes() - 1));
-          if (abs(lane - state.x) < 2.6) lean = clamp((lane - state.x) * 0.16, -0.2, 0.2) * -cos(straight);
+          if (abs(lane - state.x) < tool.wide * 0.3) lean = clamp((lane - state.x) * 0.16, -0.24, 0.24) * -cos(straight);
         }
         state.yaw += bend(straight + lean - state.yaw) * min(1, dt * 2.4);
       }
     }
     if (state.note && state.speed > 1) state.note = false;
     if (go) state.drove = true;
-    const load = (1 - state.down * 0.12) * quick;
+    const load = (1 - state.down * 0.12 + state.flow * FLOW) * quick;
     state.speed += (go * DRIVE * load - state.speed) * min(1, dt * (go ? 1.7 : 2.4));
     state.yaw += -turn * TURN * (quick > 1 ? 1.25 : 1) * clamp(state.speed / 5, -1, 1) * dt;
     state.steer += (-turn * 0.45 - state.steer) * min(1, dt * 7);
@@ -616,18 +628,26 @@ export async function openLongField({ canvas, sound, small, tag }) {
     const touching = b.cz < 0.2 && b.cz > -LONG - 0.2 && abs(b.cx) < SIDE + half - 0.5;
     state.down += (Number(inField && state.speed > -0.2) - state.down) * min(1, dt * 7);
     state.digging = touching && state.speed > 0.4;
-    if (state.digging) state.row += state.speed * dt;
+    state.fresh = max(0, state.fresh - max(0, state.speed) * dt);
+    state.busy = state.digging && state.fresh > 0;
+    if (state.busy) state.row += state.speed * dt;
+    state.flow = clamp(state.flow + (state.busy && !turn ? dt / 7 : -dt * 1.4), 0, 1);
     if (state.digging && edge) {
       brush.paint(edge, b, state.phase === 'sow' || soft());
-      crumbs(dt, b, state, tool, high);
+      if (state.busy) crumbs(dt, b, state, tool, high);
     }
     if (state.digging !== state.dug) {
       state.dug = state.digging;
       if (state.digging) ear.enter();
-      else if (state.row > LONG * 0.9) { state.row = 0; ear.leave(true); }
+      else {
+        if (state.row > LONG * 0.9) { ear.leave(true); confetti(40); cheered(); }
+        state.row = 0;
+      }
     }
     edge = state.speed > 0 ? b : null;
   }
+
+  const confetti = (many) => { for (let i = 0; i < many; i++) (i % 2 ? chaff : grains).burst(state.x, state.z); };
 
   function crumbs(dt, b, { speed, yaw }, { wide }, high) {
     const sowing = state.phase === 'sow';
@@ -712,19 +732,21 @@ export async function openLongField({ canvas, sound, small, tag }) {
     const [behind, up, ahead] = state.view ? [13 * z * far, 6.5 * z * far ** 2, 7 * far] : wide ? [36 * z, 52 * z, 14 * z] : [40 * z, 74 * z, 14 * z];
     wantEye.set(state.x - fx * behind, up + (state.view ? high * 0.5 : 0), state.z - fz * behind);
     wantLook.set(state.x + fx * ahead, 0.8 + (state.view ? high * 0.6 : 0), state.z + fz * ahead);
-    if (state.view === 2 || (state.note && !state.view)) {
+    if (state.view === 2 || (state.note && !state.view) || state.cheer > 0) {
       const off = (wide ? 15 : 27) * z * (mine.own ? 0.8 : 1 + (far - 1) * 0.5);
       const side = off * 0.42;
       wantEye.set(state.x + fx * off - fz * side, off * 0.42 + high, state.z + fz * off + fx * side);
       wantLook.set(state.x, 2.4 + high, state.z);
     }
-    if (!state.moving) {
+    if (!state.moving && state.cheer <= 0) {
       wantEye.set(0, wide ? 215 : 400, wide ? 75 : 150);
       wantLook.set(0, 0, wide ? -135 : -150);
     }
-    const k = now ? 1 : 1 - Math.exp(-dt * (!state.moving ? 1.1 : state.drove ? 7 : 2.5));
+    const k = now ? 1 : 1 - Math.exp(-dt * (state.cheer > 0 ? 3.2 : !state.moving ? 1.1 : state.drove ? 7 : 2.5));
     eyeAt.lerp(wantEye, k);
     lookAt.lerp(wantLook, k);
+    const fov = 50 + state.flow * 5;
+    if (abs(fov - camera.fov) > 0.02) { camera.fov = fov; camera.updateProjectionMatrix(); }
     camera.position.copy(eyeAt);
     camera.lookAt(lookAt);
     sun.target.position.set(state.x + fx * 12, 0, state.z + fz * 12);
@@ -759,12 +781,20 @@ export async function openLongField({ canvas, sound, small, tag }) {
   }
 
   let slow = 0;
+  let beat = false;
   function pace(real) {
     if (real < 0.5) slow = slow * 0.97 + (real > 0.024 ? 0.03 : 0);
     if (slow <= 0.75) return;
     slow = 0;
-    if (ratio > 1) { ratio = max(1, ratio - 0.5); size(); } else if (crop.share === 1) crop.thin(); else if (ratio > 0.7) { ratio = 0.7; size(); }
+    if (ratio > 1) { ratio = max(1, ratio - 0.5); size(); } else if (crop.thin()) return; else if (ratio > 0.7) { ratio = 0.7; size(); }
   }
+
+  canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
+  canvas.addEventListener('webglcontextrestored', () => {
+    reflect();
+    crop.material.envMap = smooth.envMap;
+    revived();
+  });
 
   const portraits = {};
   function shoot() {
@@ -817,14 +847,15 @@ export async function openLongField({ canvas, sound, small, tag }) {
     get tool() { return tool; },
     size,
     pace,
-    draw() { renderer.render(scene, camera); },
+    draw() { renderer.shadowMap.needsUpdate = crop.steps === FULL || !(beat = !beat); renderer.render(scene, camera); },
     turnCamera() { state.view = (state.view + 1) % VIEWS.length; state.zoom = 1; if (state.view !== 1) film(0, true); return VIEWS[state.view]; },
     get view() { return VIEWS[state.view]; },
     zoom(by) { state.zoom = clamp(state.zoom * (1 + by * 0.12), 0.3, 2.2); },
     lift() { edge = null; },
+    fresh() { state.fresh = 4; },
     quiet() { ear.open(false); },
     show(i, acre, cells, left, sown) {
-      Object.assign(state, { acre: i, phase: acre.phase, sown, moving: false, note: false, digging: false, dug: false, speed: 0, row: 0 });
+      Object.assign(state, { acre: i, phase: acre.phase, sown, moving: false, note: false, digging: false, dug: false, busy: false, speed: 0, row: 0, flow: 0, fresh: 0, cheer: 0 });
       equip();
       scenery();
       plant(acre.crop);
@@ -836,16 +867,17 @@ export async function openLongField({ canvas, sound, small, tag }) {
       film(0, true);
     },
     repaint(cells) { soil(cells, 0); },
+    revive(acre, cells, left, sown) { state.sown = sown; soil(cells, left); edge = null; },
     begin(spot = 0, note = false) {
       const lane = floor(spot * lanes() / 4) % lanes();
-      Object.assign(state, { x: laneX(lane), z: 11, yaw: 0, speed: 0, steer: 0, down: 0, look: 0, row: 0, moving: true, note, drove: false });
+      Object.assign(state, { x: laneX(lane), z: 11, yaw: 0, speed: 0, steer: 0, down: 0, look: 0, row: 0, flow: 0, fresh: 0, cheer: 0, moving: true, note, drove: false });
       edge = null;
       film(0, true);
     },
     turned(acre, sown) {
       const was = state.phase;
       state.phase = acre.phase;
-      state.digging = state.dug = false;
+      state.digging = state.dug = state.busy = false;
       state.row = 0;
       edge = null;
       const paid = was === 'stand' && here().worth > 0;
@@ -861,7 +893,9 @@ export async function openLongField({ canvas, sound, small, tag }) {
         ear.hit(acre.phase === 'sow' ? 'coins' : 'chime');
         return;
       }
+      if (state.moving) { state.cheer = CHEER; confetti(150); }
       state.moving = false;
+      state.flow = 0;
       state.sown = sown;
       ear.finish(paid);
       if (acre.phase === 'bare') fillAll(here().verb === 'pick');
@@ -878,12 +912,13 @@ export async function openLongField({ canvas, sound, small, tag }) {
       ear.open(true);
       const driving = state.moving && work();
       if (driving) drive(dt, push);
-      else { state.speed += -state.speed * min(1, dt * 2.4); state.digging = false; }
+      else { state.speed += -state.speed * min(1, dt * 2.4); state.digging = state.busy = false; }
+      state.cheer = max(0, state.cheer - dt);
       rigAt.value.set(state.x, state.z, state.yaw);
       const { high } = tool;
-      mine.pose(dt, { ...state, high, busy: state.digging, share }, wind.value, hear);
-      land.shake.value += (Number(land.vines.value > 0 && state.phase === 'stand' && state.digging) - land.shake.value) * min(1, dt * 6);
-      if (driving) fumes(dt, mine, state);
+      mine.pose(dt, { ...state, high, busy: state.busy, share: work() ? share : 1 }, wind.value, hear);
+      land.shake.value += (Number(land.vines.value > 0 && state.phase === 'stand' && state.busy) - land.shake.value) * min(1, dt * 6);
+      if (driving) fumes(dt, mine, { ...state, digging: state.busy });
       const pal = neighbors[here().id]?.person;
       if (pal) { pal.arms[1].rotation.set(0, 0, 2.5 + sin(wind.value * 6) * 0.35); pal.elbows[1].rotation.z = sin(wind.value * 6 + 0.6) * 0.3; pal.top.rotation.z = sin(wind.value * 3) * 0.04; }
       for (const t of turbines) t.rotation.z -= dt * 0.8;
@@ -892,7 +927,7 @@ export async function openLongField({ canvas, sound, small, tag }) {
       fly(dt, wind.value);
       film(dt);
       crop.look();
-      ear.update(dt, state.speed / DRIVE / (tool.quick ?? 1), state.digging ? 1 : 0, state.row / LONG);
+      ear.update(dt, state.speed / DRIVE / (tool.quick ?? 1), state.busy ? 1 : 0, state.row / LONG);
       if (state.phase === 'sow' || state.phase === 'grow' || here().verb === 'bloom') clock.value += dt;
       const float = here().verb === 'float';
       const wet = Number(float && (state.phase === 'stand' || (state.phase === 'bare' && state.raft < 1)));

@@ -156,7 +156,7 @@ function wheat() {
   const stem = (r) => spindle([[0, 0, r], [0.03, 0.95, r * 0.6]], 3, [low, high]);
   const grain = (r) => spindle([[0.03, 0.86, r * 0.3], [0.07, 1.0, r], [0.13, 1.16, r * 0.1]], 3, [gold]);
   const field = (a, b, across) => borne(join(...bear(a, spread(across))), join(...bear(b, spread(across))));
-  const levels = [field(stalk, head, 6), field(far, less, 6), field(stem(0.03), less, 6), field(stem(0.05), grain(0.085), 5), field(stem(0.075), grain(0.13), 4)];
+  const levels = [field(stalk, head, 6), field(far, less, 6), field(stem(0.03), less, 6), field(stem(0.05), grain(0.085), 5), field(stem(0.075), grain(0.13), 4), field(stem(0.1), grain(0.17), 3)];
   for (const g of levels) g.setAttribute('luck', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
   return levels;
 }
@@ -183,6 +183,8 @@ function build(id, list, shares) {
   const r = fruit.boundingSphere.radius;
   const wide = leaves.index.count > 5000 || !thin || thin.index.count > 1500;
   const far = id === 'strawberry' ? list.map((one) => ({ ...one, s: one.s * 1.4 })) : id === 'corn' ? list.map(({ at: [x, y, z], turn, s }) => ({ at: [x * 1.6, y + 0.32, z * 1.6], turn, s: s * 1.3 })) : parted ? list.map(({ at: [x, y, z], turn, s }) => ({ at: [x, y + 0.2, z * 1.7], turn, s: s * 1.45 })) : list;
+  const few = parted ? far.filter((_, i) => i > 9 || i % 2 === 0).map((one) => ({ ...one, s: one.s * 1.15 })) : far;
+  const least = parted ? few.filter((_, i) => i > 4 || i % 2 === 0).map((one) => ({ ...one, s: one.s * 1.1 })) : few.length > 4 ? few.filter((_, i) => i % 3 !== 1).map((one) => ({ ...one, s: one.s * 1.15 })) : few;
   const tall = id === 'corn' || id === 'sunflower';
   const whole = art[`${id}-small`] ?? art[id];
   const less = art[`${id}-small-far`] ?? art[`${id}-far`];
@@ -191,11 +193,12 @@ function build(id, list, shares) {
     borne(plain(leaves), bear(plain(less), list)),
     borne(plain(leaves), bear(plain(fruit), list)),
     borne(wide ? coarse(plain(thin ?? leaves), parted ? 0.26 : id === 'carrot' || id === 'tomato' ? 0.17 : 0.12) : plain(thin), bear(id === 'sunflower' ? plain(fruit) : coarse(plain(fruit), r * (parted ? 1.3 : id === 'tomato' ? 0.8 : 0.42)), far)),
-    borne(coarse(plain(thin ?? leaves), parted ? 0.36 : tall ? 0.24 : 0.22), bear(coarse(plain(fruit), r * (parted ? 1.9 : id === 'tomato' ? 1 : 0.75)), far)),
+    borne(coarse(plain(thin ?? leaves), parted ? 0.4 : tall ? 0.3 : 0.27), bear(coarse(plain(fruit), r * (parted ? 2.3 : 1)), few)),
+    borne(coarse(plain(thin ?? leaves), parted ? 0.85 : tall ? 0.4 : 0.36), bear(coarse(plain(fruit), r * (parted ? 3.4 : 1.15)), least)),
   ];
   if (id === 'corn') levels.forEach(golden);
   if (parted) for (const g of levels.slice(3)) { const { color, borne: kind } = g.attributes; for (let i = 0; i < color.count; i++) if (kind.getX(i)) color.setXYZ(i, min(1, color.getX(i) * 1.7), min(1, color.getY(i) * 1.45), color.getZ(i) * 1.5); }
-  const done = parted ? vineyard(levels, [0, 1, 1, 1, 1].map((k) => parted[k].posts)) : levels;
+  const done = parted ? vineyard(levels, [0, 1, 1, 1, 1, 1].map((k) => parted[k].posts)) : levels;
   for (const g of done) g.setAttribute('luck', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
   return done;
 }
