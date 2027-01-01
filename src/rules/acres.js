@@ -33,6 +33,7 @@ export const goldsOf = (i, { phase, turn }) => (phase !== 'stand' || !ACRES[i].w
   return { k: l * COLUMNS + c, x: (c + 0.5) * CELL - SIDE, z: -(l + 0.5) * CELL };
 }));
 export const goldWorth = (acre, i) => Math.round(worthOf(acre, i) * GOLDEN);
+export const wholeOf = (acre, i) => worthOf(acre, i) + GOLDS * goldWorth(acre, i);
 export const toolOf = (i, phase) => (phase === 'sow' ? SEEDER : ACRES[i].tool);
 export const working = (phase) => phase === 'stand' || phase === 'sow';
 

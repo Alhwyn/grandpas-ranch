@@ -1,5 +1,5 @@
 import { ACRES, awake, opened } from './acres.js';
-import { Acres, DONE, cropOf, loadOf, outside, seedsFor, toolOf, working, worthOf } from './rules/acres.js';
+import { Acres, DONE, cropOf, loadOf, outside, seedsFor, toolOf, wholeOf, working, worthOf } from './rules/acres.js';
 import { Menu } from './menu.js';
 
 const NEAR = 1.2;
@@ -29,7 +29,6 @@ export class Outing {
   #paid = null;
   #clock = null;
   #took = '';
-  #golden = 0;
 
   constructor(tools) {
     Object.assign(this, tools);
@@ -174,7 +173,6 @@ export class Outing {
     this.#view.show(i, acre, cells, this.farm.on ? grown : this.game.turf.left[i], !acre.picks);
     this.#hint = HINT;
     this.#took = '';
-    this.#golden = 0;
     this.#clock = acre.phase === 'stand' && !this.acres.share(i) ? 0 : null;
     this.#sign(null);
     const met = `acre${i}`;
@@ -194,7 +192,7 @@ export class Outing {
     const { did, verb } = ACRES[i];
     const crop = many(acre.crop);
     const corn = acre.crop === 'corn' || acre.crop === 'wheat';
-    if (acre.phase === 'bare') this.#sign([`Field ${did}`, `${crop} sold for ${this.cash(this.sold ?? worthOf(acre, i))}. ${AFTER[verb] ?? 'Now the soil needs seed.'}${this.#took}`, ACRES[i].sows ? 'Buy young vines' : 'Buy a load of seed', () => this.openStore()], wait);
+    if (acre.phase === 'bare') this.#sign([`Field ${did}`, `${crop} sold for ${this.cash(this.sold ?? wholeOf(acre, i))}. ${AFTER[verb] ?? 'Now the soil needs seed.'}${this.#took}`, ACRES[i].sows ? 'Buy young vines' : 'Buy a load of seed', () => this.openStore()], wait);
     else if (acre.phase === 'done') this.#sign(['The valley is gold', `Every farm can see it from the road.${this.#took}`, 'Fly again', () => { if (this.farm.on) this.farm.ask('again'); else this.acres.again(i); this.#start(); }], wait);
     else if (acre.phase === 'stand') {
       const text = verb === 'bloom' ? 'The soil is ready for another flight.' : verb === 'pick' ? 'Drive over the rows and shake them loose.' : verb === 'float' ? 'Flood the field and float them.' : `Harvest ${corn ? 'it' : 'them'} and sell the lot.`;
@@ -233,8 +231,8 @@ export class Outing {
     if (!this.on || i !== this.i) return;
     const { state } = this.#view;
     const was = state.phase;
-    if (was === 'stand') { this.sold = this.was + this.#golden; this.#timed(); }
-    if (acre.phase === 'stand') this.#clock = this.#golden = 0;
+    if (was === 'stand') { this.sold = this.whole; this.#timed(); }
+    if (acre.phase === 'stand') this.#clock = 0;
     this.#view.turned(acre, !acre.picks);
     this.#mark = null;
     this.#path = [];
@@ -260,7 +258,6 @@ export class Outing {
   }
   #struck(i, gold, sum) {
     if (!this.on || i !== this.i) return;
-    this.#golden += sum;
     this.#view.struck(gold);
     this.#pop(`Golden ${cropOf(this.acre.crop).many.replace('green ', '')}! +${this.cash(sum)}`, true);
   }
@@ -349,6 +346,7 @@ export class Outing {
     const { acre } = this;
     view.state.turn = acre.turn;
     this.was = worthOf(acre, this.i);
+    this.whole = wholeOf(acre, this.i);
     if (input.pressed('camera') || input.pressed('jump')) this.#turnCamera();
     if (input.pressed('use') || input.pressed('pad0')) this.#next?.();
     if (input.pressed('shop') && !this.#part('#acre-shop').hidden) { this.openStore(); return; }

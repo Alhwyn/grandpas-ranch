@@ -721,7 +721,7 @@ export async function openLongField({ canvas, sound, small, tag, cheered = () =>
         pal.label?.removeFromParent();
         pal.name = name;
         pal.label = tag(name);
-        pal.label.scale.multiplyScalar(4);
+        pal.size = pal.label.scale.clone();
         scene.add(pal.label);
       }
       const { at } = pal;
@@ -746,6 +746,7 @@ export async function openLongField({ canvas, sound, small, tag, cheered = () =>
       pal.one.pose(dt, { ...at, high: tool.high, busy: digging, share }, wind.value);
       fumes(dt, pal.one, { ...at, digging });
       pal.label.position.set(at.x, 9 + (tool.high ?? 0), at.z);
+      pal.label.scale.copy(pal.size).multiplyScalar(clamp(camera.position.distanceTo(pal.label.position) * 0.17, 4, 18));
     }
     for (const [id, pal] of pals) if (!seen.has(id)) { if (pal.one) pal.one.visible = false; pal.last = pal.mark = null; if (pal.label) { pal.label.removeFromParent(); pal.label = pal.name = null; } }
   }
