@@ -132,7 +132,7 @@ export const weed = join(
   each(4, (i) => [stem(0.012, 0.8 + i * 0.09, LOOK.weeds, 0.09), part(ball(0.05, 1), i % 2 ? '#e8d9b8' : '#c9a4dc', { at: [sin((0.8 + i * 0.09) * 2.2) * 0.09, 0.82 + i * 0.09, 0], scale: [1, 1.5, 1] })].map((g) => g.rotateY(i * TURN))),
 );
 
-export function cropMaterial(sway) {
+export function cropMaterial(sway, apart) {
   const patch = (shader) => {
     shader.uniforms.uTime = wind;
     shader.vertexShader = shader.vertexShader
@@ -195,7 +195,7 @@ export function cropMaterial(sway) {
         }
         #include <opaque_fragment>`);
   };
-  return skinMaterial({ patch, key: `crop-${sway}`, kind: { crop: { sway } }, side: sway ? THREE.DoubleSide : THREE.FrontSide });
+  return skinMaterial({ patch, apart, key: `crop-${sway}`, kind: { crop: { sway } }, side: sway ? THREE.DoubleSide : THREE.FrontSide });
 }
 
 export function cropMesh(geometry, count, material) {

@@ -1,4 +1,5 @@
 import { FARMS } from './place.js';
+import { newAcres, newTurf } from './acres.js';
 import { tune } from './rules/tune.js';
 
 export const CROPS = [
@@ -215,8 +216,8 @@ export const SUPPLIES = [
 
 export const MACHINES = [
   { id: 'sprinkler', name: 'Sprinkler', about: 'Waters a whole field by itself. Things grow a quarter faster there.', prices: [11000, 72000, 450000, 2400000, 14000000, 64000000] },
-  { id: 'tractor', name: 'Tractor', about: 'Climb on and drive. It picks every ripe crop it rolls over, and plants the bed again.', prices: [140000] },
-  { id: 'harvester', name: 'Harvester reel', about: 'Goes on the front of the tractor. Cuts a whole field in one pass, giants too. Its bin holds 100 more.', prices: [960000], needs: 'tractor', why: 'Get the tractor first' },
+  { id: 'tractor', name: 'Tractor', about: 'Climb on and drive. It picks every ripe crop it rolls over and plants the bed again. Take it to the sign by the road for grandpa\'s long field.', prices: [900] },
+  { id: 'harvester', name: 'Harvester reel', about: 'Goes on the front of the tractor. Cuts a whole field in one pass, giants too. Its bin holds 100 more.', prices: [60000], needs: 'tractor', why: 'Get the tractor first' },
 ];
 export const BARNS = [
   { name: 'Turn the barn into a workshop', about: 'Your first robot is waiting inside it, in pieces.', price: 80000 },
@@ -266,6 +267,7 @@ export const newGame = () => ({
   debt: { won: 0, heard: 0, done: false },
   touched: 0, scarecrow: false,
   lands: FARMS.map(() => ({ met: false, gave: false, given: 0, crop: null, pulled: 0, open: false, sown: false, grown: 0, told: 0, brought: 0 })),
+  acres: newAcres(), turf: newTurf(),
 });
 
 export const supply = (game, id) => SUPPLIES.find((s) => s.id === id).values[game.supplies[id]];

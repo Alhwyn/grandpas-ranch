@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { pathDistance, HOUSE, STAND, TRUCK, MAILBOX, HILL, TREE, NEST, CART, GIFTS, FIELDS, FARMS, LANDS, CLUMPS, clumpAt, plotX, plotY, plotZ, height } from './place.js';
+import { OUT, pathDistance, HOUSE, STAND, TRUCK, MAILBOX, HILL, TREE, NEST, CART, GIFTS, FIELDS, FARMS, LANDS, CLUMPS, clumpAt, plotX, plotY, plotZ, height } from './place.js';
 import { Neighbors } from './neighbors.js';
 import { TIPS } from './tips.js';
 import { owns, sendHome, owned, usable, HAND, packOf, stow, tidy, stockUp, isNight, untilTurn, dayOf, shelfSlots, SHELF_AT, room, hired, SUPPLIES, CROPS, BASIC, RARITY, isFruit, bears, choices, JOBS, PARTS, ROBOTS, FOLK, SHOPS, DISHES, TODAY, STAND as MARKUP, fill, brew, nextToday, ANIMALS, EGGS, count, stamps, has, turnedUp, bedPrice, BEDS, STAND_PRICE, VALLEY, LUCK, RUN, newGame, supply, WORK, TOOLS, skill, span, width, ROOM, alone, crew as hasCrew, ready, pace, freed, BILL, WAKES, progress, carryOver, offers, advise, buy, worth, short, times, special, look as looks, MARKS, RARE_MARKS } from './economy.js';
@@ -45,7 +45,10 @@ import { Friends } from './friends.js';
 import { Bits, Pickups } from './effects.js';
 import { Sound, Music, wordTimes } from './sound.js';
 import { Heaven, BASE, atHome, cups } from './heaven.js';
+import { ACRES } from './acres.js';
 import { World } from './world.js';
+import { Outing } from './outing.js';
+import { board } from './valley.js';
 import { gpu, gpuRenderer, able, BROKEN } from './gpu.js';
 import { warm } from './warm.js';
 import { takePictures } from './pictures.js';
@@ -458,6 +461,12 @@ const farm = new Shared(game, garden, stock, cast, () => together.room, () => to
   granted: thankful,
   heard(by) { if (by !== together.me) toast(`${calls(by)} opened the bill from the Tax Department: $${number(BILL)}`, 'bad', 7); },
   paid(by) { blooming = performance.now() + BLOOMS; views.push({ paid: true }); if (by !== together.me) toast(`${calls(by)} paid grandpa's bill!`, 'gold', 7); },
+  acre: (i) => outing.turned(i),
+  farmed(i, by) {
+    outing.farmed(i, by === together.me);
+    if (by !== together.me) toast(`${calls(by)} unlocked ${ACRES[i].name}'s ${ACRES[i].machine.toLowerCase()}`, 'friend');
+  },
+  turf: (one) => outing.heard(one),
   boarded(left, by) {
     boards = performance.now() + left * 1000;
     if (by !== together.me) toast(`${calls(by)} is in the balloon. Climb in on the hill, it lifts off in ${left} seconds`, 'gold', 8);
@@ -627,13 +636,14 @@ function welcome(first, owner) {
 function lose(why) {
   homing = 0;
   expected = null;
+  outing.home();
   if (!left) {
     if (flight) land();
     if (tractor.riding) hop();
     if (pets.ridden) dismount();
     if (playing) stop();
     asking = false;
-    for (const screen of [shop, sheet, album, satchel]) screen.hide();
+    for (const screen of [shop, sheet, album, satchel, outing.map, outing.store]) screen.hide();
   }
   lost = { why, trying: false };
   if (!left && !story.playing) showMenu();
@@ -758,6 +768,7 @@ function goHome() {
   lost = null;
   if (!farm.on) { returned(); return; }
   hearOut(null);
+  outing.home();
   farm.close();
   tuning.share(false);
   if (flight && !left) land();
@@ -790,6 +801,7 @@ function goHome() {
     garden.plots.forEach((plot) => Object.assign(plot, { wait: 0, tug: 0, busy: null }));
     garden.load(mine.plots);
     garden.skip((Date.now() - mine.at) / 1000);
+    outing.acres.grow((Date.now() - mine.at) / 1000);
     const { x, z, yaw } = mine.place;
     player.position.set(x, height(x, z), z);
     player.yaw = yaw;
@@ -883,6 +895,13 @@ async function inviteFriends() {
 }
 function follows(dt, now) {
   if (!together.room) return;
+  if (outing.on) {
+    together.send(dt, { seat: null, doing: null, done: 0, ...outing.where(), away: !playing }, now);
+    friends.update(dt);
+    if (farm.on) { cast.update(dt); escort(dt); farm.walk(dt, place(), -1); }
+    farm.update(dt, pace(game));
+    return;
+  }
   const { x, y, z } = player.position;
   const doing = playing && task ? { water: 'water', plant: 'plant', pick: 'pick', weed: 'pick' }[task.kind] ?? null : null;
   const seat = tractor.riding ? 'tractor' : pets.ridden ? 'horse' : mineAboard() ? 'balloon' : null;
@@ -1285,6 +1304,7 @@ const HOLD = () => ({ keyboard: 'Hold E', pad: 'Hold A', touch: 'Hold Use' }[inp
 function look() {
   if (flight) return { kind: 'burner', text: `${KEY()}: fire the burner` };
   if (boarded()) return { kind: 'alight', text: `Lifting off in ${Math.max(0, Math.ceil((boards - performance.now()) / 1000))}. ${KEY()}: climb out` };
+  if (game.machines.tractor && near(OUT, tractor.riding ? 4.2 : 2.8)) return { kind: 'out', text: `${KEY()}: drive out to the long fields` };
   if (tractor.riding) return { kind: 'hop', text: riding() };
   if (pets.ridden) {
     const there = atPlace(player.position.x, player.position.z);
@@ -1372,6 +1392,7 @@ function atPlace(x, z) {
     const total = basket.reduce((sum, item) => sum + worth(item), 0);
     return basket.length ? { kind: 'sell', text: `${HOLD()}: sell your basket for $${number(total)}` } : { kind: 'none', text: 'The truck buys anything you pick' };
   }
+  if (game.machines.tractor && Math.hypot(x - OUT.x, z - OUT.z) < 4.2) return { kind: 'out', text: `${KEY()}: drive out to the long fields` };
   const atMail = Math.hypot(x - MAILBOX.x, z - MAILBOX.z) < 2.6;
   if (atMail && due(game)) return { kind: 'bill', text: `${KEY()}: open the bill` };
   if (atMail && canPay(game)) return { kind: 'pay', text: `${KEY()}: pay grandpa's bill, all $${number(BILL)}` };
@@ -1460,7 +1481,7 @@ function work(dt) {
 
 function act({ kind, index }) {
   wait = Math.max(wait, WORK[kind] ? 0.05 : 0.35);
-  const deed = { plant: plantAt, water: waterAt, pick: pickAt, dig, fix: () => shopFor('stand'), serve, sell, mail: readMail, gift: openGift, bill: openBill, pay, seed: plantSeed, fly: () => { if (inflated > 0.98) climbIn(); }, alight: () => farm.ask('land'), balloon: () => openShop('balloon'), burner, meet, leave, weed: weedAt, cart: () => openShop('cart'), workshop: () => openShop('machines'), kitchen: () => openShop('kitchen'), nest: () => openShop('animals'), pat: (pet) => { if (farm.on) farm.ask('pat', [], { who: cast.who(pet) }); else pets.pat(pet); wait = 0.4; }, chat, climb: () => { if (farm.on) mount('tractor'); else climb(); }, hop: () => { if (farm.on) farm.ask('rise', place()); hop(); }, ride: (pet) => { if (farm.on) mount('horse'); else ride(pet); }, dismount: () => { if (farm.on) farm.ask('rise', place()); dismount(); } }[kind];
+  const deed = { plant: plantAt, water: waterAt, pick: pickAt, dig, fix: () => shopFor('stand'), serve, sell, mail: readMail, gift: openGift, bill: openBill, pay, seed: plantSeed, fly: () => { if (inflated > 0.98) climbIn(); }, alight: () => farm.ask('land'), balloon: () => openShop('balloon'), burner, meet, leave, weed: weedAt, cart: () => openShop('cart'), out: () => outing.openMap(), workshop: () => openShop('machines'), kitchen: () => openShop('kitchen'), nest: () => openShop('animals'), pat: (pet) => { if (farm.on) farm.ask('pat', [], { who: cast.who(pet) }); else pets.pat(pet); wait = 0.4; }, chat, climb: () => { if (farm.on) mount('tractor'); else climb(); }, hop: () => { if (farm.on) farm.ask('rise', place()); hop(); }, ride: (pet) => { if (farm.on) mount('horse'); else ride(pet); }, dismount: () => { if (farm.on) farm.ask('rise', place()); dismount(); } }[kind];
   deed?.(index);
 }
 
@@ -2152,7 +2173,7 @@ const story = new Story(renderer, sound, {
 });
 function tellStory(then) {
   after = then;
-  for (const screen of [menu, shop, sheet, album, satchel]) screen.hide();
+  for (const screen of [menu, shop, sheet, album, satchel, outing.map, outing.store]) screen.hide();
   $('#hud').hidden = true;
   $('#vignette').hidden = true;
   $('#bill').hidden = true;
@@ -2404,7 +2425,7 @@ function ascend(early) {
   $('#sky').classList.remove('on');
   $('#wash').classList.add('on');
   setTimeout(() => {
-    for (const screen of [menu, shop, sheet, album, satchel]) screen.hide();
+    for (const screen of [menu, shop, sheet, album, satchel, outing.map, outing.store]) screen.hide();
     playing = false;
     if (document.pointerLockElement) document.exitPointerLock();
     $('#hud').hidden = $('#vignette').hidden = $('#bill').hidden = true;
@@ -2559,15 +2580,40 @@ function changeWeather(dt) {
   if (game.stand) weather.update(dt, Boolean(flight));
   world.raining = garden.raining;
   world.snowing = weather.kind === 'snow' || (world.snowing && !garden.raining);
-  sound.raining(garden.raining ? Math.min(1.2, world.grey) : 0);
-  sound.snowing(weather.kind === 'snow' ? 1 : 0);
+  sound.raining(garden.raining && !outing.on ? Math.min(1.2, world.grey) : 0);
+  sound.snowing(weather.kind === 'snow' && !outing.on ? 1 : 0);
 }
 
 const menu = new Menu($('#menu'));
 const shop = new Menu($('#shop'));
 const sheet = new Menu($('#paper'));
 const tuning = new TuningPanel($('#tuning'), retune);
-input.free = () => tuning.open;
+input.free = () => tuning.open || outing.on;
+const outing = new Outing({
+  game, farm, input, sound, stop, save, pictures: pictureURL, short,
+  small: quality() !== 'high',
+  cash: (n) => `$${number(n)}`,
+  tag: nameTag,
+  me: () => together.me,
+  friends: () => (farm.on ? [...friends.all].map(([id, { name, number: look, now }]) => ({ id, name, number: look, now })) : []),
+  play: () => play(),
+  say: (text) => toast(text, 'bad'),
+  free: () => started && !flight && !left && !lost && !story.playing,
+  left() {
+    if (tractor.riding) { if (farm.on) farm.ask('rise', place()); hop(); }
+    if (pets.ridden) { if (farm.on) farm.ask('rise', place()); dismount(); }
+    task = null;
+    player.velocity.set(0, 0, 0);
+    if (document.pointerLockElement) document.exitPointerLock();
+    noise.quiet();
+  },
+  back() {
+    wait = 0.5;
+    freshShadows();
+    if (playing) { $('#hud').hidden = false; input.reset(); input.lockPointer(); }
+    save();
+  },
+});
 
 function retune() {
   world.relight();
@@ -2630,13 +2676,13 @@ function stop() {
 
 function play() {
   if (lost) {
-    for (const screen of [shop, sheet, album, satchel]) screen.hide();
+    for (const screen of [shop, sheet, album, satchel, outing.map, outing.store]) screen.hide();
     if (!menu.open) showMenu();
     return;
   }
   const first = !started;
   playing = started = true;
-  for (const screen of [menu, shop, sheet, album, satchel]) screen.hide();
+  for (const screen of [menu, shop, sheet, album, satchel, outing.map, outing.store]) screen.hide();
   sound.resume();
   if (first && fresh()) {
     playing = false;
@@ -2647,7 +2693,7 @@ function play() {
   input.locksPointer = true;
   wait = 0.25;
   if (!tuning.open) input.lockPointer();
-  $('#hud').hidden = false;
+  $('#hud').hidden = outing.on;
 }
 
 function pause() {
@@ -2923,6 +2969,7 @@ function stay() {
 }
 
 function restart() {
+  outing.home();
   store.erase();
   if (flight) land();
   Object.assign(game, newGame());
@@ -3007,7 +3054,7 @@ addEventListener('keydown', (e) => {
   else if (playing) pause();
   else if (started && !sheet.open && performance.now() - pausedAt > 250) play();
 });
-document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && !tuning.open) pause(); });
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && !tuning.open && !outing.on) pause(); });
 addEventListener('blur', pause);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); follows(0, true); } });
 
@@ -3068,6 +3115,11 @@ function drawSlots() {
   pack.hidden = !game.picked;
 }
 
+const waymark = board(['LONG', 190, 180], ['FIELDS', 190, 340]);
+waymark.position.set(OUT.x, height(OUT.x, OUT.z) - 0.1, OUT.z);
+waymark.rotation.y = -2.1;
+waymark.scale.setScalar(1.15);
+scene.add(waymark);
 const marker = mesh(new THREE.ConeGeometry(0.32, 0.7, 20).rotateX(Math.PI).toNonIndexed());
 marker.geometry.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: marker.geometry.attributes.position.count }, () => [1, 0.66, 0.16]).flat(), 3));
 marker.castShadow = false;
@@ -3104,10 +3156,10 @@ function showNext(dt) {
   price.map.needsUpdate = true;
 }
 
-const PLACES = { field: [FIELDS[0][0], 2.6, FIELDS[0][1]], truck: [TRUCK.x, 3, TRUCK.z], stand: [STAND.x, 4, STAND.z], hill: [HILL.x, hillTop + 3.6, HILL.z], mail: [MAILBOX.x, 2.4, MAILBOX.z], tree: [TREE.x, 1.5, TREE.z], cart: [CART.x, 3.4, CART.z] };
+const PLACES = { field: [FIELDS[0][0], 2.6, FIELDS[0][1]], truck: [TRUCK.x, 3, TRUCK.z], stand: [STAND.x, 4, STAND.z], hill: [HILL.x, hillTop + 3.6, HILL.z], mail: [MAILBOX.x, 2.4, MAILBOX.z], tree: [TREE.x, 1.5, TREE.z], cart: [CART.x, 3.4, CART.z], out: [OUT.x, height(OUT.x, OUT.z) + 4, OUT.z] };
 
 for (const [i, [x, z]] of LANDS.entries()) PLACES[`farm${i}`] = [x, height(x, z) + 2.6, z];
-const NAMES = { ...Object.fromEntries(FARMS.map(({ name }, i) => [`farm${i}`, `${name}'s farm`])), field: 'The field', truck: 'The truck', stand: 'Your stand', hill: 'The hill', mail: 'The mailbox', tree: 'The seed bed', cart: 'The seed store' };
+const NAMES = { ...Object.fromEntries(FARMS.map(({ name }, i) => [`farm${i}`, `${name}'s farm`])), field: 'The field', truck: 'The truck', stand: 'Your stand', hill: 'The hill', mail: 'The mailbox', tree: 'The seed bed', cart: 'The seed store', out: 'The long fields' };
 const needle = { turn: 0, speed: 0, shown: '' };
 const ahead = new THREE.Vector3();
 function showCompass(dt, place, name) {
@@ -3169,7 +3221,7 @@ function mission(next) {
   if (job.state === 'done') {
     if (waiting < 950 && sign.classList.contains('done')) return false;
     if (sign.querySelector('span').textContent !== next.text) sign.querySelector('span').textContent = next.text;
-    const id = next.picture ?? { bed: 'carrot', truck: 'basket', next: 'trowel', stand: 'stand', mail: 'letter', cart: 'sow3', hill: 'burner', tree: 'sprout' }[next.at] ?? (next.money ? 'coin' : 'letter');
+    const id = next.picture ?? { bed: 'carrot', truck: 'basket', next: 'trowel', stand: 'stand', mail: 'letter', cart: 'sow3', hill: 'burner', tree: 'sprout', out: 'tractor' }[next.at] ?? (next.money ? 'coin' : 'letter');
     sign.querySelector('img').src = pictureURL[id] ?? pictureURL.carrot;
     sign.querySelector('small').textContent = chapter(game);
     sign.classList.toggle('quiet', Boolean(next.quiet));
@@ -3289,6 +3341,7 @@ addEventListener('resize', resize);
 
 let frames = 0;
 function draw() {
+  if (outing.on) { outing.draw(); return; }
   if (story.playing) { freshShadows(); paintWake(renderer, story.wake); renderer.render(story.scene, story.camera); return; }
   wake.vale = world.free.value;
   paintWake(renderer);
@@ -3453,19 +3506,20 @@ function clump() { garden.clumps = neighbors.all.flatMap((p) => (game.lands[p.la
 function simulateShared(dt) {
   magic(dt);
   cart.update(dt, player.position);
-  nextView();
+  if (!outing.on) nextView();
   sprinklers.update(dt, player.position, garden.raining);
   tractor.update(dt);
   growing(dt);
   world.turning += (Number(game.woke && sprout > 3) - world.turning) * Math.min(1, dt);
   world.valley.update(dt, game.debt.won, world.frustum);
+  waymark.visible = game.machines.tractor > 0;
   world.barn.update(dt);
   listen(dt);
   pets.show(dt, player.position);
   clump();
   changeWeather(dt);
   kitchen.update(dt);
-  noise.update(dt, { x: player.position.x, z: player.position.z, yaw: player.yaw }, cast.workers, cast.robots, kitchen.drone.carries ? kitchen.drone.position : null);
+  if (!outing.on) noise.update(dt, { x: player.position.x, z: player.position.z, yaw: player.yaw }, cast.workers, cast.robots, kitchen.drone.carries ? kitchen.drone.position : null);
   folk.sync();
   folk.update(dt, player.position);
   chatter(dt);
@@ -3476,6 +3530,7 @@ const beside = () => player.position;
 function simulate(dt) {
   if (farm.on) { simulateShared(dt); return; }
   garden.grow(dt * pace(game), grew);
+  outing.acres.grow(dt);
   magic(dt);
   wishing(dt);
   crowds(dt);
@@ -3483,10 +3538,11 @@ function simulate(dt) {
   sprinklers.update(dt, player.position, garden.raining);
   tractor.update(dt);
   visitors.update(dt, game.stand);
-  awaken();
+  if (!outing.on) awaken();
   growing(dt);
   world.turning += (Number(game.woke && sprout > 3) - world.turning) * Math.min(1, dt);
   world.valley.update(dt, game.debt.won, world.frustum);
+  waymark.visible = game.machines.tractor > 0;
   crowed -= dt;
   team.update(crowed > 0 ? dt * 2 : dt);
   listen(dt);
@@ -3495,7 +3551,7 @@ function simulate(dt) {
   robots.update(dt, beside);
   cooking(dt);
   pets.update(dt, beside);
-  noise.update(dt, { x: player.position.x, z: player.position.z, yaw: player.yaw }, team.workers, robots.all, kitchen.drone.carries ? kitchen.drone.position : null);
+  if (!outing.on) noise.update(dt, { x: player.position.x, z: player.position.z, yaw: player.yaw }, team.workers, robots.all, kitchen.drone.carries ? kitchen.drone.position : null);
   folk.sync();
   folk.update(dt, player.position);
   chatter(dt);
@@ -3566,6 +3622,7 @@ function tick(dt) {
     input.endFrame();
     return;
   }
+  if (outing.on && !playing) outing.rest();
   if (heaven.playing || left) {
     noise.quiet();
     if (heaven.playing) above(dt);
@@ -3575,17 +3632,35 @@ function tick(dt) {
     input.endFrame();
     return;
   }
-  const open = [menu, shop, sheet, album, satchel].find((screen) => screen.open);
+  const open = [menu, shop, sheet, album, satchel, outing.map, outing.store].find((screen) => screen.open);
   if (open) {
     noise.quiet();
     if (started && open !== sheet && (input.pressed('pad9') || input.pressed('pad1') || (open === shop && input.pressed('pad3')) || (open === album && input.pressed('pad8')))) play();
     else open.update(input);
     showKeys($('#menu .controls'), CONTROLS[input.device]);
+  } else if (outing.on) {
+    if (input.pressed('pause')) pause();
   } else {
     if (input.pressed('pause')) pause();
     if (input.pressed('shop')) openShop();
     if (input.pressed('book')) openBook();
     if (input.pressed('bag')) openBag();
+  }
+
+  $('#touch').classList.toggle('away', outing.on);
+  if (outing.on) {
+    $('#touch').hidden = !playing || input.device !== 'touch';
+    if (playing) {
+      outing.update(dt);
+      simulate(dt);
+      fillStand(dt);
+      sound.update(dt);
+      music.update(dt, sound);
+      sinceSave += dt;
+      if (sinceSave > 15) { sinceSave = 0; save(); }
+    }
+    input.endFrame();
+    return;
   }
 
   if (playing) {
@@ -3713,6 +3788,7 @@ if (saved) {
     player.yaw = saved.player.yaw;
   }
   garden.skip(Math.max(0, (Date.now() - saved.at) / 1000));
+  outing.acres.grow(Math.max(0, (Date.now() - saved.at) / 1000));
 }
 if (!Object.keys(game.book).length) for (const id of game.grown) game.book[id] = 1;
 count(game);
@@ -3743,7 +3819,7 @@ renderer.setAnimationLoop((now) => {
   const dt = Math.min(0.1, ms / 1000) * (playing ? tune.speed : 1);
   last = now;
   if (!running) return;
-  if (playing) smoothness.frame(ms); else smoothness.rest();
+  if (playing && !outing.on) smoothness.frame(ms); else smoothness.rest();
   tick(dt);
   draw();
   if (settings.speed && (shownSpeed += ms) > 500) {
@@ -3764,6 +3840,6 @@ if (import.meta.env.DEV) {
     hold: () => { running = false; },
     get task() { return task; }, span, skill, alone, get aimed() { return aimed; }, get prize() { return prize; }, sound, music, turnedUp, bedPrice,
     draw: () => { if (story.playing) { draw(); return; } wake.vale = world.free.value; paintWake(renderer); freshShadows(); world.look(camera); for (const x of world.scatters) x.update(world.frustum, camera.position); garden.draw(0, camera.position, world.frustum); renderer.render(scene, camera); },
-    smoothness, Robot, robots, neighbors, heaven, ascend, pieceCount: PARTS.length, get inflated() { return inflated; }, render: draw,
+    outing, smoothness, Robot, robots, neighbors, heaven, ascend, pieceCount: PARTS.length, get inflated() { return inflated; }, render: draw,
   };
 }

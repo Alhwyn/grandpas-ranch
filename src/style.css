@@ -319,3 +319,40 @@ body:has(#shop:not([hidden]), #bag:not([hidden]), #album:not([hidden])) #toasts 
 .told #words { bottom: calc(84px + env(safe-area-inset-bottom)); } .told #prompt { bottom: calc(22px + env(safe-area-inset-bottom)); }
 #story.above { background: linear-gradient(#3a1d2c00 70%, #3a1d2c99 100%); }
 #story.above #told { text-shadow: 0 2px 4px #3a1d2c, 0 0 18px #3a1d2ce0, 0 0 42px #3a1d2ca0; }
+
+#acre { position: fixed; inset: 0; pointer-events: none; color: #fff3d2; text-shadow: var(--paint); }
+#acre-view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#acre > .money { position: absolute; left: calc(18px + env(safe-area-inset-left)); top: max(16px, env(safe-area-inset-top)); }
+#acre-top { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 50%; translate: -50% 0; width: min(340px, 74vw); padding: 11px 34px 15px; border: 0 solid; border-image: var(--sign) 40 48 fill / 20px 24px; filter: var(--drop); text-align: center; }
+#acre-top b { font-size: 34px; line-height: 1; font-variant-numeric: tabular-nums lining-nums; }
+#acre-top div { height: 17px; margin-top: 4px; padding: 5px 6px; border: 0 solid; border-image: var(--groove); }
+#acre-top i { display: block; height: 100%; width: 0; border-radius: 4px; background: #f2b63c; }
+#acre-keys { position: absolute; left: calc(14px + env(safe-area-inset-left)); bottom: max(74px, env(safe-area-inset-bottom)); min-height: 48px; padding: 12px 26px 13px; border: 0 solid; border-image: var(--plank); filter: var(--drop); transition: opacity .6s; }
+#acre-keys.gone, #acre:has(#acre-sign:not([hidden])) #acre-keys { opacity: 0; }
+#acre-side { position: absolute; right: calc(14px + env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: calc(100vw - 28px); }
+#acre button { pointer-events: auto; min-height: 48px; padding: 3px 24px 4px; border: 0 solid; border-image: var(--plank); background: none; color: #fff3d2; text-shadow: var(--paint); filter: var(--drop); cursor: pointer; transition: scale .15s; }
+#acre button:hover { filter: var(--drop) brightness(1.12); }
+#acre button:active { scale: .96; }
+#acre-sign { position: absolute; left: 50%; bottom: 84px; translate: -50% 0; width: min(470px, 92vw); padding: 24px 40px 30px; border: 0 solid; border-image: var(--sign) 40 48 fill / 28px 34px; filter: var(--drop); text-align: center; }
+#acre-sign h1 { margin: 0 0 4px; font-size: 34px; line-height: 1.05; }
+#acre-sign p { margin: 0 0 18px; text-wrap: balance; }
+#acre #acre-sign button { border-image: var(--button); text-shadow: 0 1px 2px #5c1a10; }
+#farms .book, #loads .book { width: min(900px, 97vw); padding: 42px 54px 44px; gap: 8px; }
+#farms .close, #loads .close { justify-self: center; min-width: 280px; }
+#farms .text, #loads .text { margin: 0; text-align: center; }
+#farms .cards, #loads .cards { display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#loads .cards { grid-template-columns: repeat(auto-fit, minmax(158px, 184px)); justify-content: center; }
+.farm { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 12px 12px; border: 0 solid; border-image: var(--sheet); text-align: center; filter: drop-shadow(0 3px 3px #2a182255); }
+.farm img { height: 82px; max-width: 100%; object-fit: contain; }
+.farm strong { font: 800 19px/1.15 var(--display); font-variation-settings: 'SOFT' 100; color: var(--red); }
+.farm p { margin: 0 0 auto; padding-bottom: 7px; font-size: 13px; line-height: 1.25; font-weight: 600; text-wrap: balance; }
+.farm .item { width: 100%; justify-content: center; min-height: 38px; padding: 3px 12px 5px; font-size: 15px; }
+.farm.shut img { filter: grayscale(1) opacity(.6); }
+@media (max-width: 640px) {
+  #acre > .money { top: 96px; left: 50%; translate: -50% 0; }
+  #acre-keys { left: 14px; right: 14px; bottom: 190px; text-align: center; }
+  #acre-sign { bottom: 200px; padding: 20px 30px 24px; } #acre-sign h1 { font-size: 27px; }
+  #farms .book, #loads .book { padding: 26px 24px 28px; }
+  #farms .cards, #loads .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; } .farm { padding: 4px 8px 9px; } .farm img { height: 58px; } .farm strong { font-size: 16px; } .farm p { font-size: 12px; } .farm .item { padding: 3px 4px 5px; font-size: 13px; }
+}
+#touch.away button:not([data-action=pause]) { display: none; }

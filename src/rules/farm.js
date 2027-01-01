@@ -4,6 +4,7 @@ import { Beds, RIPE } from './beds.js';
 import { Staff } from './staff.js';
 import { starts } from './moments.js';
 import { Fair } from './fair.js';
+import { Acres, freshTurf } from './acres.js';
 
 const BIN = 100;
 const SKIES = ['sun', 'rain', 'storm', 'snow', 'bow', 'stars'];
@@ -21,7 +22,8 @@ export const rowOf = (plot, i) => [i, plot.crop, short(plot.age), Number(plot.we
 export const plotOf = ([, crop, age, wet, luck, size, left, over, part, marks, tug]) => ({ crop, age, wet: Boolean(wet), luck, size, left, over, part, marks, tug });
 export const flat = ({ crop, luck, marks, size, grown, giant, more }) => [crop, luck, marks, Math.round(size * 1000) / 1000, Math.round((grown ?? 0) * 1000) / 1000, Number(Boolean(giant)), Math.round((more ?? 1) * 100) / 100];
 export const itemOf = ([crop, luck, marks, size, grown, giant, more]) => ({ crop, luck, marks, size, grown, more, ...(giant ? { giant: true } : {}) });
-export const shared = (game) => Object.fromEntries(Object.entries(game).filter(([key]) => !OWN.includes(key)));
+export const shared = (game) => Object.fromEntries(Object.entries(game).filter(([key]) => key !== 'turf' && !OWN.includes(key)));
+export const turfs = (turf) => turf.cells.flatMap((text, i) => (text ? [{ i, text }] : []));
 export const chunks = (rows) => Array.from({ length: Math.ceil(rows.length / CHUNK) }, (_, k) => rows.slice(k * CHUNK, (k + 1) * CHUNK));
 export const crates = (stock, which = stock.keys()) => { const list = [...which].map((k) => [k, stock[k].map(flat)]); return Array.from({ length: Math.ceil(list.length / SHELVES) }, (_, k) => list.slice(k * SHELVES, (k + 1) * SHELVES)); };
 
@@ -41,6 +43,7 @@ export function renewed(kept) {
     plots: plots.map((plot, i) => ({ ...plot, ...kept.plots[i] })),
     stock: CROPS.map((_, k) => kept.stock?.[k] ?? []),
     seats: { tractor: null, horse: null, ...kept.seats },
+    turf: { ...freshTurf(), ...kept.turf },
   };
 }
 
@@ -49,12 +52,12 @@ export class Farm {
   #game;
   #world;
 
-  static fresh(game, rows, basket, id, shelves = [], sky = []) {
+  static fresh(game, rows, basket, id, shelves = [], sky = [], turf = []) {
     const { plots } = new Beds(newGame());
     for (const row of rows) if (plots[row[0]]) Object.assign(plots[row[0]], plotOf(row));
     const stock = CROPS.map(() => []);
     for (const [crop, items] of shelves) stock[crop]?.push(...items.map(itemOf));
-    return { game: { ...shared(newGame()), ...shared(game), plain: game.plain ?? 0 }, plots, stock, loads: [], sky: { kind: SKIES.includes(sky[0]) ? sky[0] : 'sun', left: Math.min(300, Math.max(0, Number(sky[1]) || 60)) }, seats: { tractor: null, horse: null }, moments: starts(), hands: { [id]: { basket: basket.map(itemOf), run: 0, at: 0 } } };
+    return { game: { ...shared(newGame()), ...shared(game), plain: game.plain ?? 0 }, plots, stock, loads: [], sky: { kind: SKIES.includes(sky[0]) ? sky[0] : 'sun', left: Math.min(300, Math.max(0, Number(sky[1]) || 60)) }, turf: freshTurf(turf), seats: { tractor: null, horse: null }, moments: starts(), hands: { [id]: { basket: basket.map(itemOf), run: 0, at: 0 } } };
   }
 
   constructor(kept) {
@@ -67,6 +70,8 @@ export class Farm {
     for (const plot of kept.plots) Object.defineProperty(plot, 'busy', { value: null, writable: true, enumerable: false });
     this.beds.plots = kept.plots;
     this.staff = new Staff(kept.game, this.beds, kept.stock, kept);
+    kept.turf ??= freshTurf();
+    this.acres = new Acres(kept.game, () => kept.turf, { turned: (i) => this.staff.events.push(['acre', i]) });
     this.#looks = kept.plots.map(looksOf);
     this.#game = this.#written();
   }
@@ -102,6 +107,7 @@ export class Farm {
 
   left(id) {
     this.staff.left(id);
+    this.acres.home(id);
     this.fair.forget(id);
   }
 
@@ -119,6 +125,7 @@ export class Farm {
     if (t === 'leave') return by(staff.host(who) && staff.hosts.crates[who]?.position);
     if (t === 'pat') return by(staff.all.get(who)?.position);
     if (t === 'weed') return Number.isInteger(who) && Boolean(staff.host(Math.floor(who / CLUMPS.length))) && by({ x: clumpAt(who)[0], z: clumpAt(who)[1] }, fair.reach(id, t));
+    if (t === 'out' && this.acres.where(id) >= 0) return true;
     if (t === 'ride') return by(what === 'tractor' ? game.tractor ?? PARK : what === 'horse' ? staff.horse?.position : null);
     return fair.at(id, t);
   }
@@ -161,6 +168,13 @@ export class Farm {
     else if (t === 'pat') this.staff.pat(who);
     else if (t === 'weed') { if (fair.works(id, t, now)) this.staff.weed(who); }
     else if (t === 'buy') return this.#buy(what);
+    else if (t === 'acre') { if (!this.acres.open(what)) return { refused: true }; this.staff.events.push(['farmed', what]); }
+    else if (t === 'out') { if (this.acres.enter(id, what, now)) return this.#turf(what); }
+    else if (t === 'turf') { const i = this.acres.where(id); if (i >= 0 && fair.spend(id, 'asks', 1, now)) return this.#turf(i); }
+    else if (t === 'till') this.acres.work(id, { turn: what, path: at }, now);
+    else if (t === 'load') { if (!this.acres.buy(this.acres.where(id), what)) return { refused: true }; }
+    else if (t === 'again') this.acres.again(this.acres.where(id));
+    else if (t === 'back') this.acres.home(id);
     else if (t === 'heard') this.staff.moments.hear();
     else if (t === 'pay') return this.staff.moments.pay() ? null : { refused: true };
     else if (t === 'board') this.staff.moments.board(id);
@@ -199,6 +213,8 @@ export class Farm {
     }
     return null;
   }
+
+  #turf(i) { return { turf: { i, text: this.kept.turf.cells[i] } }; }
 
   #buy(what) {
     const { game } = this;
@@ -280,6 +296,7 @@ export class Farm {
       this.beds.grow(Math.min(STEP, left) * pace(this.game), QUIET);
       this.staff.update(Math.min(STEP, left));
     }
+    this.acres.grow(seconds);
     this.kept.loads = this.staff.loads;
     this.kept.sky = { kind: this.staff.sky.kind, left: this.staff.sky.left };
     if (this.game.stand) this.game.clock += seconds;

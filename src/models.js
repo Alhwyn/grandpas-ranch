@@ -218,8 +218,8 @@ export const trees = Object.fromEntries(Object.entries(builders).map(([kind, bui
 
 export const wind = { value: 0 };
 
-export function leafMaterial(sway = true) {
-  if (gpu) return gpu.leafMaterial(sway, wind);
+export function leafMaterial(sway = true, apart = false) {
+  if (gpu && !apart) return gpu.leafMaterial(sway, wind);
   const material = new THREE.MeshLambertMaterial({ vertexColors: true });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = wind;
@@ -295,14 +295,14 @@ const shiny = new Set([solid]);
 let surroundings = null;
 export const reflect = (map) => { surroundings = map; for (const m of shiny) m.envMap = map; };
 
-export function skinMaterial({ patch, key = 'skin', kind, ...settings } = {}) {
-  if (gpu) {
+export function skinMaterial({ patch, key = 'skin', kind, apart = false, ...settings } = {}) {
+  if (gpu && !apart) {
     const made = gpu.skinMaterial({ envMap: surroundings, wind, ...kind, ...settings });
     shiny.add(made);
     return made;
   }
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, envMap: surroundings, envMapIntensity: 0.4, ...settings });
-  shiny.add(material);
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, envMap: apart ? null : surroundings, envMapIntensity: 0.4, ...settings });
+  if (!apart) shiny.add(material);
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 skin;\nvarying vec3 vSkin;\nvarying vec3 vOwn;')

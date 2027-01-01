@@ -24,6 +24,7 @@ export const HILL = { x: 0, z: -52 };
 export const TREE = { x: 3.6, z: 2.9 };
 export const ROAD = 26;
 export const GATE = { x: 10, z: 9.8 };
+export const OUT = { x: 22.4, z: 15 };
 export const FARMS = [
   { name: 'Nora', x: 60, z: -14, crop: 'strawberry', who: 4 },
   { name: 'Kofi', x: 44, z: -64, crop: 'corn', who: 19 },

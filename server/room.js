@@ -1,5 +1,5 @@
 import patch from '../patch.json' with { type: 'json' };
-import { Farm, chunks, crates, flat, renewed, shared } from '../src/rules/farm.js';
+import { Farm, chunks, crates, flat, renewed, shared, turfs } from '../src/rules/farm.js';
 import { packPlaces } from '../src/rules/staff.js';
 
 const STEP = 100;
@@ -25,6 +25,7 @@ function show(room, farm, id, more) {
   const say = (message) => room.send(message, { to: id });
   for (const rows of chunks(farm.rows())) say({ t: 'lay', rows });
   for (const list of crates(farm.kept.stock)) say({ t: 'lay', crates: list });
+  for (const turf of turfs(farm.kept.turf)) say({ t: 'lay', turf });
   say({ t: 'farm', game: shared(farm.game), basket: farm.hand(id).basket.map(flat), people: farm.staff.rows(), world: farm.world, owner: room.memory.owner, ...more });
 }
 
@@ -159,17 +160,18 @@ export default {
     if (!memory.farm && room.players[0].id !== player.id) return;
     if (message?.t === 'lay') {
       if (memory.farm) return;
-      const laid = memory.laid?.by === player.id ? memory.laid : { rows: [], crates: [] };
+      const laid = memory.laid?.by === player.id ? memory.laid : { rows: [], crates: [], turf: [] };
       const add = (name) => [...laid[name], ...(Array.isArray(message[name]) ? message[name] : [])].slice(0, ROWS);
-      memory.laid = { by: player.id, rows: add('rows'), crates: add('crates') };
+      memory.laid = { by: player.id, rows: add('rows'), crates: add('crates'), turf: [...laid.turf] };
+      if (Number.isInteger(message.turf?.i) && message.turf.i >= 0 && message.turf.i < 6) memory.laid.turf[message.turf.i] = message.turf.text;
       return;
     }
     if (message?.t === 'open' && !memory.farm) {
-      const { rows = [], crates: shelves = [] } = memory.laid?.by === player.id ? memory.laid : {};
+      const { rows = [], crates: shelves = [], turf = [] } = memory.laid?.by === player.id ? memory.laid : {};
       const key = KEY.test(message.key) ? message.key : null;
       const { old, why } = key && message.back ? await found(room, key) : {};
       if (why) { delete memory.laid; room.send({ t: 'over', why }, { to: player.id }); return; }
-      memory.farm = old ? renewed(old.farm) : Farm.fresh(message.game, rows, message.basket, player.id, shelves, message.sky);
+      memory.farm = old ? renewed(old.farm) : Farm.fresh(message.game, rows, message.basket, player.id, shelves, message.sky, turf);
       memory.at = old?.at ?? room.now();
       Object.assign(memory, { key, owner: old?.owner ?? player.id, put: Boolean(old), stored: room.now() });
       delete memory.laid;

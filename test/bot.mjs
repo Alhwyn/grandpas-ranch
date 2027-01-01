@@ -37,6 +37,7 @@ await p.evaluate(async (policy) => {
         set('KeyW', false);
       }
       const G = g.game;
+      if (G.machines.tractor) G.acres[0].turn ||= 1;
       const P = g.player.position;
       if (g.flight) { set('KeyW', false); set('KeyE', false); g.tick(0.066); continue; }
       if (k % 15 === 0) {

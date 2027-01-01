@@ -1,5 +1,6 @@
 import { STAMPS, count } from './economy.js';
-import { chunks, crates, flat, itemOf, plotOf, rowOf, shared } from './rules/farm.js';
+import { newTurf } from './acres.js';
+import { chunks, crates, flat, itemOf, plotOf, rowOf, shared, turfs } from './rules/farm.js';
 
 const PATIENCE = 1.5;
 const STEP = 0.4;
@@ -12,6 +13,7 @@ export class Shared {
   #laid = [];
   #asked = new Map();
   #shelved = [];
+  #turf = newTurf();
   #walked = { at: [0, 0, 0], weed: -1, since: LATEST };
   #field = { mow: new Set(), plant: new Set(), wait: 0 };
 
@@ -21,6 +23,7 @@ export class Shared {
     const rows = this.garden.plots.flatMap((plot, i) => (plot.crop >= 0 ? [rowOf(plot, i)] : []));
     for (const part of chunks(rows)) this.#send({ t: 'lay', rows: part });
     for (const part of crates(this.stock)) this.#send({ t: 'lay', crates: part });
+    for (const turf of turfs(this.game.turf)) this.#send({ t: 'lay', turf });
     this.#send({ t: 'open', game: { ...shared(this.game), plain: this.game.plain }, basket: basket.map(flat), sky, ...tie });
   }
 
@@ -30,6 +33,7 @@ export class Shared {
     this.on = false;
     this.#laid = [];
     this.#shelved = [];
+    this.#turf = newTurf();
     this.cast.clear();
     for (const i of this.#asked.keys()) this.#free(i);
   }
@@ -71,7 +75,7 @@ export class Shared {
   }
 
   hear(message) {
-    if (message.t === 'lay') { this.#laid.push(...message.rows ?? []); this.#shelved.push(...message.crates ?? []); }
+    if (message.t === 'lay') { this.#laid.push(...message.rows ?? []); this.#shelved.push(...message.crates ?? []); if (message.turf) this.#turf.cells[message.turf.i] = message.turf.text; }
     else if (message.t === 'farm') this.#start(message);
     else if (message.t === 'over') this.tell.over(message.why);
     else if (message.t === 'new' && this.on) this.#news(message);
@@ -83,7 +87,8 @@ export class Shared {
     const first = !this.on;
     this.on = true;
     if (first) this.tell.started();
-    Object.assign(this.game, game);
+    Object.assign(this.game, game, { turf: this.#turf });
+    this.#turf = newTurf();
     const laid = new Map(this.#laid.map((row) => [row[0], row]));
     this.#laid = [];
     this.garden.plots.forEach((plot, i) => Object.assign(plot, { over: 0, wait: 0, busy: null, tug: 0, marks: 0, luck: 0, part: -1, age: 0, wet: false }, laid.has(i) ? plotOf(laid.get(i)) : { crop: -1 }));
@@ -98,7 +103,7 @@ export class Shared {
     if (home) this.tell.home();
   }
 
-  #news({ rows, game, by, got, run, sold, crates: shelves, people, events = [], stocked, cooked, basket, world, mown, gave, left, refused }) {
+  #news({ rows, game, by, got, run, sold, crates: shelves, people, events = [], stocked, cooked, basket, world, mown, gave, left, refused, turf }) {
     const { plots } = this.garden;
     const was = game ? { woke: this.game.woke, beds: this.game.beds, dishes: this.game.dishes } : null;
     const helped = new Set(events.filter(([what]) => what === 'took').map(([, , i]) => i));
@@ -115,6 +120,7 @@ export class Shared {
     if (was && !was.woke && this.game.woke) this.tell.woke();
     if (was && this.game.beds > was.beds) this.tell.dug(was.beds, by);
     if (got) this.tell.got(got.map(([i, item, bits]) => ({ i, item: itemOf(item), fresh: STAMPS.filter(({ bit }) => bits.includes(bit)) })), run);
+    if (turf) this.tell.turf(turf);
     if (sold) this.tell.sold(sold, by);
     if (shelves) { this.#shelve(shelves); this.tell.stock(); }
     if (people) this.cast.hear(people);
