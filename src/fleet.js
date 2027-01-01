@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { part, join, box, cylinder, mesh, sculpture } from './models.js';
 import { art } from './art.js';
 import { Person } from './ranch.js';
-import { ACRES, SEEDER } from './acres.js';
+import { ACRES, SEEDER, VINES } from './acres.js';
 
 const { sin, cos, PI, floor, min, max } = Math;
 const rand = (n, s = 0) => { const v = sin(n * 127.1 + s * 311.7) * 43758.5453; return v - floor(v); };
@@ -67,36 +67,77 @@ const tyre = (tone, r, wide, s = 1) => {
   return hub;
 };
 
-function berryPicker() {
-  const SPAN = ACRES[1].tool.wide;
+const TUNNELS = Array.from({ length: 8 }, (_, k) => (k - 3.5) * VINES);
+
+function grapeHarvester() {
   const group = new THREE.Group();
-  const legs = [-14.4, -4.9, 4.9, 14.4];
-  const crates = Array.from({ length: 16 }, (_, i) => (i < 8 ? -13.4 + i * 1.5 : 2.9 + (i - 8) * 1.5));
-  group.add(cast('gantry'), cast('crates'), cast('cab'));
-  const wheels = legs.flatMap((x) => [1.5, -1.5].map((z) => { const w = tyre('pink', 0.95, 0.5); w.position.set(x, 0.95, z); group.add(w); return w; }));
-  const combs = [-9.65, 0, 9.65].map((x) => {
-    const drum = cast('comb');
-    drum.position.set(x, 1.55, 0.1);
-    group.add(drum);
-    return drum;
-  });
-  const berry = art['strawberry-small-far'];
-  const spots = Array.from({ length: 960 }, (_, i) => { const u = rand(i) - 0.5; const v = rand(i, 2) - 0.5; const layer = floor(i / 320); return [crates[i % 16] + u * 1.05, 3.62 + layer * 0.2 + (layer === 2 ? (0.25 - u * u - v * v) * 0.5 : 0), v * 2]; });
-  const heap = pile(berry, spots, 1.5);
-  const flying = hops(berry, 1.9, 220);
-  group.add(heap, flying.m);
+  const tubs = TUNNELS.filter((x) => Math.abs(x) > 2);
+  group.add(cast('vineyard'), cast('cab'));
+  const rods = [1, -1].map((s) => { const one = cast('rods'); one.scale.x = s; group.add(one); return { one, s }; });
+  const wheels = [-15, -7.5, 7.5, 15].flatMap((x) => [1.45, -1.45].map((z) => { const w = tyre('gold', 1.0, 0.62); w.position.set(x, 1.0, z); group.add(w); return w; }));
+  const bunch = art['greengrapes-small-far'];
+  const heap = pile(bunch, Array.from({ length: 330 }, (_, i) => {
+    const layer = floor(i / 66);
+    const r = Math.sqrt(rand(i, 2)) * (layer === 4 ? 0.8 : 1.1);
+    const a = rand(i) * PI * 2;
+    return [tubs[i % 6] + cos(a) * r * 1.08, 3.62 + layer * 0.24 + (layer === 4 ? 0.12 : 0), sin(a) * r];
+  }), 2.1);
+  const single = part(new THREE.SphereGeometry(1, 8, 6), ['#8fbd2e', '#e4f79a']);
+  const falling = hops(single, 0.13, 420);
+  const flying = hops(bunch, 1.9, 140);
+  const MANY = 10;
+  const pail = new THREE.InstancedMesh(join(
+    part(box(0.62, 0.08, 0.34, 0.03), GOLD, { at: [0, 0, 0] }), part(box(0.62, 0.30, 0.07, 0.03), GOLD, { at: [0, 0.14, -0.15] }), part(box(0.62, 0.22, 0.07, 0.03), GOLD, { at: [0, 0.10, 0.15] }),
+  ), new THREE.MeshLambertMaterial({ vertexColors: true }), MANY * 8);
+  const fill = new THREE.InstancedMesh(single, new THREE.MeshLambertMaterial({ vertexColors: true }), MANY * 8);
+  pail.frustumCulled = fill.frustumCulled = false;
+  pail.castShadow = true;
+  group.add(heap, falling.m, flying.m, pail, fill);
+  const dummy = new THREE.Object3D();
+  let belt = 0;
+  let shake = 0;
+  let power = 0;
+  let full = 0;
   return {
-    group, seat: { at: [0, 3.82, 0.05], size: 1.45 }, pipe: null,
+    group, seat: { at: [0, 3.82, 0.05], size: 1.45 }, pipe: null, straw: -2.8, long: 15.5,
     step(dt, { speed, busy, share, hear }) {
-      for (const w of wheels) w.rotation.x += speed * dt / 0.95;
-      for (const c of combs) c.rotation.x -= (speed * 0.55 + (busy ? 3 : 0)) * dt;
-      heap.count = floor(960 * min(1, share));
-      if (busy) for (let n = floor(speed * dt * 13 + Math.random()); n > 0; n--) {
-        const x = (Math.random() - 0.5) * SPAN * 0.98;
-        const to = crates.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a));
-        const front = Math.random() < 0.5 ? 2.6 : -2.6;
-        flying.toss([x, 1.2, front], [to, 4.0, (Math.random() - 0.5) * 1.4], 2.2 + Math.random(), 0.75 + Math.random() * 0.3, () => hear('berry'));
+      power += (Number(busy) - power) * min(1, dt * 5);
+      full += (Number(busy) - full) * min(1, dt * 1.6);
+      for (const w of wheels) w.rotation.x += speed * dt;
+      shake += dt * (8 + power * 22);
+      for (const { one, s } of rods) one.position.x = sin(shake) * (0.02 + power * 0.16) + s * 0.02;
+      belt = (belt + dt * (0.05 + power * 0.42)) % 1;
+      for (let k = 0; k < 8; k++) for (let n = 0; n < MANY; n++) {
+        const u = (n / MANY + belt) % 1;
+        const up = u < 0.5;
+        const y = 0.7 + (up ? u : 1 - u) * 2 * 4.1;
+        const i = k * MANY + n;
+        dummy.position.set(TUNNELS[k] + 1.1, y, up ? -2.72 : -3.06);
+        dummy.rotation.set(up ? 0 : PI, 0, 0);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        pail.setMatrixAt(i, dummy.matrix);
+        dummy.position.y += 0.16;
+        dummy.scale.set(0.27, 0.17, 0.15).multiplyScalar(up ? max(0.001, full) : 0.001);
+        dummy.updateMatrix();
+        fill.setMatrixAt(i, dummy.matrix);
       }
+      pail.instanceMatrix.needsUpdate = fill.instanceMatrix.needsUpdate = true;
+      heap.count = floor(330 * min(1, share * 1.15 + min(share * 4, 0.2)));
+      if (busy) {
+        for (let n = floor(speed * dt * 26 + Math.random()); n > 0; n--) {
+          const x = TUNNELS[floor(Math.random() * 8)];
+          const s = Math.random() < 0.5 ? -1 : 1;
+          const z = 2.2 - Math.random() * 3;
+          falling.toss([x + s * 0.4, 1 + Math.random() * 0.8, z], [x + s * (0.7 + Math.random() * 0.6), 0.7, z - 0.8], 0.25, 0.3 + Math.random() * 0.2, () => hear('berry', 0.6));
+        }
+        for (let n = floor(speed * dt * 4 + Math.random()); n > 0; n--) {
+          const x = TUNNELS[floor(Math.random() * 8)] + 1.1;
+          const to = tubs.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a));
+          flying.toss([x, 4.9, -2.7], [to + Math.random() - 0.5, 4.3, Math.random() * 1.2 - 0.6], 0.9 + Math.random() * 0.6, 0.55 + Math.abs(to - x) * 0.05, () => hear('berry'));
+        }
+      }
+      falling.update(dt);
       flying.update(dt);
     },
   };
@@ -313,7 +354,7 @@ function seedPlane() {
   };
 }
 
-const MAKERS = { picker: berryPicker, combine, train: pumpkinTrain, reel: melonReel, plane: seedPlane };
+const MAKERS = { picker: grapeHarvester, combine, train: pumpkinTrain, reel: melonReel, plane: seedPlane };
 
 function steelPlow() {
   const group = new THREE.Group();
@@ -371,6 +412,49 @@ function seedBox() {
   };
 }
 
+function vinePlanter() {
+  const group = new THREE.Group();
+  group.add(cast('planter'));
+  const young = join(
+    part(cylinder(0.035, 0.045, 0.62, 7), ['#5a3b22', '#a87a48'], { at: [0, 0.31, 0] }),
+    part(cylinder(0.05, 0.05, 0.16, 7), ['#a8242e', '#e8505a'], { at: [0, 0.5, 0] }),
+    ...[0, 1, 2, 3].map((i) => part(new THREE.SphereGeometry(1, 7, 5), ['#4f8f2c', '#a9d64a'], { at: [cos(i * 1.6) * 0.12, 0.66 + (i % 2) * 0.09, sin(i * 1.6) * 0.12], turn: [0.4 * sin(i), i, 0.4], scale: [0.14, 0.035, 0.10] })),
+  );
+  const vines = (many) => { const m = new THREE.InstancedMesh(young, new THREE.MeshLambertMaterial({ vertexColors: true }), many); m.castShadow = true; m.frustumCulled = false; group.add(m); return m; };
+  const EACH = 48;
+  const racks = vines(EACH * 8);
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < EACH * 8; i++) {
+    const n = floor(i / 8);
+    dummy.position.set(TUNNELS[i % 8] - 1.1 + (n % 12) * 0.2, 2.02, -0.7 + floor(n / 12) * 0.36);
+    dummy.rotation.set((rand(i) - 0.5) * 0.25, rand(i, 2) * 6, (rand(i, 3) - 0.5) * 0.25);
+    dummy.scale.setScalar(1.05);
+    dummy.updateMatrix();
+    racks.setMatrixAt(i, dummy.matrix);
+  }
+  const SPOKES = 6;
+  const stars = vines(SPOKES * 8);
+  const hubs = TUNNELS.map((x) => { const m = mesh(join(part(cylinder(0.5, 0.5, 0.12, 24), STEEL, { turn: [0, 0, PI / 2] }), part(cylinder(0.16, 0.16, 1.1, 12), GOLD, { turn: [0, 0, PI / 2] }), ...Array.from({ length: SPOKES }, (_, i) => part(box(0.16, 0.34, 0.16, 0.04), RED, { at: [0, cos(i / SPOKES * PI * 2) * 0.55, sin(i / SPOKES * PI * 2) * 0.55], turn: [i / SPOKES * PI * 2, 0, 0] })))); m.position.set(x, 1.12, -0.25); group.add(m); return m; });
+  let turn = 0;
+  return {
+    group, fill() {},
+    level(k) { racks.count = floor(EACH * 8 * max(0, min(1, k))); },
+    roll(far) {
+      turn += far / 1.1;
+      for (const hub of hubs) hub.rotation.x = -turn;
+      for (let k = 0; k < 8; k++) for (let i = 0; i < SPOKES; i++) {
+        const a = i / SPOKES * PI * 2 - turn;
+        dummy.position.set(TUNNELS[k], 1.12 + cos(a) * 0.6, -0.25 + sin(a) * 0.6);
+        dummy.rotation.set(a, 0, 0);
+        dummy.scale.setScalar(0.75);
+        dummy.updateMatrix();
+        stars.setMatrixAt(k * SPOKES + i, dummy.matrix);
+      }
+      stars.instanceMatrix.needsUpdate = true;
+    },
+  };
+}
+
 function tractor(kind) {
   const group = new THREE.Group();
   const rig = new THREE.Group();
@@ -388,7 +472,7 @@ function tractor(kind) {
     return hub;
   }));
   rig.scale.setScalar(BIG);
-  const tool = kind === 'seeder' ? seedBox() : steelPlow();
+  const tool = kind === 'seeder' ? seedBox() : kind === 'planter' ? vinePlanter() : steelPlow();
   tool.group.position.z = -SEEDER.back;
   group.add(rig, tool.group);
   let beat = 0;

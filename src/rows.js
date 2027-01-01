@@ -3,7 +3,7 @@ import { join } from './models.js';
 import { art } from './art.js';
 import { KINDS as ORDER } from './acres.js';
 
-const { sin, cos } = Math;
+const { sin, cos, floor, abs, min, max } = Math;
 const TURN = 2.39996;
 
 const bear = (item, list) => list.map(({ at, turn = [0, 0, 0], s = 1 }) => {
@@ -66,13 +66,14 @@ const KINDS = {
   tomato: ['Tomatoes', around(8, 0.2, (i) => 0.24 + i * 0.105), 1.45],
   sunflower: ['Sunflowers', [{ at: [0, 1.72, 0.04], turn: [1.15, 0, 0], s: 1.35 }], 1.3],
   watermelon: ['Watermelons', [{ at: [0, -0.02, 0], turn: [0, 0.4, 0], s: 1.3 }], 1.5],
+  greengrapes: ['Green grapes', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map((i) => ({ at: i < 10 ? [-0.5 + floor(i / 2) * 0.25, 0.5 + (i * 3 % 5) * 0.13, (i % 2 ? 0.27 : -0.27)] : [-0.42 + (i - 10) * 0.28, 1.17, (i % 2 ? 0.17 : -0.17)], turn: [0, i * 1.7, 0], s: 1.5 })), 1.48, 'grapes'],
 };
-export const crops = ORDER.map((id) => {
-  const [name, list, size] = KINDS[id];
+export const crops = [...ORDER, 'greengrapes'].map((id) => {
+  const [name, list, size, shares = id] = KINDS[id];
   let made = null;
   return {
     id, name, size,
-    get near() { return (made ??= build(id, list)); },
+    get near() { return (made ??= build(id, list, shares)); },
   };
 });
 function borne(leaves, fruit) {
@@ -81,9 +82,41 @@ function borne(leaves, fruit) {
   all.setAttribute('borne', new THREE.BufferAttribute(Float32Array.from({ length: all.attributes.position.count }, (_, i) => Number(i >= from)), 1));
   return all;
 }
-function build(id, list) {
+function trellis(plant) {
+  const { position } = plant.attributes;
+  const { index } = plant;
+  const roots = new Map();
+  const of = Array.from({ length: position.count }, (_, i) => {
+    const key = [position.getX(i), position.getY(i), position.getZ(i)].map((v) => Math.round(v * 2000)).join();
+    if (!roots.has(key)) roots.set(key, i);
+    return roots.get(key);
+  });
+  const top = (i) => { while (of[i] !== i) i = of[i] = of[of[i]]; return i; };
+  for (let i = 0; i < index.count; i += 3) { const a = top(index.getX(i)); for (const k of [1, 2]) of[top(index.getX(i + k))] = a; }
+  const boxes = new Map();
+  for (let i = 0; i < position.count; i++) {
+    const root = top(i);
+    const box = boxes.get(root) ?? boxes.set(root, [9, -9, 9, -9]).get(root);
+    box[0] = min(box[0], position.getX(i)); box[1] = max(box[1], position.getX(i)); box[2] = min(box[2], position.getY(i)); box[3] = max(box[3], position.getY(i));
+  }
+  const stiff = (i) => { const [a, b, c, d] = boxes.get(top(i)); return (b - a < 0.12 && d - c > 1.2) || (b - a > 1.1 && d - c < 0.06); };
+  const some = (want) => { const made = plant.clone(); made.setIndex(Array.from({ length: index.count / 3 }, (_, t) => t * 3).filter((t) => stiff(index.getX(t)) === want).flatMap((t) => [0, 1, 2].map((k) => index.getX(t + k)))); return made; };
+  const vine = some(false);
+  for (let i = 0; i < position.count; i++) { const z = vine.attributes.position.getZ(i); vine.attributes.position.setZ(i, z * (abs(z) > 0.03 ? 2.1 : 1)); }
+  return { vine, posts: some(true) };
+}
+function vineyard(levels, plants) {
+  return levels.map((g, i) => {
+    const posts = coarse(plants[i], i > 2 ? 0.09 : 0.01);
+    posts.setAttribute('borne', new THREE.BufferAttribute(new Float32Array(posts.attributes.position.count).fill(2), 1));
+    return join(g, posts);
+  });
+}
+function build(id, list, shares) {
   const fruit = art[`${id}-small-tiny`] ?? art[`${id}-tiny`] ?? art[`${id}-small-far`];
-  const leaves = art[`${id}-plant-far`];
+  const parted = shares === id ? null : [art[`${shares}-plant`], art[`${shares}-plant-far`]].map((g) => trellis(plain(g)));
+  const near = parted?.[0].vine ?? art[`${id}-plant`];
+  const leaves = parted?.[1].vine ?? art[`${id}-plant-far`];
   const thin = art[`${id}-plant-tiny`];
   fruit.computeBoundingSphere();
   const r = fruit.boundingSphere.radius;
@@ -93,12 +126,13 @@ function build(id, list) {
   const whole = art[`${id}-small`] ?? art[id];
   const less = art[`${id}-small-far`] ?? art[`${id}-far`];
   const levels = [
-    borne(plain(art[`${id}-plant`]), bear(plain(whole), list)),
+    borne(plain(near), bear(plain(whole), list)),
     borne(plain(leaves), bear(plain(less), list)),
     borne(plain(leaves), bear(plain(fruit), list)),
-    borne(wide ? coarse(plain(thin ?? leaves), id === 'carrot' || id === 'tomato' ? 0.17 : 0.12) : plain(thin), bear(id === 'sunflower' ? plain(fruit) : coarse(plain(fruit), r * (id === 'tomato' ? 0.8 : 0.42)), far)),
-    borne(coarse(plain(thin ?? leaves), tall ? 0.24 : 0.22), bear(coarse(plain(fruit), r * (id === 'tomato' ? 1 : 0.75)), far)),
+    borne(wide ? coarse(plain(thin ?? leaves), parted ? 0.26 : id === 'carrot' || id === 'tomato' ? 0.17 : 0.12) : plain(thin), bear(id === 'sunflower' ? plain(fruit) : coarse(plain(fruit), r * (parted ? 1.3 : id === 'tomato' ? 0.8 : 0.42)), far)),
+    borne(coarse(plain(thin ?? leaves), parted ? 0.36 : tall ? 0.24 : 0.22), bear(coarse(plain(fruit), r * (parted ? 1.9 : id === 'tomato' ? 1 : 0.75)), far)),
   ];
-  for (const g of levels) g.setAttribute('luck', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
-  return levels;
+  const done = parted ? vineyard(levels, [0, 1, 1, 1, 1].map((k) => parted[k].posts)) : levels;
+  for (const g of done) g.setAttribute('luck', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
+  return done;
 }

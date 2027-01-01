@@ -76,6 +76,7 @@ const grown = (id, tall, list, shares = id) => {
   return { plant: [art[`${shares}-plant`], art[`${shares}-plant-far`]], fruit: [art[small], art[`${small}-far`]].map((g, i) => join(bear(g, list), twigs(i ? 3 : 5))), tall,
     tiny: tiny && [art[`${shares}-plant-tiny`], bear(tiny, list)] };
 };
+const BUNCHES = [[-0.44, 0.60, 0.1], [-0.12, 0.56, 0.12], [0.24, 0.62, 0.1], [0.48, 0.57, 0.08], [-0.3, 1.02, -0.02], [0.08, 1.03, 0.1], [0.4, 1.0, -0.03], [-0.02, 0.6, -0.12], [0.36, 0.58, -0.12], [-0.38, 0.55, -0.1]].map(([x, y, z], i) => ({ at: [x, y, z], turn: [0, i * 1.7, 0], s: 1.05 }));
 export const plants = {
   carrot: grown('carrot', 0.35, [{ at: [0, -0.23, 0], s: 1.25 }]),
   strawberry: grown('strawberry', 0.3, around(7, 0.36, 0.0, { s: 1.15 })),
@@ -90,7 +91,8 @@ export const plants = {
   apple: grown('apple', 1, hanging(9, 0.2, 1)),
   banana: grown('banana', 0.95, [0, 1, 2, 3, 4, 5].map((i) => ({ at: [0.318 + cos(i * 2.1) * 0.035, 0.88 - i * 0.075, 0.075 + sin(i * 2.1) * 0.035], turn: [0, i * 2.1, 0.12], s: 1 - i * 0.045 }))),
   pineapple: grown('pineapple', 0.6, [{ at: [0, 0.3, 0], s: 1.2 }]),
-  grapes: grown('grapes', 0.95, [[-0.44, 0.60, 0.1], [-0.12, 0.56, 0.12], [0.24, 0.62, 0.1], [0.48, 0.57, 0.08], [-0.3, 1.02, -0.02], [0.08, 1.03, 0.1], [0.4, 1.0, -0.03], [-0.02, 0.6, -0.12], [0.36, 0.58, -0.12], [-0.38, 0.55, -0.1]].map(([x, y, z], i) => ({ at: [x, y, z], turn: [0, i * 1.7, 0], s: 1.05 }))),
+  grapes: grown('grapes', 0.95, BUNCHES),
+  greengrapes: grown('greengrapes', 0.95, BUNCHES, 'grapes'),
   mango: grown('mango', 1, hanging(8, 0.3, 1.05, 1.18, 0.54)),
   dragonfruit: grown('dragonfruit', 0.95, around(7, 0.45, (i) => 0.86 + (i % 3) * 0.1, { s: 0.95 })),
   starfruit: grown('starfruit', 1, hanging(9, 0.3, 0.95, 1.18, 0.55)),

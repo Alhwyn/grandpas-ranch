@@ -479,84 +479,122 @@ def paddles():
     return things
 
 
-def gantry():
-    TEAL = '#1f8f93'
-    things = []
-    for z in (-1.55, 1.55):
-        things += truss((-15, 2.85, z), (15, 2.85, z), 0.42, 0.10, TEAL, 26, 0.0)
-        things.append(wire([(x, 4.42, z * 1.13) for x in np.linspace(-15, 15, 60)], 0.05, CREAM, 0.9, 7))
-        for i, x in enumerate(np.linspace(-14.8, 14.8, 23)):
-            if abs(x) < 1.9:
-                continue
-            things.append(wire([(x, 3.3, z * 1.03), (x, 4.42, z * 1.13)], 0.04, CREAM, 0.9, 6))
-            things.append(ball((x + 0.65, 4.30, z * 1.15), 0.11, ('#ffd34a', '#ff6f8a', '#7fd6e0')[i % 3], 1.0, 9))
-    things.append(slab((29.6, 0.12, 3.3), (0, 3.38, 0), grained(WOOD, 1, 0), 0.3, 0.02, cuts=(40, 1, 5), grain=0.5))
-    for x in (-14.4, -4.9, 4.9, 14.4):
+VINE = 3.75
+WALLS = [-15 + VINE * k for k in range(9)]
+GOLDEN = 2.39996
+
+
+def grape_frame():
+    TEAL, YELLOW, OAK = '#1f8f93', '#f7bf2c', ('#a9713a', '#c08a4c', '#b57d42')
+    things = [slab((30.2, 0.16, 3.7), (0, 3.36, 0), grained(WOOD, 1, 0), 0.3, 0.02, cuts=(40, 1, 5), grain=0.5)]
+    for z in (-1.9, 1.9):
+        things += [slab((30.4, 0.34, 0.2), (0, 3.36, z), worn(TEAL, z), 0.9, 0.06, cuts=(24, 1, 1))]
+        things.append(wire([(x, 4.5, z * 1.02) for x in np.linspace(-15.1, 15.1, 40)], 0.05, CREAM, 0.9, 7))
+        things += [wire([(x, 3.4, z), (x, 4.5, z * 1.02)], 0.04, CREAM, 0.9, 6) for x in WALLS if x]
+    for k, x in enumerate(WALLS):
+        tone = YELLOW if k % 2 == 0 else CREAM
+        things.append(finish(surface('wall', brick((x, 1.95, 0), (0.17, 1.32, 2.15), 0.16), (x - 0.4, 0.5, -2.4), (x + 0.4, 3.45, 2.4), 0.09, 900), worn(tone, k), 0.95))
+        things.append(slab((0.42, 0.16, 4.1), (x, 0.74, 0), worn(TEAL, k), 0.8, 0.05))
+        things += place([lathe([(0.001, 0), (0.42, 0), (0.46, 0.05), (0.40, 0.10), (0.001, 0.12)], 20, GOLD, 0.95)], (x, 2.55, 2.12), (math.pi / 2, 0, 0))
         for s in (-1, 1):
-            things.append(wire([(x, 3.0, s * 1.5), (x, 2.4, s * 1.95), (x + 0.42, 1.7, s * 1.75), (x + 0.42, 0.95, s * 1.5)], [0.20, 0.19, 0.16, 0.18], worn('#e8506e', x), 0.95, 12))
-            things.append(wire([(x + math.cos(k * 0.85) * 0.2, 2.2 + k * 0.016, s * 1.5 + math.sin(k * 0.85) * 0.2) for k in range(40)], 0.035, CHROME, 0.95, 5))
-        things.append(wire([(x, 2.35, -1.95), (x, 2.55, 0), (x, 2.35, 1.95)], 0.13, worn(TEAL, x), 0.9, 10))
+            if abs(x + s) > 15.2:
+                continue
+            for i in range(9):
+                z = -1.7 + i * 0.425
+                things.append(slab((1.22, 0.05, 0.52), (x + s * 0.86, 0.60 + 0.03 * (i % 2), z), '#e7f3d2' if i % 2 else '#d5e8b8', 0.95, 0.02))
+    for k in range(8):
+        x = WALLS[k] + VINE / 2
+        if abs(x) < 2:
+            continue
+        def staves(p, n, x=x, k=k):
+            a = np.arctan2(p[2], p[0] - x) / TAU * 18 + 0.25
+            i = int(math.floor(a)) % 18
+            seam = abs(a - math.floor(a) - 0.5) * 2
+            return mix(mix(linear(OAK[(i * 7 + k) % 3]), linear(OAK[(i * 5) % 3]), 0.4), linear('#6b4322'), 0.75 * step(0.80, 0.97, seam))
+        things.append(lathe([(1.20, 3.44), (1.29, 3.70), (1.34, 3.97), (1.36, 4.24), (1.37, 4.50), (1.33, 4.56), (1.26, 4.56), (1.22, 4.50), (1.18, 3.97), (1.05, 3.50)], 72, staves, 0.4, (x, 0, 0)))
+        for y, r in ((3.66, 1.29), (4.32, 1.37)):
+            things.append(wire([(x + math.cos(j / 36 * TAU) * r, y, math.sin(j / 36 * TAU) * r) for j in range(36)], 0.06, STEEL, 0.95, 6, True))
+    for k in range(8):
+        x = WALLS[k] + VINE / 2
+        things.append(spun([(0.50, -0.2), (0.62, -0.2), (0.66, 0), (0.62, 0.22), (0.50, 0.22)], 24, worn(TEAL, k), 0.9, (x, 2.72, -2.25), (math.pi / 2, 0, 0)))
+        things += [slab((0.98, 0.05, 0.16), (x, 2.72, -2.25), CHROME, 0.9, 0.02), slab((0.16, 0.98, 0.05), (x, 2.72, -2.25), CHROME, 0.9, 0.02)]
     return things
 
 
-def crates():
+def grape_rods():
     things = []
-    for i in range(16):
-        x = -13.4 + i * 1.5 if i < 8 else 2.9 + (i - 8) * 1.5
-        for k in range(3):
-            y = 3.56 + k * 0.2
-            things += [slab((0.05, 0.16, 2.3), (x + s * 0.62, y, 0), grained(('#d3a063', '#c48f52', '#dcae72')[(i + k) % 3], i + k + s, 2), 0.25, 0.01, cuts=(1, 1, 4), grain=0.6) for s in (-1, 1)]
-            things += [slab((1.28, 0.16, 0.05), (x, y, s * 1.14), grained(('#c48f52', '#dcae72', '#d3a063')[(i + k) % 3], i + k + s, 0), 0.25, 0.01, cuts=(3, 1, 1), grain=0.6) for s in (-1, 1)]
-        things += [slab((0.09, 0.66, 0.09), (x + a * 0.57, 3.76, b * 1.09), worn('#e8506e', i), 0.7, 0.02) for a in (-1, 1) for b in (-1, 1)]
+    for k in range(8):
+        x = WALLS[k] + VINE / 2
+        for i in range(6):
+            y = 0.95 + i * 0.27
+            things.append(wire([(x - 1.62, y, 1.75), (x - 1.05, y, 1.45), (x - 0.62, y, 0.75), (x - 0.52, y, 0.0), (x - 0.62, y, -0.75), (x - 1.05, y, -1.45), (x - 1.62, y, -1.75)], 0.055, '#e0483a' if i % 2 else '#ff8a4a', 0.95, 7))
+        things.append(wire([(x - 1.60, 0.85, 1.72), (x - 1.60, 2.40, 1.72)], 0.08, CHROME, 0.95, 8))
     return things
 
 
-def strawberry_cab():
-    RED, TEAL = '#e3203a', '#1f8f93'
-    things = [finish(surface('deck', brick((0, 3.62, 0.3), (1.9, 0.22, 2.1), 0.18), (-2.1, 3.3, -2.0), (2.1, 3.95, 2.6), 0.09, 1200), worn(TEAL, 1), 0.9)]
-
-    def berry(p):
-        x, y, z = p[..., 0], p[..., 1] - 6.7, p[..., 2] - 0.2
-        w = 2.45 - 0.42 * np.clip(-y, 0, 3) ** 1.2 * 0
-        return (np.sqrt((x / 2.45) ** 2 + (y / 1.9) ** 2 + (z / 2.45) ** 2) - 1) * 1.8
-    shell = carve(0.06, berry, lambda p: np.sqrt((p[..., 0] / 2.2) ** 2 + ((p[..., 1] - 6.6) / 1.72) ** 2 + ((p[..., 2] - 0.2) / 2.2) ** 2) - 1)
-    shell = carve(0.05, shell, lambda p: p[..., 1] - 6.35 - 0.16 * np.cos(np.arctan2(p[..., 2] - 0.2, p[..., 0]) * 8))
-    red = linear(RED)
-    things.append(finish(surface('shell', shell, (-2.6, 6.0, -2.4), (2.6, 8.75, 2.8), 0.058, 11000), lambda p, n: (red if n[1] > -0.35 else linear('#ff9aa4')) * (0.86 + 0.18 * step(6.1, 8.4, p[1]) + 0.08 * wobble(p, 3, 1)), 1.0))
-    for row, (h, count) in enumerate(((0.10, 13), (0.36, 12), (0.62, 10), (0.84, 7))):
-        for i in range(count):
-            a = (i + 0.5 * (row % 2)) / count * TAU
-            q = math.sqrt(1 - h * h)
-            d = np.array((math.cos(a) * q * 2.45, h * 1.9, math.sin(a) * q * 2.45))
-            things.append(ball(tuple(d * 1.005 + np.array((0, 6.7, 0.2))), 0.12, '#ffd76a', 0.9, 8, (0.75, 1.1, 0.75)))
-    for i in range(9):
-        a = i / 9 * TAU
-        things.append(leaf((math.cos(a) * 0.15, 8.62, 0.2 + math.sin(a) * 0.15), (math.cos(a) * 1.75, 8.35, 0.2 + math.sin(a) * 1.75), 0.42, -0.12 + 0.35 * (i % 2), LEAF if i % 2 else HUSK, i, 11, 0.035))
-    things.append(wire([(0, 8.55, 0.2), (0.05, 8.95, 0.2), (0.25, 9.3, 0.1), (0.5, 9.45, 0.0)], [0.17, 0.12, 0.10, 0.13], worn(LEAF, 2), 0.5, 10))
+def grape_cab():
+    TEAL = '#1f8f93'
+    things = [finish(surface('deck', brick((0, 3.66, 0.3), (1.8, 0.24, 1.95), 0.18), (-2.0, 3.3, -1.9), (2.0, 4.0, 2.5), 0.09, 1200), worn(TEAL, 1), 0.9)]
+    rng = np.random.default_rng(4)
+    pale, deep, glow = linear('#c3e052'), linear('#8db82c'), linear('#f4ffc0')
+    count = 96
+    for i in range(count):
+        t = (i + 0.5) / count
+        back = 1.9 - 5.0 * t
+        r = 2.15 * (1 - t) ** 0.42 * min(1, 0.55 + t * 5)
+        a = i * GOLDEN
+        up = math.sin(a)
+        drop = 1.9 * max(0, t - 0.45) ** 1.5
+        if up < -0.25 and t < 0.68:
+            continue
+        size = rng.uniform(0.40, 0.48)
+        tone = mix(deep, pale, rng.uniform(0.2, 1))
+        at = (math.cos(a) * r, 6.75 + up * r * 0.72 - drop, back)
+        things.append(ball(at, size, lambda p, n, tone=tone: mix(tone, glow, 0.55 * step(0.55, 1.0, n[1] + 0.25 * n[2])), 1.0, 14, (1, 1.05, 1)))
+    for row, (up, many) in enumerate(((-0.28, 11), (0.05, 10), (0.38, 8), (0.70, 5))):
+        for i in range(many):
+            a = math.pi * (i + 0.5) / many
+            q = math.sqrt(1 - up * up)
+            tone = mix(deep, pale, rng.uniform(0.2, 1))
+            things.append(ball((math.cos(a) * q * 1.95, 6.95 + up * 1.25, 0.35 + math.sin(a) * q * 2.0), rng.uniform(0.40, 0.47), lambda p, n, tone=tone: mix(tone, glow, 0.55 * step(0.55, 1.0, n[1] + 0.25 * n[2])), 1.0, 14, (1, 1.05, 1)))
+    things.append(finish(surface('core', egg((0, 6.95, 0.35), (1.75, 0.95, 1.9)), (-2.0, 5.9, -1.8), (2.0, 8.1, 2.5), 0.12, 900), '#7fa62a', 0.6))
+    things.append(wire([(0, 7.8, 1.6), (0.05, 8.5, 2.0), (0.35, 9.0, 2.1), (0.8, 9.15, 2.0)], [0.20, 0.15, 0.13, 0.17], worn('#7a5230', 2), 0.4, 10))
+    for i, a in enumerate((0.3, 1.25, 2.1, 2.95, -0.5)):
+        things.append(leaf((math.cos(a) * 0.1, 8.25, 1.7 + math.sin(a) * 0.1), (math.cos(a) * 1.9, 8.15 - 0.1 * (i % 2), 1.7 - math.sin(a) * 1.5), 0.72, -0.35, LEAF if i % 2 else '#3c7d2c', i, 13, 0.04))
     for sx in (-1, 1):
         for sz in (-1, 1):
-            z = 0.25 + sz * 1.55
-            things.append(wire([(sx * 1.65, 3.75, z), (sx * 1.85, 5.0, z * 1.05), (sx * 1.62, 6.5, 0.2 + sz * 1.35)], 0.075, CREAM, 0.95, 10))
-            things += lamp((sx * 1.55, 3.95, 2.45), 0.22, GOLD) if sz > 0 else []
-        things.append(wire([(sx * 1.78, 4.6, 1.8), (sx * 1.78, 4.6, -1.3)], 0.045, CHROME, 0.95, 7))
-    things += seat((0, 4.12, -0.08), '#ff8fa3') + helm((0, 4.98, 1.0))
-    things.append(finish(surface('dash', blend(0.1, brick((0, 4.2, 1.6), (0.85, 0.5, 0.28), 0.14), egg((0, 4.7, 1.5), (0.8, 0.22, 0.3))), (-1.1, 3.6, 1.0), (1.1, 5.1, 2.1), 0.06, 1500), worn(RED, 4), 0.95))
+            z = 0.25 + sz * 1.5
+            things.append(wire([(sx * 1.6, 3.8, z), (sx * 1.78, 5.0, z), (sx * 1.6, 6.4, 0.2 + sz * 1.3)], 0.08, CREAM, 0.95, 10))
+        things += lamp((sx * 1.5, 4.0, 2.3), 0.22, GOLD)
+        things.append(wire([(sx * 1.72, 4.65, 1.75), (sx * 1.72, 4.65, -1.2)], 0.045, CHROME, 0.95, 7))
+    things += seat((0, 4.12, -0.08), '#ffd76a') + helm((0, 4.98, 1.0))
+    things.append(finish(surface('dash', blend(0.1, brick((0, 4.2, 1.6), (0.85, 0.5, 0.28), 0.14), egg((0, 4.7, 1.5), (0.8, 0.22, 0.3))), (-1.1, 3.6, 1.0), (1.1, 5.1, 2.1), 0.06, 1500), worn('#5f9a2c', 4), 0.95))
     things += place([painted('NORA', 0.46, CREAM)], (0, 4.28, 1.90))
     return things
 
 
-def comb():
-    things = [spun([(0.001, -4.5), (0.34, -4.5), (0.34, 4.5), (0.001, 4.5)], 20, lambda p, n: linear('#e8506e') if int(math.floor(p[1] * 1.2)) % 2 else linear(CREAM), 0.9, (0, 0, 0), (0, 0, math.pi / 2))]
-    for k in range(6):
-        a = k / 6 * TAU
-        turn = Matrix.Rotation(a, 4, 'X')
-        bits = [wire([(-4.5, 0.92, 0), (4.5, 0.92, 0)], 0.06, CREAM, 0.9, 7)]
-        for i in range(20):
-            x = -4.28 + i * 0.45
-            bits.append(wire([(x, 0.3, 0), (x, 0.75, 0.02), (x, 1.0, 0.10), (x, 1.10, 0.26)], [0.045, 0.036, 0.03, 0.016], CHROME, 0.95, 5))
-        for b in bits:
-            b.data.transform(turn)
-        things += bits
+def planter():
+    TEAL, YELLOW, GREEN = '#1f8f93', '#f7bf2c', '#5f9a2c'
+    things = [slab((30, 0.3, 0.3), (0, 1.55, z), worn(TEAL, z), 0.9, 0.06, cuts=(24, 1, 1)) for z in (-1.0, 0.7)]
+    for s in (-1, 1):
+        things.append(wire([(s * 1.6, 1.55, 0.7), (s * 0.9, 1.4, 2.4), (s * 0.3, 1.0, 3.9)], [0.13, 0.12, 0.10], worn(YELLOW, 4), 0.9, 10))
+        things.append(wire([(s * 5, 1.7, 0.7), (s * 0.4, 1.5, 3.3)], 0.06, CHROME, 0.95, 7))
+    for k in range(8):
+        x = WALLS[k] + VINE / 2
+        things += [slab((0.24, 0.3, 1.9), (x + s * 0.62, 1.55, -0.15), worn(YELLOW, k), 0.9, 0.06) for s in (-1, 1)]
+        things += [wire([(x + s * 0.62, 1.5, 0.75), (x + s * 0.4, 1.0, 1.0), (x + s * 0.05, 0.15, 1.05)], [0.10, 0.08, 0.05], worn(DARK, k), 0.7, 8) for s in (-1, 1)]
+        things.append(slab((0.10, 0.75, 0.7), (x, 0.28, 1.0), STEEL, 1.0, 0.03))
+        for s in (-1, 1):
+            things.append(spun([(0.001, -0.07), (0.34, -0.07), (0.40, 0), (0.34, 0.07), (0.001, 0.07)], 22, worn(DARK, k + s), 0.5, (x + s * 0.32, 0.38, -1.25), (0, s * 0.18, math.pi / 2)))
+            things.append(wire([(x + s * 0.62, 1.4, -1.0), (x + s * 0.5, 0.8, -1.2), (x + s * 0.34, 0.38, -1.25)], 0.05, CREAM, 0.9, 7))
+        things.append(slab((2.6, 0.12, 1.5), (x, 1.98, -0.15), grained(WOOD, k, 0), 0.3, 0.02, cuts=(6, 1, 3), grain=0.5))
+        for s in (-1, 1):
+            things.append(slab((2.7, 0.42, 0.10), (x, 2.2, -0.15 + s * 0.75), grained('#c48f52', k + s, 0), 0.3, 0.02, cuts=(6, 1, 1), grain=0.5))
+            things.append(slab((0.10, 0.42, 1.5), (x + s * 1.3, 2.2, -0.15), grained('#d3a063', k + s, 2), 0.3, 0.02, cuts=(1, 1, 4), grain=0.5))
+    for s in (-1, 1):
+        things.append(wire([(s * 14.7, 1.6, -0.2), (s * 14.7, 4.3, -0.2)], 0.07, CREAM, 0.9, 8))
+        things.append(spun([(0.001, 0), (0.42, 0.02), (0.46, 0.12), (0.30, 0.26), (0.001, 0.32)], 22, '#ffffff', 1.0, (s * 14.7, 4.3, -0.2), (0, 0, 0)))
+        things.append(ball((s * 14.7, 4.68, -0.2), 0.10, '#ff5a3a', 1.0, 10))
     return things
 
 
@@ -592,8 +630,8 @@ BUILDS = {
     'fleet-wagon-a': (wagon('#4f9a45', GOLD), 0.6), 'fleet-wagon-b': (wagon('#8a3f7c', GOLD), 0.6), 'fleet-wagon-c': (wagon('#2f86a8', GOLD), 0.6),
     'fleet-spoked': (lambda: spoked(1.0, 0.36, 12, '#c23a28'), 0.3), 'fleet-combine': (cob_combine, 0.7), 'fleet-head': (corn_head, 0.6),
     'fleet-boat': (melon_boat, 0.6), 'fleet-parasol': (parasol, 0.5), 'fleet-boom': (melon_boom, 0.5), 'fleet-paddles': (paddles, 0.4),
-    'fleet-gantry': (gantry, 0.5), 'fleet-crates': (crates, 0.4), 'fleet-cab': (strawberry_cab, 0.6), 'fleet-comb': (comb, 0.4), 'fleet-plow': (plow, 0.5),
-    'fleet-wheel-pink': (lambda: wheel(1.0, 0.6, 18, '#ff8fa3'), 0.2), 'fleet-wheel-gold': (lambda: wheel(1.0, 0.6, 18, GOLD), 0.2), 'fleet-wheel-melon': (lambda: wheel(1.0, 0.6, 18, '#f0444a'), 0.2),
+    'fleet-vineyard': (grape_frame, 0.5), 'fleet-rods': (grape_rods, 0.3), 'fleet-cab': (grape_cab, 0.6), 'fleet-planter': (planter, 0.5), 'fleet-plow': (plow, 0.5),
+    'fleet-wheel-gold': (lambda: wheel(1.0, 0.6, 18, GOLD), 0.2), 'fleet-wheel-melon': (lambda: wheel(1.0, 0.6, 18, '#f0444a'), 0.2),
 }
 
 if __name__ == '__main__':

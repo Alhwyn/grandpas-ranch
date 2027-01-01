@@ -18,7 +18,7 @@ const HEX = /^[0-9a-f]*$/;
 const LETTERS = ALL / 4;
 
 const cropOf = (id) => CROPS.find((crop) => crop.id === id);
-export const loadOf = (id) => cropOf(id).seed * LOAD;
+export const loadOf = (id, i = 0) => ACRES[i].load ?? cropOf(id).seed * LOAD;
 export const worthOf = ({ crop, old }, i) => (i || old ? ACRES[i].worth : cropOf(crop).pays * HARVEST);
 export const seedsFor = (game, i) => (i ? [ACRES[i].crop] : KINDS.filter((id) => CROPS.findIndex((crop) => crop.id === id) < game.seeds));
 export const toolOf = (i, phase) => (phase === 'sow' ? SEEDER : ACRES[i].tool);
@@ -47,7 +47,8 @@ export const sound = (text) => typeof text === 'string' && (text.length === LETT
 export class Acres {
   #known = [];
 
-  constructor(game, turf, on = {}) { Object.assign(this, { game, turf, on }); }
+  constructor(game, turf, on = {}) { Object.assign(this, { game, turf, on }); this.mend(); }
+  mend() { this.game.acres.forEach((acre, i) => { if (i) acre.crop = ACRES[i].crop; }); }
 
   cells(i) {
     const text = this.turf().cells[i];
@@ -146,8 +147,8 @@ export class Acres {
   buy(i, crop) {
     const { game } = this;
     const acre = game.acres[i];
-    if (!acre || !opened(game, i) || acre.phase !== 'bare' || !seedsFor(game, i).includes(crop) || game.money < loadOf(crop)) return false;
-    game.money -= loadOf(crop);
+    if (!acre || !opened(game, i) || acre.phase !== 'bare' || !seedsFor(game, i).includes(crop) || game.money < loadOf(crop, i)) return false;
+    game.money -= loadOf(crop, i);
     Object.assign(acre, { crop, phase: 'sow', picks: 0, paid: 0, old: false, turn: acre.turn + 1 });
     this.wipe(i);
     this.on.turned?.(i);

@@ -54,5 +54,21 @@ const unpack = async (some) => Object.fromEntries(await Promise.all(Object.entri
 
 export const art = await unpack(files);
 
+const RIPE = [new THREE.Color('#5f8a1c'), new THREE.Color('#bfe04e'), new THREE.Color('#f3ffc4')];
+const tone = new THREE.Color();
+function green(purple) {
+  const made = purple.clone();
+  const { color } = made.attributes;
+  for (let i = 0; i < color.count; i++) {
+    const [r, g, b] = [color.getX(i), color.getY(i), color.getZ(i)];
+    if (b < g * 1.15) continue;
+    const k = Math.sqrt(0.4 * r + 0.3 * g + 0.3 * b);
+    if (k < 0.36) tone.lerpColors(RIPE[0], RIPE[1], Math.max(0, k - 0.1) / 0.26); else tone.lerpColors(RIPE[1], RIPE[2], Math.min(1, (k - 0.36) / 0.36));
+    color.setXYZ(i, tone.r, tone.g, tone.b);
+  }
+  return made;
+}
+for (const name of Object.keys(art)) if (/^grapes(?!-plant)/.test(name)) art[`green${name}`] = green(art[name]);
+
 let fetched = null;
 export const fetchMachines = () => (fetched ??= unpack(machines).then((more) => Object.assign(art, more), (error) => { fetched = null; throw error; }));

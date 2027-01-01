@@ -29,6 +29,7 @@ export const CROPS = [
   { id: 'coconut', name: 'Coconut', many: 'coconuts', rare: 2, from: 6, price: 42000, lots: [2, 4], pays: 7500, time: 170, again: 62, times: 10 },
   { id: 'papaya', name: 'Papaya', many: 'papayas', rare: 2, from: 7, price: 65000, lots: [2, 4], pays: 9000, time: 158, again: 53, times: 10 },
   { id: 'pomegranate', name: 'Pomegranate', many: 'pomegranates', rare: 3, from: 8, price: 150000, lots: [2, 4], pays: 17000, time: 186, again: 59, times: 10 },
+  { id: 'greengrapes', name: 'Green grapes', many: 'green grapes', rare: 0, from: 1, first: true, price: 90, lots: [4, 8], pays: 34, time: 92, again: 37, times: 8 },
 ];
 export const BASIC = CROPS.findIndex((crop) => crop.price);
 export const isFruit = (crop) => crop >= BASIC;
@@ -116,7 +117,7 @@ export const FOLK = [
   { id: 'pepper', name: 'Pepper, cook', about: 'Runs the copper pot. Cooks the best dish you have made before, all day long.', price: 45000000, met: (g) => g.barn > 1 && Object.keys(g.cooked).length >= 3, hint: 'Comes once the factory has cooked 3 kinds of dish' },
 ];
 const VEG = ['carrot', 'corn', 'tomato', 'pumpkin', 'sunflower'];
-const SOFT = ['strawberry', 'cloudberry', 'blueberry', 'raspberry', 'grapes', 'cherry', 'peach', 'kiwi', 'dragonfruit'];
+const SOFT = ['strawberry', 'cloudberry', 'blueberry', 'raspberry', 'grapes', 'greengrapes', 'cherry', 'peach', 'kiwi', 'dragonfruit'];
 const JUICY = ['lemon', 'orange', 'pineapple', 'watermelon', 'mango', 'coconut', 'papaya', 'pomegranate', 'starfruit'];
 const BAKED = ['apple', 'pear', 'peach', 'cherry', 'pumpkin', 'blueberry', 'banana'];
 export const DISHES = [
@@ -131,7 +132,7 @@ export const DISHES = [
 export const POT = 4;
 export const ROOM = 60;
 export const TODAY = 2;
-const TINTS = { strawberry: '#e02a2a', tomato: '#d8301c', pumpkin: '#e8771a', watermelon: '#f0465a', cloudberry: '#ffab2e', blueberry: '#3d3f9e', lemon: '#ffe040', apple: '#e0a94a', banana: '#f2d060', pineapple: '#ffd23a', grapes: '#6a2a8a', mango: '#ff9a20', dragonfruit: '#e63a92', starfruit: '#f4e04a', raspberry: '#d02258', orange: '#ff8a1a', pear: '#d8c060', cherry: '#b01030', peach: '#ff9a62', kiwi: '#86b82a', coconut: '#fff4e0', papaya: '#ff7a3a', pomegranate: '#c81838' };
+const TINTS = { strawberry: '#e02a2a', tomato: '#d8301c', pumpkin: '#e8771a', watermelon: '#f0465a', cloudberry: '#ffab2e', blueberry: '#3d3f9e', lemon: '#ffe040', apple: '#e0a94a', banana: '#f2d060', pineapple: '#ffd23a', grapes: '#6a2a8a', greengrapes: '#b4d24a', mango: '#ff9a20', dragonfruit: '#e63a92', starfruit: '#f4e04a', raspberry: '#d02258', orange: '#ff8a1a', pear: '#d8c060', cherry: '#b01030', peach: '#ff9a62', kiwi: '#86b82a', coconut: '#fff4e0', papaya: '#ff7a3a', pomegranate: '#c81838' };
 
 export function fill(id, items) {
   const dish = DISHES.find((d) => d.id === id);
@@ -405,7 +406,7 @@ export function stockUp(game) {
   const fruit = shelfSlots(game) - (game.seeds < BASIC || cart.sold ? 1 : 0);
   if (cart.goods.length >= fruit) return fresh;
   const could = CROPS.filter((crop) => crop.price && crop.from <= game.seeds && !cart.goods.some(({ id }) => id === crop.id));
-  const score = (crop) => (cart.missed[crop.id] === undefined ? 9 : RARITY[crop.rare].chance * (1 + cart.missed[crop.id] * 0.5) * Math.random());
+  const score = (crop) => (cart.missed[crop.id] === undefined ? (crop.first ? 10 : 9) : RARITY[crop.rare].chance * (1 + cart.missed[crop.id] * 0.5) * Math.random());
   const come = could.map((crop) => [crop, score(crop)]).sort((a, b) => b[1] - a[1]).slice(0, fruit - cart.goods.length).map(([crop]) => crop);
   if (fresh) for (const crop of could) if (!come.includes(crop) && cart.missed[crop.id] !== undefined) cart.missed[crop.id]++;
   for (const crop of come) {

@@ -8,8 +8,8 @@ const TELL = 0.25;
 const DOUBT = 2;
 const FULL = 0.975;
 const HINT = 9;
-const DOES = { plow: 'Harvest and plow', pick: 'Pick them again', cut: 'Cut it down', load: 'Start the train', float: 'Let the water in' };
-const AFTER = { pick: 'These plants are worn out now.', cut: 'Sow right into the stubble.', float: 'The water drains, and the mud is ready for seed.' };
+const DOES = { plow: 'Harvest and plow', pick: 'Start picking', cut: 'Cut it down', load: 'Start the train', float: 'Let the water in' };
+const AFTER = { pick: 'These vines are done. Now set young ones in the rows.', cut: 'Sow right into the stubble.', float: 'The water drains, and the mud is ready for seed.' };
 const nameOf = (id) => CROPS.find((crop) => crop.id === id);
 const many = (id) => { const { many: word } = nameOf(id); return word[0].toUpperCase() + word.slice(1); };
 const make = (tag, more, ...inside) => { const one = Object.assign(document.createElement(tag), more); one.append(...inside); return one; };
@@ -73,7 +73,7 @@ export class Outing {
       const mine = opened(game, i);
       const up = awake(game, i);
       const picture = make('img', { alt: '', src: this.#view?.portraits[farm.uses] ?? this.pictures[farm.crop] });
-      const state = !mine ? farm.about : { stand: `${many(acre.crop)} are ready.`, bare: 'The soil waits for seed.', sow: 'Half sown.', grow: `${many(acre.crop)} are growing.`, done: 'In full bloom.' }[acre.phase].replace('Corn are', 'Corn is');
+      const state = !mine ? farm.about : { stand: `${many(acre.crop)} are ready.`, bare: farm.sows ? 'The rows wait for young vines.' : 'The soil waits for seed.', sow: farm.sows ? 'Half planted.' : 'Half sown.', grow: `${many(acre.crop)} are growing.`, done: 'In full bloom.' }[acre.phase].replace('Corn are', 'Corn is');
       const here = this.on && i === this.i;
       const button = make('button', { className: `item${mine || (up && game.money >= farm.price) ? ' primary' : ''}` });
       if (here) button.textContent = 'You are here';
@@ -105,14 +105,15 @@ export class Outing {
   }
   #fillStore() {
     const { game, store, i, acre, cash } = this;
-    const { verb, times = 1 } = ACRES[i];
+    const { sows, times = 1 } = ACRES[i];
     const ready = acre.phase === 'bare';
     store.root.querySelector('.money b').textContent = cash(game.money);
-    store.root.querySelector('.text').textContent = ready ? 'One load fills the seeder and sows the whole field.'
-      : acre.phase !== 'stand' ? 'This field is already sown.'
-      : verb === 'pick' ? 'These plants bear five times. After that they need new seed.' : 'Clear the whole field first. Then one load of seed sows all of it.';
-    store.root.querySelector('.cards').replaceChildren(...[...seedsFor(game, i)].sort((a, b) => loadOf(a) - loadOf(b)).map((id) => {
-      const load = loadOf(id);
+    store.root.querySelector('h1').textContent = sows ? 'Young vines' : 'Seed by the load';
+    store.root.querySelector('.text').textContent = ready ? (sows ? 'One load fills the planter and sets the whole vineyard.' : 'One load fills the seeder and sows the whole field.')
+      : acre.phase !== 'stand' ? (sows ? 'These rows are already planted.' : 'This field is already sown.')
+      : sows ? 'Pick the whole vineyard first. Then one load of young vines fills all the rows.' : 'Clear the whole field first. Then one load of seed sows all of it.';
+    store.root.querySelector('.cards').replaceChildren(...[...seedsFor(game, i)].sort((a, b) => loadOf(a, i) - loadOf(b, i)).map((id) => {
+      const load = loadOf(id, i);
       const lacks = load - game.money;
       const pays = worthOf({ crop: id }, i) * times;
       const button = make('button', { className: 'item offer', disabled: !ready || lacks > 0 },
@@ -186,13 +187,13 @@ export class Outing {
 
   #tellPhase(wait) {
     const { acre, i } = this;
-    const { did, verb, times } = ACRES[i];
+    const { did, verb } = ACRES[i];
     const crop = many(acre.crop);
     const corn = acre.crop === 'corn';
-    if (acre.phase === 'bare') this.#sign([`Field ${did}`, `${crop} sold for ${this.cash(this.sold ?? worthOf(acre, i))}. ${AFTER[verb] ?? 'Now the soil needs seed.'}`, 'Buy a load of seed', () => this.openStore()], wait);
+    if (acre.phase === 'bare') this.#sign([`Field ${did}`, `${crop} sold for ${this.cash(this.sold ?? worthOf(acre, i))}. ${AFTER[verb] ?? 'Now the soil needs seed.'}`, ACRES[i].sows ? 'Buy young vines' : 'Buy a load of seed', () => this.openStore()], wait);
     else if (acre.phase === 'done') this.#sign(['The valley is gold', 'Every farm can see it from the road.', 'Fly again', () => { if (this.farm.on) this.farm.ask('again'); else this.acres.again(i); this.#start(); }], wait);
     else if (acre.phase === 'stand') {
-      const text = verb === 'bloom' ? 'The soil is ready for another flight.' : verb === 'pick' ? `Picked ${acre.picks} of ${times} times.` : verb === 'float' ? 'Flood the field and float them.' : `Harvest ${corn ? 'it' : 'them'} and sell the lot.`;
+      const text = verb === 'bloom' ? 'The soil is ready for another flight.' : verb === 'pick' ? 'Drive over the rows and shake them loose.' : verb === 'float' ? 'Flood the field and float them.' : `Harvest ${corn ? 'it' : 'them'} and sell the lot.`;
       this.#sign([verb === 'bloom' ? 'Ready to fly' : `${crop} ${corn ? 'is' : 'are'} ripe`, text, DOES[verb] ?? 'Take off', () => this.#start()], wait);
     }
   }
@@ -322,7 +323,7 @@ export class Outing {
     this.#shown = shown;
     this.#part('#acre-top b').textContent = percent;
     this.#part('#acre-top i').style.width = percent;
-    this.#part('#acre-top span').textContent = { sow: 'sown', grow: 'grown' }[this.acre.phase] ?? ACRES[this.i].did;
+    this.#part('#acre-top span').textContent = { sow: ACRES[this.i].sows ? 'planted' : 'sown', grow: 'grown' }[this.acre.phase] ?? ACRES[this.i].did;
     this.#part('.money b').textContent = this.cash(game.money);
     const keys = this.#part('#acre-keys');
     keys.textContent = { keyboard: 'W to drive, A and D to steer, C for the camera, wheel to zoom', touch: 'Drag on the left: up to drive, sideways to steer', pad: 'Left stick to drive and steer, X for the camera' }[input.device];

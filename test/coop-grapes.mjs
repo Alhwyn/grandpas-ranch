@@ -1,0 +1,127 @@
+import { createRequire } from 'node:module';
+import { mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+const require = createRequire('/opt/node-tools/node_modules/');
+const { chromium } = require('playwright');
+const out = process.argv[2] ?? '/tmp/coop-grapes';
+mkdirSync(out, { recursive: true });
+let failed = 0;
+const check = (what, ok, more = '') => { if (!ok) failed++; console.log(ok ? 'ok  ' : 'FAIL', what, more); };
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const context = await browser.newContext({ viewport: { width: 960, height: 540 } });
+await context.addInitScript({ path: fileURLToPath(new URL('./rooms.js', import.meta.url)) });
+const enter = async (query) => {
+  const page = await context.newPage();
+  page.on('pageerror', (e) => check('no page error', false, e.message));
+  await page.goto(`http://localhost:5199/${query}`);
+  await page.waitForFunction('window.__game', null, { timeout: 180000 });
+  await page.evaluate(() => {
+    __game.hold();
+    window.told = [];
+    new MutationObserver((all) => { for (const { addedNodes } of all) for (const one of addedNodes) window.told.push(one.textContent); }).observe(document.querySelector('#toasts'), { childList: true });
+  });
+  return page;
+};
+const step = (page, n, dt = 0.05) => page.evaluate(async ([n, dt]) => { for (let i = 0; i < n; i++) { __game.tick(dt); await new Promise((r) => setTimeout(r, dt * 1000)); } }, [n, dt]);
+const picture = async (page, name) => { await page.evaluate(() => __game.render()); await page.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 85, timeout: 180000 }); };
+const stand = (page, x, z, yaw, pitch = 0) => page.evaluate(([x, z, yaw, pitch]) => { const { player } = __game; player.position.x = x; player.position.z = z; Object.assign(player, { yaw, pitch }); player.velocity.set(0, 0, 0); }, [x, z, yaw, pitch]);
+
+const ann = await enter('?player=Ann');
+await ann.click('#invite');
+await ann.waitForFunction(() => __game.farm.on);
+const ben = await enter('?player=Ben&room=TEST22');
+await ben.waitForFunction(() => __game.farm.on);
+await ann.click('#play');
+await ann.evaluate(() => __game.endStory());
+await ben.click('#play');
+for (const page of [ann, ben]) await page.waitForFunction(() => __game.playing, null, { timeout: 20000 });
+const both = (fn) => Promise.all([ann, ben].map((page) => page.evaluate(fn)));
+const go = (n, dt) => Promise.all([step(ann, n, dt), step(ben, n, dt)]);
+const remake = async (change) => { await ann.evaluate(`(${change})(window.served.memory.farm); window.served.memory.turn = -1;`); await both(() => __game.farm.hello()); await go(16); };
+const near = (page) => page.evaluate(() => { __game.player.position.set(20.6, __game.player.position.y, 13.2); __game.player.velocity.set(0, 0, 0); });
+const drives = async (page, i) => {
+  await page.evaluate((i) => { __game.outing.openMap(); __game.outing.go(i); }, i);
+  await page.waitForFunction(() => __game.outing.on && __game.playing, null, { timeout: 100000 });
+};
+const room = (fn) => ann.evaluate(`(${fn})(window.served.memory.farm)`);
+
+const lane = (page, x) => page.evaluate((x) => { Object.assign(__game.outing.view.state, { x, z: 11, yaw: 0, note: false }); __game.outing.lift(); dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' })); }, x);
+const vines = () => room((farm) => farm.game.acres[1]);
+const phases = () => both(() => __game.outing.view.state.phase);
+const money = () => both(() => __game.game.money);
+const equal = (list, one) => list.every((item) => item === one);
+const mostly = async () => {
+  await room((farm) => { farm.turf.cells[1] = Array.from({ length: 128 }, () => 'fffffffff000000').join(''); });
+  await both(() => __game.farm.ask('turf'));
+  await go(20);
+  return equal(await both(() => Math.round(__game.outing.acres.share(1) * 100)), 60);
+};
+const seen = () => both(() => { const { x, z, acre } = [...__game.friends.all.values()][0].now; return { x, z, acre }; });
+
+await remake((farm) => {
+  Object.assign(farm.game, { woke: true, stand: true, beds: 16, earned: 5000, money: 5000, picked: 200, known: 3 });
+  farm.game.debt.won = 1; farm.game.debt.heard = 1;
+  farm.game.machines.tractor = 1;
+  farm.game.acres[1].open = true;
+});
+for (const page of [ann, ben]) await near(page);
+await go(60);
+await Promise.all([drives(ann, 1), drives(ben, 1)]);
+await go(20);
+check('both are among the vines', await room((farm) => Object.values(farm.turf.out).filter(({ i }) => i === 1).length === 2));
+check('both see grapes', equal(await both(() => __game.game.acres[1].crop), 'greengrapes') && equal(await phases(), 'stand'));
+check('both see the rows that are picked already', await mostly());
+
+await both(() => document.querySelector('#acre-sign button').click());
+const before = (await money())[0];
+await Promise.all([lane(ann, 30), lane(ben, 60)]);
+await go(150);
+const at = await seen();
+check('each sees the other\'s harvester drive', at.every(({ acre, z }) => acre === 2 && z < -40) && at[0].x > 50 && at[1].x < 40, JSON.stringify(at));
+const share = await both(() => __game.outing.acres.share(1));
+check('each sees the rows the other picked', share.every((one) => one > 0.68) && Math.abs(share[0] - share[1]) < 0.05, JSON.stringify(share));
+await Promise.all([ann, ben].map((page, k) => picture(page, `1-picking-${k}`)));
+await go(430);
+check('picked by two, the vineyard is done for both', (await vines()).phase === 'bare' && equal(await phases(), 'bare'), JSON.stringify([await vines(), await phases()]));
+check('the harvest is paid once and shared', equal(await money(), 7400), JSON.stringify([before, await money()]));
+await go(60);
+check('both are asked for young vines', (await both(() => document.querySelector('#acre-sign button').textContent)).every((text) => text === 'Buy young vines'));
+await picture(ben, '2-picked');
+
+await both(() => __game.outing.openStore());
+await both(() => document.querySelector('#loads .offer').click());
+await go(40);
+check('two who buy at the same time pay one load', equal(await money(), 7000), JSON.stringify(await money()));
+check('both get a vine planter', equal(await phases(), 'sow'), JSON.stringify(await phases()));
+check('both see the vines that are set already', await mostly());
+await Promise.all([lane(ann, 60), lane(ben, 30)]);
+await go(150);
+const set = await both(() => __game.outing.acres.share(1));
+check('each sees the vines the other set', set.every((one) => one > 0.68) && Math.abs(set[0] - set[1]) < 0.05, JSON.stringify(set));
+await Promise.all([ann, ben].map((page, k) => picture(page, `3-planting-${k}`)));
+await go(430);
+check('planted by two, the vines grow for both', (await vines()).phase === 'grow' && equal(await phases(), 'grow'), JSON.stringify([await vines(), await phases()]));
+await room((farm) => { farm.turf.left[1] = Math.min(farm.turf.left[1], 1); });
+await go(60);
+check('the grapes are ripe again for both', (await vines()).phase === 'stand' && equal(await phases(), 'stand'), JSON.stringify([await vines(), await phases()]));
+
+check('both are asked to pick again', (await both(() => document.querySelector('#acre-sign button').textContent)).every((text) => text === 'Start picking'));
+await both(() => document.querySelector('#acre-sign button').click());
+await go(20);
+await ben.evaluate(() => __game.outing.home());
+await go(20);
+await lane(ann, 0);
+await go(150);
+check('one can go home while the other picks on', await room((farm) => Object.keys(farm.turf.out).length === 1) && (await money())[0] > 7000);
+await near(ben);
+await go(10);
+await drives(ben, 1);
+await go(20);
+const late = await both(() => __game.outing.acres.share(1));
+check('who comes back sees what was picked meanwhile', late[1] > 0.05 && Math.abs(late[0] - late[1]) < 0.03, JSON.stringify(late));
+await picture(ben, '4-back');
+check('messages stay small', await ann.evaluate(() => window.biggest < 16384), await ann.evaluate(() => window.biggest));
+check('no room errors', !(await ann.evaluate(() => window.wrong)), await ann.evaluate(() => window.wrong));
+await browser.close();
+console.log(failed ? `${failed} failed` : 'all passed');
+process.exit(failed ? 1 : 0);
