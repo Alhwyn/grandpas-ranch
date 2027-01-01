@@ -169,6 +169,7 @@ export async function openLongField({ canvas, sound, small, tag }) {
             float lane = abs(fract(vLand.x / ${VINES.toFixed(2)}) - 0.5) * ${VINES.toFixed(2)};
             float bare = 1.0 - smoothstep(0.55, 0.8, lane + (noise2(vLand * 2.4) - 0.5) * 0.4);
             vec3 lawn = mix(${glsl('#5f9f35')}, ${glsl('#a3d257')}, noise2(vLand * 0.5) * 0.5 + noise2(vLand * 5.0) * 0.5);
+            lawn = mix(lawn, mix(${glsl('#b99a52')}, ${glsl('#dcc27a')}, noise2(vLand * 3.0)), step(0.5, texture2D(uMask, maskUv(vLand)).b) * (1.0 - smoothstep(0.15, 0.9, m.b)) * 0.75);
             under = mix(lawn, mix(${glsl('#5d3b25')}, ${glsl('#8e6140')}, noise2(vLand * 4.0)), bare);
           }
           float v = m.g * ${FURROWS.toFixed(1)};
@@ -217,9 +218,9 @@ export async function openLongField({ canvas, sound, small, tag }) {
     const inner = material.onBeforeCompile;
     material.onBeforeCompile = (shader, r) => {
       inner.call(material, shader, r);
-      Object.assign(shader.uniforms, { uMask: mask, uClock: clock, uRig: rigAt, uPress: land.press, uWater: land.water, uGather: land.gather, uBig: land.big, uQuick: land.quick, uShake: land.shake, uGrain: land.grain });
+      Object.assign(shader.uniforms, { uMask: mask, uClock: clock, uRig: rigAt, uPress: land.press, uWater: land.water, uGather: land.gather, uBig: land.big, uQuick: land.quick, uShake: land.shake, uGrain: land.grain, uVines: land.vines });
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>\nuniform vec3 uRig;\nuniform float uPress;\nuniform float uWater;\nuniform float uGather;\nuniform float uBig;\nuniform float uShake;\nuniform float uGrain;\nattribute float borne;\n${maskGLSL}`)
+        .replace('#include <common>', `#include <common>\nuniform vec3 uRig;\nuniform float uPress;\nuniform float uWater;\nuniform float uGather;\nuniform float uBig;\nuniform float uShake;\nuniform float uGrain;\nuniform float uVines;\nattribute float borne;\n${maskGLSL}`)
         .replace('#include <project_vertex>', `
           vec2 spot = instanceMatrix[3].xz;
           float post = step(1.5, borne);
@@ -242,6 +243,7 @@ export async function openLongField({ canvas, sound, small, tag }) {
           float inside = (1.0 - smoothstep(14.8, 15.2, abs(across))) * (1.0 - smoothstep(1.6, 3.4, abs(along))) * uShake * (1.0 - post);
           transformed.z += sin(uTime * 34.0 + spot.x * 2.0 + position.x * 3.0) * 0.13 * inside * position.y;
           float young = (1.0 - stands) * (1.0 - smoothstep(0.45, 0.95, bed.b));
+          vColor.rgb *= mix(vec3(1.0), vec3(0.5, 0.56, 0.62), uVines * stands * bed.a * (1.0 - smoothstep(0.15, 0.9, bed.b)) * (1.0 - post));
           float wave = sin(spot.x * 0.11 + spot.y * 0.05 + uTime * 1.5 + sin(spot.y * 0.045 + uTime * 0.4) * 1.6);
           vColor.rgb = mix(vColor.rgb, vColor.rgb * vec3(0.42, 0.95, 0.55), young * uGrain) * mix(vec3(1.0), vec3(1.26, 1.18, 0.98), uGrain) * (1.0 + 0.16 * wave * uGrain * smoothstep(0.3, 1.0, position.y));
           #include <project_vertex>
